@@ -11,7 +11,11 @@
 
 namespace fs = std::filesystem;
 
-static std::map<std::string, std::string> icons;  // by the game's ID; the main thread's
+// By the game's ID; the main thread's
+static std::map<std::string, std::string> icons;
+static std::map<std::string, fs::path> apps;  // the games that nxnative has prepared
+static std::map<std::string, Game> games;
+static fs::path keys;
 
 static std::string quoted(const std::string& text) {  // for JavaScript
   std::string out = "\"";
@@ -29,7 +33,7 @@ static std::string quoted(const std::string& text) {  // for JavaScript
 }
 
 static std::string described(const Library& library) {
-  std::string out = std::string("{\"keys\":") + (library.keys ? "true" : "false") + ",\"games\":[";
+  std::string out = std::string("{\"keys\":") + (library.keys.empty() ? "false" : "true") + ",\"games\":[";
   for (const Game& game : library.games) {
     if (out.back() == '}') out += ',';
     out += "{\"id\":" + quoted(game.id) + ",\"name\":" + quoted(game.name) + ",\"publisher\":" + quoted(game.publisher) +
@@ -73,6 +77,53 @@ static void fetch_covers(const std::vector<std::string>& ids) {
   }
 }
 
+// The apps in the player's folders, then Koï's own.
+static std::map<std::string, fs::path> prepared(std::vector<fs::path> paths) {
+  std::error_code error;
+  for (const auto& entry : fs::directory_iterator(fs::path(shell::data()) / "games", error)) paths.push_back(entry.path());
+  std::map<std::string, fs::path> all;
+  for (const fs::path& path : paths)
+    if (const std::string id = shell::game_of(path); !id.empty()) all[id] = path;
+  return all;
+}
+
+static void tell_prepared() {
+  std::string ids;
+  for (const auto& [id, path] : apps) ids += (ids.empty() ? "" : ",") + quoted(id);
+  shell::script("koi.prepared([" + ids + "])");
+}
+
+static void prepare(const std::string& id) {
+  const auto found = games.find(id);
+  if (found == games.end()) return;
+  std::vector<std::string> words = {shell::resources() + "/prepare.sh", shell::data(), id, keys, found->second.french ? "fr" : ""};
+  for (const fs::path& path : found->second.files) words.push_back(path);
+  shell::start(
+      words, [id](const std::string& line) { shell::script("koi.progress(" + quoted(id) + "," + quoted(line) + ")"); },
+      [id](int code) {
+        if (code == 0) {
+          std::error_code error;
+          fs::remove_all(fs::path(shell::data()) / "work" / id, error);
+          apps.merge(prepared({}));
+          tell_prepared();
+        }
+        shell::script("koi.done(" + quoted(id) + "," + std::to_string(code) + ")");
+      });
+}
+
+static void play(const std::string& id) {
+  const auto app = apps.find(id);
+  if (app == apps.end()) return;
+  const std::string name = games.contains(id) ? games[id].name : "le jeu";
+  shell::open_game(
+      app->second,
+      {{"DM_LAUNCHER", "0"},
+       {"DM_FULLSCREEN", "1"},
+       {"DM_HOME_QUIT_TEXT",
+        "Garde le bouton appuyé pour quitter\nQuitter " + name + " ?\nCe qui n’est pas sauvegardé sera perdu.\nQuitter\nAnnuler"}},
+      [] { shell::script("koi.opened()"); }, [] { shell::script("koi.ended()"); });
+}
+
 static std::vector<fs::path> lines(const std::string& text) {
   std::vector<fs::path> all;
   std::istringstream in(text);
@@ -108,12 +159,23 @@ static void message(const std::string& text) {
         else
           missing.push_back(game.id);
       }
-      shell::on_main([library = std::move(library)] {
-        for (const Game& game : library.games) icons[game.id] = game.icon;
+      auto built = prepared(library.apps);
+      shell::on_main([library = std::move(library), built = std::move(built)] {
+        apps = built, keys = library.keys;
+        tell_prepared();
+        for (const Game& game : library.games) icons[game.id] = game.icon, games[game.id] = game;
         shell::script("koi.found(" + described(library) + ")");
       });
       if (!missing.empty()) fetch_covers(missing);
     }).detach();
+  } else if (name == "prepare") {
+    prepare(rest);
+  } else if (name == "play") {
+    play(rest);
+  } else if (name == "show") {
+    shell::show_game();
+  } else if (name == "stop") {
+    shell::stop_game();
   } else if (name == "fullscreen") {
     shell::set_fullscreen(rest == "on");
   } else if (name == "quit") {

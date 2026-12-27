@@ -183,6 +183,7 @@ static std::map<std::string, std::string> tree_files(const std::string& data) { 
 
 struct Control {
   std::string name, publisher, version, icon;
+  bool french = false;
 };
 
 // The names, 0x300 bytes for each language. Recent games have them compressed.
@@ -208,7 +209,11 @@ static Control read_control(const std::string& data) {
   const auto files = tree_files(data);
   const std::string& facts = files.at("control.nacp");
   const std::string names = read_names(facts);
-  Control control{.name = {}, .publisher = {}, .version = word(facts, 0x3060, 16), .icon = {}};
+  Control control{.name = {},
+                  .publisher = {},
+                  .version = word(facts, 0x3060, 16),
+                  .icon = {},
+                  .french = (number<uint32_t>(facts, 0x302c) & 0x208) != 0};
   for (const int i : order) {
     if (control.name.empty()) control.name = word(names, i * 0x300, 0x200), control.publisher = word(names, i * 0x300 + 0x200, 0x100);
     const auto icon = files.find(std::string("icon_") + languages[i] + ".dat");
@@ -240,7 +245,7 @@ static void read_package(const fs::path& path, const Keys& keys, std::map<uint64
     const uint64_t id = type == 0x80 ? title : number<uint64_t>(meta, 0x20);
     Found& entry = found[id];
     entry.game.id = hex(id);
-    if (counted.insert(id).second) entry.game.size += fs::file_size(path);
+    if (counted.insert(id).second) entry.game.size += fs::file_size(path), entry.game.files.push_back(path);
     if (type == 0x82) {
       entry.extras.insert(title);
       continue;
@@ -253,6 +258,7 @@ static void read_package(const fs::path& path, const Keys& keys, std::map<uint64
       Control control = read_control(open_content(file, files, hex(part(meta, records + i * 0x38 + 0x20, 16)) + ".nca", keys));
       entry.version = version;
       entry.game.name = control.name, entry.game.publisher = control.publisher, entry.game.version = control.version;
+      entry.game.french = control.french;
       if (!control.icon.empty()) entry.game.icon = control.icon;
       break;
     }
@@ -273,12 +279,17 @@ static Keys read_keys(const fs::path& path) {
 }
 
 Library find_games(const std::vector<fs::path>& folders) {
+  Library library;
   std::vector<fs::path> packages, key_files;
   for (const fs::path& folder : folders) {
     std::error_code error;
     for (auto at = fs::recursive_directory_iterator(folder, fs::directory_options::skip_permission_denied, error);
          !error && at != fs::recursive_directory_iterator(); at.increment(error)) {
       std::error_code gone;
+      if (at->path().extension() == ".app") {
+        library.apps.push_back(at->path());
+        at.disable_recursion_pending();
+      }
       if (!at->is_regular_file(gone) || at->path().filename().string().starts_with("._")) continue;
       std::string end = at->path().extension().string();
       std::transform(end.begin(), end.end(), end.begin(), ::tolower);
@@ -290,12 +301,10 @@ Library find_games(const std::vector<fs::path>& folders) {
   const fs::path home = getenv("HOME") ?: "", data = home / "Library/Application Support";
   for (const fs::path& usual : {home / ".switch", data / "Ryujinx/system", data / "eden/keys"}) key_files.push_back(usual / "prod.keys");
 
-  Library library;
   Keys keys;
   for (const fs::path& path : key_files)
-    if (keys.empty()) keys = read_keys(path);
-  library.keys = !keys.empty();
-  if (!library.keys) return library;
+    if (keys.empty() && !(keys = read_keys(path)).empty()) library.keys = path;
+  if (keys.empty()) return library;
 
   std::sort(packages.begin(), packages.end());
   std::map<uint64_t, Found> found;
