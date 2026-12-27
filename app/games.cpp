@@ -200,9 +200,9 @@ static std::string read_names(const std::string& facts) {
 }
 
 static Control read_control(const std::string& data) {
-  static const char* const languages[] = {"AmericanEnglish", "BritishEnglish",       "Japanese",   "French",
-                                          "German",          "LatinAmericanSpanish", "Spanish",    "Italian",
-                                          "Dutch",           "CanadianFrench",       "Portuguese", "Russian",
+  static const char* const languages[] = {"AmericanEnglish", "BritishEnglish",       "Japanese",          "French",
+                                          "German",          "LatinAmericanSpanish", "Spanish",           "Italian",
+                                          "Dutch",           "CanadianFrench",       "Portuguese",        "Russian",
                                           "Korean",          "TraditionalChinese",   "SimplifiedChinese", "BrazilianPortuguese"};
   static const int order[] = {3, 9, 0, 1, 2, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15};  // French, then English, then any
   const auto files = tree_files(data);

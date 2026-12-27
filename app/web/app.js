@@ -1,13 +1,17 @@
 // L'interface. Dans l'app, main.cpp répond à send() ; dans un navigateur, les jeux fictifs de demo.js prennent sa place.
-'use strict';
+
 const app = window.webkit?.messageHandlers?.koi;
 const send = (...words) => app.postMessage(words.join(' '));
 const games = app ? [] : demo.games;
 const $ = s => document.querySelector(s);
 const icon = name => `<svg class="i" aria-hidden="true"><use href="#s-${name}"/></svg>`;
 const esc = text => text.replace(/[&<>"]/g, c => `&#${c.charCodeAt()};`);
-const picture = (g, mode = 'xMidYMid meet') => app ? (g.icon ? `<img src="art/${g.id}.jpg${g.icon === 'hd' ? '?hd' : ''}" alt="">` : `<div class="name">${esc(g.name)}</div>`)
-  : `<svg viewBox="0 0 200 200" preserveAspectRatio="${mode}" aria-hidden="true">${demo.art[g.id]}</svg>`;
+const picture = (g, mode = 'xMidYMid meet') =>
+  app
+    ? g.icon
+      ? `<img src="art/${g.id}.jpg${g.icon === 'hd' ? '?hd' : ''}" alt="">`
+      : `<div class="name">${esc(g.name)}</div>`
+    : `<svg viewBox="0 0 200 200" preserveAspectRatio="${mode}" aria-hidden="true">${demo.art[g.id]}</svg>`;
 
 const settings = [
   { name: 'Apparence', values: ['Automatique', 'Claire', 'Sombre'], at: 0 },
@@ -15,133 +19,351 @@ const settings = [
   { name: 'Moteur de jeu', values: ['Automatique', 'Natif', 'Émulateur'], at: 0, later: true },
   { name: 'Bouton de validation', values: ['Celui marqué A', 'Celui du bas'], at: 0 },
 ];
-const engines = ['Automatique', 'Natif', 'Émulateur'], images = ['Automatique', '1080p', '4K'];
-let running = null, current = games[0]?.id, layer = null, sort = 0, lastTile = 'g-' + current, answer = null, back = [];
-let folders = [], hidden = [], order = [], keys = true, unread = 0, found = app ? [] : demo.found, full = false;
+const engines = ['Automatique', 'Natif', 'Émulateur'],
+  images = ['Automatique', '1080p', '4K'];
+let running = null,
+  current = games[0]?.id,
+  layer = null,
+  sort = 0,
+  lastTile = 'g-' + current,
+  answer = null,
+  back = [];
+let folders = [],
+  hidden = [],
+  order = [],
+  keys = true,
+  unread = 0,
+  found = app ? [] : demo.found,
+  full = false;
 const game = id => games.find(g => g.id === id);
 const ready = g => g.prep === undefined;
 
 // ---- Sons, faits sur place
 let audio;
-function sound(from, to = from, time = .08) {
-  if (settings[1].at || !app && !navigator.userActivation?.hasBeenActive) return;
+function sound(from, to = from, time = 0.08) {
+  if (settings[1].at || (!app && !navigator.userActivation?.hasBeenActive)) return;
   audio ??= new AudioContext();
-  const o = new OscillatorNode(audio, { frequency: from }), v = new GainNode(audio, { gain: .07 }), t = audio.currentTime;
-  o.frequency.exponentialRampToValueAtTime(to, t + time); v.gain.exponentialRampToValueAtTime(.0005, t + time * 2);
-  o.connect(v).connect(audio.destination); o.start(t); o.stop(t + time * 2);
+  const o = new OscillatorNode(audio, { frequency: from }),
+    v = new GainNode(audio, { gain: 0.07 }),
+    t = audio.currentTime;
+  o.frequency.exponentialRampToValueAtTime(to, t + time);
+  v.gain.exponentialRampToValueAtTime(0.0005, t + time * 2);
+  o.connect(v).connect(audio.destination);
+  o.start(t);
+  o.stop(t + time * 2);
 }
 
 // ---- Dessin
-const badge = g => !ready(g) ? `<div class="bar"><i data-w="${g.id}" style="width:${g.prep}%"></i></div><b data-t="${g.id}">Préparation ${Math.floor(g.prep)} %</b>` : running === g.id ? '<b class="run">En cours</b>' : '';
-const tile = (g, key) => `<button class="tile" data-k="${key}-${g.id}" data-game="${g.id}" data-act="open" aria-label="${esc(g.name)}">${picture(g)}${badge(g)}</button>`;
+const badge = g =>
+  !ready(g)
+    ? `<div class="bar"><i data-w="${g.id}" style="width:${g.prep}%"></i></div><b data-t="${g.id}">Préparation ${Math.floor(g.prep)} %</b>`
+    : running === g.id
+      ? '<b class="run">En cours</b>'
+      : '';
+const tile = (g, key) =>
+  `<button class="tile" data-k="${key}-${g.id}" data-game="${g.id}" data-act="open" aria-label="${esc(g.name)}">${picture(g)}${badge(g)}</button>`;
 const size = g => g.size ?? (g.bytes / 1e9).toLocaleString('fr', { maximumFractionDigits: 1 }) + ' Go';
 const count = (n, one, many = one + 's') => `${n} ${n > 1 ? many : one}`;
-const about = g => app ? !g.base ? 'Il manque le jeu : seule sa mise à jour est là' : `Version ${g.version}` + (g.extras ? `, ${count(g.extras, 'extension')}` : '') : !ready(g) ? 'Koï prépare ce jeu pour ton ordinateur' : running === g.id ? 'En pause' : g.played ? `Dernière partie ${g.played}` : 'Jamais lancé';
+const about = g =>
+  app
+    ? !g.base
+      ? 'Il manque le jeu : seule sa mise à jour est là'
+      : `Version ${g.version}` + (g.extras ? `, ${count(g.extras, 'extension')}` : '')
+    : !ready(g)
+      ? 'Koï prépare ce jeu pour ton ordinateur'
+      : running === g.id
+        ? 'En pause'
+        : g.played
+          ? `Dernière partie ${g.played}`
+          : 'Jamais lancé';
 const screens = {
-  all: () => ['Tous les jeux', `<div class="grid">${[...games].sort((a, b) => sort ? a.name.localeCompare(b.name, 'fr') : 0).map(g => `<div>${tile(g, 'a')}<p>${esc(g.name)}</p></div>`).join('')}</div>`, [['Y', sort ? 'Ordre de l’accueil' : 'Trier par nom', 'sort']]],
+  all: () => [
+    'Tous les jeux',
+    `<div class="grid">${[...games]
+      .sort((a, b) => (sort ? a.name.localeCompare(b.name, 'fr') : 0))
+      .map(g => `<div>${tile(g, 'a')}<p>${esc(g.name)}</p></div>`)
+      .join('')}</div>`,
+    [['Y', sort ? 'Ordre de l’accueil' : 'Trier par nom', 'sort']],
+  ],
   prep() {
     const g = game(current);
-    return [g.name, `<div class="split"><div class="art">${picture(g)}</div><div><h3>Bientôt prêt</h3><p class="lead">Koï adapte le jeu à ton ordinateur. C’est à faire une seule fois, et tu peux jouer à autre chose pendant ce temps.</p>
+    return [
+      g.name,
+      `<div class="split"><div class="art">${picture(g)}</div><div><h3>Bientôt prêt</h3><p class="lead">Koï adapte le jeu à ton ordinateur. C’est à faire une seule fois, et tu peux jouer à autre chose pendant ce temps.</p>
       <p data-t="${g.id}">Préparation ${Math.floor(g.prep)} %</p><div class="progress"><i data-w="${g.id}" style="width:${g.prep}%"></i></div>
       <button class="main" data-k="p1" data-act="launch">Jouer sans attendre</button><button class="main alt" data-k="p2" data-act="back">Revenir plus tard</button>
-      <p class="lead">Sans attendre, le jeu passe par l’émulateur.</p></div></div>`, []];
+      <p class="lead">Sans attendre, le jeu passe par l’émulateur.</p></div></div>`,
+      [],
+    ];
   },
   options() {
-    const g = game(current), row = (k, name, value) => `<button class="line" data-k="o-${k}" data-act="${k}">${name}<em>${value}</em></button>`;
-    return ['Options du jeu', `<div class="split"><div class="art">${picture(g)}</div><div><h3>${esc(g.name)}</h3><p class="lead">${g.publisher ? esc(g.publisher) + '. ' : ''}${size(g)}. ${esc(about(g))}.</p>
+    const g = game(current),
+      row = (k, name, value) => `<button class="line" data-k="o-${k}" data-act="${k}">${name}<em>${value}</em></button>`;
+    return [
+      'Options du jeu',
+      `<div class="split"><div class="art">${picture(g)}</div><div><h3>${esc(g.name)}</h3><p class="lead">${g.publisher ? esc(g.publisher) + '. ' : ''}${size(g)}. ${esc(about(g))}.</p>
       ${ready(g) && g.base !== false ? `<button class="main" data-k="o-play" data-act="launch">${running === g.id ? 'Reprendre' : 'Jouer'}</button>` : ''}${running === g.id ? '<button class="main alt" data-k="o-stop" data-act="stop">Fermer le jeu</button>' : ''}
-      ${app ? '' : row('engine', 'Moteur', engines[g.engine ?? 0]) + row('image', 'Image', images[g.image ?? 0])}${row('first', 'Mettre en premier sur l’accueil', games[0] === g ? 'C’est fait' : '')}${row('remove', 'Retirer de Koï', '')}</div></div>`, []];
+      ${app ? '' : row('engine', 'Moteur', engines[g.engine ?? 0]) + row('image', 'Image', images[g.image ?? 0])}${row('first', 'Mettre en premier sur l’accueil', games[0] === g ? 'C’est fait' : '')}${row('remove', 'Retirer de Koï', '')}</div></div>`,
+      [],
+    ];
   },
   add() {
     const step = screens.step;
-    return ['Ajouter des jeux', `<div class="list">${step === 0
-      ? `<h3>Où sont tes jeux ?</h3><p class="lead">Choisis le dossier qui les contient. Koï trouve les jeux, leurs mises à jour et leurs extensions, puis s’occupe du reste.</p><button class="main" data-k="d1" data-act="scan">Choisir un dossier</button><p class="lead">Il te faudra aussi le fichier de clés de ta propre console. Koï le reconnaît s’il est dans le même dossier.</p>`
-      : step === 1 ? '<h3>Recherche des jeux</h3><p class="lead">Koï parcourt le dossier.</p>'
-      : step === 2 ? `<h3>${count(found.length, 'nouveau jeu', 'nouveaux jeux')}</h3><p class="lead">Clés de la console trouvées.${unread ? ` ${count(unread, 'fichier illisible', 'fichiers illisibles')} : abîmé, ou plus récent que tes clés.` : ''}</p><div class="grid" style="margin-bottom:3rem">${found.map(g => `<div><div class="tile">${picture(g)}</div><p>${esc(g.name)}<br><span style="color:var(--soft)">${size(g)}</span></p></div>`).join('')}</div><button class="main" data-k="d2" data-act="take">Les ajouter</button>`
-      : `<h3>${keys ? 'Aucun nouveau jeu' : 'Il manque les clés de ta console'}</h3><p class="lead">${keys ? 'Koï lit les fichiers .nsp. Ceux de ce dossier sont déjà sur l’accueil, ou il n’y en a pas.' : 'Copie le fichier prod.keys de ta console dans le dossier de tes jeux, puis choisis-le à nouveau.'}</p><button class="main" data-k="d1" data-act="scan">Choisir un dossier</button><button class="main alt" data-k="d3" data-act="back">Retour à l’accueil</button>`}</div>`, []];
+    return [
+      'Ajouter des jeux',
+      `<div class="list">${
+        step === 0
+          ? `<h3>Où sont tes jeux ?</h3><p class="lead">Choisis le dossier qui les contient. Koï trouve les jeux, leurs mises à jour et leurs extensions, puis s’occupe du reste.</p><button class="main" data-k="d1" data-act="scan">Choisir un dossier</button><p class="lead">Il te faudra aussi le fichier de clés de ta propre console. Koï le reconnaît s’il est dans le même dossier.</p>`
+          : step === 1
+            ? '<h3>Recherche des jeux</h3><p class="lead">Koï parcourt le dossier.</p>'
+            : step === 2
+              ? `<h3>${count(found.length, 'nouveau jeu', 'nouveaux jeux')}</h3><p class="lead">Clés de la console trouvées.${unread ? ` ${count(unread, 'fichier illisible', 'fichiers illisibles')} : abîmé, ou plus récent que tes clés.` : ''}</p><div class="grid" style="margin-bottom:3rem">${found.map(g => `<div><div class="tile">${picture(g)}</div><p>${esc(g.name)}<br><span style="color:var(--soft)">${size(g)}</span></p></div>`).join('')}</div><button class="main" data-k="d2" data-act="take">Les ajouter</button>`
+              : `<h3>${keys ? 'Aucun nouveau jeu' : 'Il manque les clés de ta console'}</h3><p class="lead">${keys ? 'Koï lit les fichiers .nsp. Ceux de ce dossier sont déjà sur l’accueil, ou il n’y en a pas.' : 'Copie le fichier prod.keys de ta console dans le dossier de tes jeux, puis choisis-le à nouveau.'}</p><button class="main" data-k="d1" data-act="scan">Choisir un dossier</button><button class="main alt" data-k="d3" data-act="back">Retour à l’accueil</button>`
+      }</div>`,
+      [],
+    ];
   },
   pads() {
     const real = [...navigator.getGamepads()].filter(Boolean);
-    return ['Manettes', `<div class="list"><div class="pads">${[0, 1, 2, 3].map(i => `<div class="${real[i] ? '' : 'off'}">${icon('pad')}Joueur ${i + 1}<br><small>${real[i] ? 'Connectée' : 'Libre'}</small></div>`).join('')}</div>
-      <p class="lead">${real.length ? 'Ta manette est reconnue, tu peux déjà t’en servir ici.' : 'Branche une manette ou connecte-la en Bluetooth, puis appuie sur un de ses boutons.'}</p><button class="main" data-k="c1" data-act="back">C’est bon</button></div>`, []];
+    return [
+      'Manettes',
+      `<div class="list"><div class="pads">${[0, 1, 2, 3].map(i => `<div class="${real[i] ? '' : 'off'}">${icon('pad')}Joueur ${i + 1}<br><small>${real[i] ? 'Connectée' : 'Libre'}</small></div>`).join('')}</div>
+      <p class="lead">${real.length ? 'Ta manette est reconnue, tu peux déjà t’en servir ici.' : 'Branche une manette ou connecte-la en Bluetooth, puis appuie sur un de ses boutons.'}</p><button class="main" data-k="c1" data-act="back">C’est bon</button></div>`,
+      [],
+    ];
   },
-  settings: () => ['Réglages', `<div class="list">${settings.map((s, i) => app && s.later ? '' : `<button class="line" data-k="s-${i}" data-act="set" data-i="${i}">${s.name}<em>${s.values[s.at]}</em></button>`).join('')}<button class="line" data-k="s-full" data-act="full">Plein écran<em>${full ? 'Activé' : 'Coupé'}</em></button>${folders.map((f, i) => `<button class="line" data-k="f-${i}" data-act="forget" data-i="${i}">Dossier de jeux<em>${esc(f)}</em></button>`).join('')}</div>`, []],
+  settings: () => [
+    'Réglages',
+    `<div class="list">${settings.map((s, i) => (app && s.later ? '' : `<button class="line" data-k="s-${i}" data-act="set" data-i="${i}">${s.name}<em>${s.values[s.at]}</em></button>`)).join('')}<button class="line" data-k="s-full" data-act="full">Plein écran<em>${full ? 'Activé' : 'Coupé'}</em></button>${folders.map((f, i) => `<button class="line" data-k="f-${i}" data-act="forget" data-i="${i}">Dossier de jeux<em>${esc(f)}</em></button>`).join('')}</div>`,
+    [],
+  ],
   step: 0,
 };
 function draw() {
   const key = document.activeElement?.dataset?.k;
-  $('#row').innerHTML = !games.length ? `<button class="tile none" data-k="none" data-act="add">${icon('add')}Ajouter des jeux</button>` : games.map(g => tile(g, 'g')).join('') + `<button class="tile all" data-k="all" data-act="all" aria-label="Tous les jeux">${icon('all')}</button>`;
-  $('#layer').hidden = !layer; $('#home').inert = !!(layer || answer || !$('#play').hidden); $('#layer').inert = !!answer;
+  $('#row').innerHTML = !games.length
+    ? `<button class="tile none" data-k="none" data-act="add">${icon('add')}Ajouter des jeux</button>`
+    : games.map(g => tile(g, 'g')).join('') +
+      `<button class="tile all" data-k="all" data-act="all" aria-label="Tous les jeux">${icon('all')}</button>`;
+  $('#layer').hidden = !layer;
+  $('#home').inert = !!(layer || answer || !$('#play').hidden);
+  $('#layer').inert = !!answer;
   if (layer) {
-    const [title, body, keys] = screens[layer](), top = $('#layer .body')?.scrollTop;
-    $('#layer').innerHTML = `<h2>${title}</h2><div class="body">${body}</div><footer><small></small><div class="keys">${keys.map(([k, t, a]) => `<button tabindex="-1" data-act="${a}"><kbd>${k}</kbd>${t}</button>`).join('')}<button tabindex="-1" data-act="back"><kbd>B</kbd>Retour</button><button tabindex="-1" data-act="ok" class="extra"><kbd>A</kbd>Valider</button></div></footer>`;
+    const [title, body, keys] = screens[layer](),
+      top = $('#layer .body')?.scrollTop;
+    $('#layer').innerHTML =
+      `<h2>${title}</h2><div class="body">${body}</div><footer><small></small><div class="keys">${keys.map(([k, t, a]) => `<button tabindex="-1" data-act="${a}"><kbd>${k}</kbd>${t}</button>`).join('')}<button tabindex="-1" data-act="back"><kbd>B</kbd>Retour</button><button tabindex="-1" data-act="ok" class="extra"><kbd>A</kbd>Valider</button></div></footer>`;
     $('#layer .body').scrollTop = top ?? 0;
   }
-  focusOn(find(key)); caption();
+  focusOn(find(key));
+  caption();
 }
-const active = () => answer ? $('#ask') : layer ? $('#layer') : $('#home');
+const active = () => (answer ? $('#ask') : layer ? $('#layer') : $('#home'));
 const targets = () => [...active().querySelectorAll('[data-k]')];
-const find = key => targets().find(e => e.dataset.k === key) ?? (active() === $('#home') ? targets().find(e => e.dataset.k === lastTile) ?? $('#row').firstElementChild : targets()[0]);
+const find = key =>
+  targets().find(e => e.dataset.k === key) ??
+  (active() === $('#home') ? (targets().find(e => e.dataset.k === lastTile) ?? $('#row').firstElementChild) : targets()[0]);
 function focusOn(e) {
   if (!e || !$('#play').hidden) return;
-  e.focus({ preventScroll: true }); mark(); caption();
-  if (e.closest('#row')) $('#row').scrollTo({ left: e.offsetLeft - ($('#row').clientWidth - e.offsetWidth) / 2, behavior: 'smooth' }); else e.scrollIntoView({ block: 'nearest' });
+  e.focus({ preventScroll: true });
+  mark();
+  caption();
+  if (e.closest('#row')) $('#row').scrollTo({ left: e.offsetLeft - ($('#row').clientWidth - e.offsetWidth) / 2, behavior: 'smooth' });
+  else e.scrollIntoView({ block: 'nearest' });
 }
 // Une classe plutôt que :focus, qui disparaît quand la fenêtre n'est pas au premier plan
-function mark() { const e = document.activeElement?.closest('[data-k]'); if (!e) return; document.querySelector('.on')?.classList.remove('on'); e.classList.add('on'); }
+function mark() {
+  const e = document.activeElement?.closest('[data-k]');
+  if (!e) return;
+  document.querySelector('.on')?.classList.remove('on');
+  e.classList.add('on');
+}
 function caption() {
   const e = document.activeElement;
   if (!e?.closest('#home')) return;
   const g = game(e.dataset.game);
   if (e.closest('#row')) lastTile = e.dataset.k;
   if (g) current = g.id;
-  $('#now h1').textContent = g ? g.name : e.dataset.k === 'all' ? 'Tous les jeux' : e.dataset.k === 'none' ? 'Bienvenue dans Koï' : '\u00a0';
-  $('#now p').textContent = g ? about(g) : e.dataset.k === 'all' ? count(games.length, 'jeu', 'jeux') : e.dataset.k === 'none' ? 'Choisis le dossier de tes jeux pour commencer' : '';
+  $('#now h1').textContent = g
+    ? g.name
+    : e.dataset.k === 'all'
+      ? 'Tous les jeux'
+      : e.dataset.k === 'none'
+        ? 'Bienvenue dans Koï'
+        : '\u00a0';
+  $('#now p').textContent = g
+    ? about(g)
+    : e.dataset.k === 'all'
+      ? count(games.length, 'jeu', 'jeux')
+      : e.dataset.k === 'none'
+        ? 'Choisis le dossier de tes jeux pour commencer'
+        : '';
   $('#verb').textContent = !g ? 'Ouvrir' : !ready(g) ? 'Voir' : running === g.id ? 'Reprendre' : 'Jouer';
   $('[data-act=options]').style.visibility = g ? '' : 'hidden';
 }
-function show(name) { back.push([layer, document.activeElement?.dataset?.k]); layer = name; $('#layer').innerHTML = ''; draw(); }
-function home() { layer = null; back = []; draw(); }
-function ask(text, yes, act) {   // sans act, un simple message
+function show(name) {
+  back.push([layer, document.activeElement?.dataset?.k]);
+  layer = name;
+  $('#layer').innerHTML = '';
+  draw();
+}
+function home() {
+  layer = null;
+  back = [];
+  draw();
+}
+function ask(text, yes, act) {
+  // sans act, un simple message
   const from = document.activeElement?.dataset?.k;
-  answer = ok => { answer = null; $('#ask').hidden = true; draw(); focusOn(find(from)); if (ok) act?.(); };
-  $('#ask').innerHTML = `<div><p>${esc(text)}</p><button class="main" data-k="y" data-act="yes">${yes}</button>${act ? '<button class="main alt" data-k="n" data-act="no">Annuler</button>' : ''}</div>`;
-  $('#ask').hidden = false; draw();
+  answer = ok => {
+    answer = null;
+    $('#ask').hidden = true;
+    draw();
+    focusOn(find(from));
+    if (ok) act?.();
+  };
+  $('#ask').innerHTML =
+    `<div><p>${esc(text)}</p><button class="main" data-k="y" data-act="yes">${yes}</button>${act ? '<button class="main alt" data-k="n" data-act="no">Annuler</button>' : ''}</div>`;
+  $('#ask').hidden = false;
+  draw();
 }
 function launch() {
   const g = game(current);
-  if (app) return ask(g.base ? 'Koï ne lance pas encore les jeux : c’est la prochaine étape.' : 'Ce dossier ne contient que la mise à jour de ce jeu. Ajoute aussi le jeu lui-même.', 'Compris');
-  if (running && running !== g.id) return ask(`${game(running).name} est encore ouvert. Le fermer pour lancer ${g.name} ?`, 'Fermer et jouer', () => { running = null; launch(); });
-  running = g.id; g.played = 'aujourd’hui'; if (ready(g)) games.unshift(...games.splice(games.indexOf(g), 1));
-  layer = null; back = []; lastTile = 'g-' + g.id;
-  $('#play').innerHTML = picture(g, 'xMidYMid slice') + '<p>Ici, le jeu tourne en plein écran. Bouton Home, Échap ou clic pour revenir.</p>';
-  $('#play').hidden = false; $('#play').className = 'in'; $('#home').inert = true; $('#layer').hidden = true; sound(330, 990, .3);
+  if (app)
+    return ask(
+      g.base
+        ? 'Koï ne lance pas encore les jeux : c’est la prochaine étape.'
+        : 'Ce dossier ne contient que la mise à jour de ce jeu. Ajoute aussi le jeu lui-même.',
+      'Compris',
+    );
+  if (running && running !== g.id)
+    return ask(`${game(running).name} est encore ouvert. Le fermer pour lancer ${g.name} ?`, 'Fermer et jouer', () => {
+      running = null;
+      launch();
+    });
+  running = g.id;
+  g.played = 'aujourd’hui';
+  if (ready(g)) games.unshift(...games.splice(games.indexOf(g), 1));
+  layer = null;
+  back = [];
+  lastTile = 'g-' + g.id;
+  $('#play').innerHTML =
+    picture(g, 'xMidYMid slice') + '<p>Ici, le jeu tourne en plein écran. Bouton Home, Échap ou clic pour revenir.</p>';
+  $('#play').hidden = false;
+  $('#play').className = 'in';
+  $('#home').inert = true;
+  $('#layer').hidden = true;
+  sound(330, 990, 0.3);
 }
 
 const acts = {
   ok: () => (document.activeElement?.closest('[data-k]') ?? find())?.click(),
-  open(e) { current = e.dataset.game; ready(game(current)) || running === current ? launch() : show('prep'); },
-  launch, all: () => show('all'), pads: () => show('pads'), settings: () => show('settings'), options: () => show('options'),
-  add() { screens.step = 0; show('add'); },
-  scan() { if (app) return send('choose-folder'); screens.step = 1; draw(); setTimeout(() => { screens.step = found.length ? 2 : 3; if (layer === 'add') draw(); }, 1100); },
-  take() { const [first] = found; games.splice(app ? games.length : 1, 0, ...found.splice(0)); lastTile = 'g-' + first.id; save(); home(); },
+  open(e) {
+    current = e.dataset.game;
+    ready(game(current)) || running === current ? launch() : show('prep');
+  },
+  launch,
+  all: () => show('all'),
+  pads: () => show('pads'),
+  settings: () => show('settings'),
+  options: () => show('options'),
+  add() {
+    screens.step = 0;
+    show('add');
+  },
+  scan() {
+    if (app) return send('choose-folder');
+    screens.step = 1;
+    draw();
+    setTimeout(() => {
+      screens.step = found.length ? 2 : 3;
+      if (layer === 'add') draw();
+    }, 1100);
+  },
+  take() {
+    const [first] = found;
+    games.splice(app ? games.length : 1, 0, ...found.splice(0));
+    lastTile = 'g-' + first.id;
+    save();
+    home();
+  },
   me: () => ask('Tu pourras bientôt choisir ici le joueur, avec ses propres sauvegardes.', 'Compris'),
-  quit: () => ask('Quitter Koï ?', 'Quitter', () => app ? send('quit') : ask('Dans l’app, la fenêtre se fermerait ici.', 'Compris')),
-  back() { sound(520, 390); if (answer) return answer(false); if (!layer) return; const [to, key] = back.pop() ?? []; layer = to ?? null; $('#layer').innerHTML = ''; draw(); focusOn(find(key)); caption(); },
-  yes: () => answer(true), no: () => answer(false),
-  stop() { running = null; draw(); },
-  sort() { sort = 1 - sort; draw(); },
-  engine() { const g = game(current); g.engine = ((g.engine ?? 0) + 1) % 3; draw(); },
-  image() { const g = game(current); g.image = ((g.image ?? 0) + 1) % 3; draw(); },
-  first() { const g = game(current); games.unshift(...games.splice(games.indexOf(g), 1)); save(); draw(); },
-  remove: () => ask(`Retirer ${game(current).name} de Koï ? Le fichier du jeu et tes sauvegardes restent en place.`, 'Retirer', () => { if (running === current) running = null; games.splice(games.indexOf(game(current)), 1); hidden.push(current); save(); current = games[0]?.id; lastTile = 'g-' + current; home(); }),
-  set(e) { const s = settings[e.dataset.i]; s.at = (s.at + 1) % s.values.length; theme(); save(); draw(); },
-  forget: e => ask(`Ne plus utiliser le dossier ${folders[e.dataset.i]} ? Rien n’est effacé.`, 'Ne plus l’utiliser', () => { folders.splice(e.dataset.i, 1); save(); send('scan', folders.join('\n')); }),
-  full: () => app ? send('fullscreen', full ? 'off' : 'on') : document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => {}),
+  quit: () => ask('Quitter Koï ?', 'Quitter', () => (app ? send('quit') : ask('Dans l’app, la fenêtre se fermerait ici.', 'Compris'))),
+  back() {
+    sound(520, 390);
+    if (answer) return answer(false);
+    if (!layer) return;
+    const [to, key] = back.pop() ?? [];
+    layer = to ?? null;
+    $('#layer').innerHTML = '';
+    draw();
+    focusOn(find(key));
+    caption();
+  },
+  yes: () => answer(true),
+  no: () => answer(false),
+  stop() {
+    running = null;
+    draw();
+  },
+  sort() {
+    sort = 1 - sort;
+    draw();
+  },
+  engine() {
+    const g = game(current);
+    g.engine = ((g.engine ?? 0) + 1) % 3;
+    draw();
+  },
+  image() {
+    const g = game(current);
+    g.image = ((g.image ?? 0) + 1) % 3;
+    draw();
+  },
+  first() {
+    const g = game(current);
+    games.unshift(...games.splice(games.indexOf(g), 1));
+    save();
+    draw();
+  },
+  remove: () =>
+    ask(`Retirer ${game(current).name} de Koï ? Le fichier du jeu et tes sauvegardes restent en place.`, 'Retirer', () => {
+      if (running === current) running = null;
+      games.splice(games.indexOf(game(current)), 1);
+      hidden.push(current);
+      save();
+      current = games[0]?.id;
+      lastTile = 'g-' + current;
+      home();
+    }),
+  set(e) {
+    const s = settings[e.dataset.i];
+    s.at = (s.at + 1) % s.values.length;
+    theme();
+    save();
+    draw();
+  },
+  forget: e =>
+    ask(`Ne plus utiliser le dossier ${folders[e.dataset.i]} ? Rien n’est effacé.`, 'Ne plus l’utiliser', () => {
+      folders.splice(e.dataset.i, 1);
+      save();
+      send('scan', folders.join('\n'));
+    }),
+  full: () =>
+    app
+      ? send('fullscreen', full ? 'off' : 'on')
+      : document.fullscreenElement
+        ? document.exitFullscreen()
+        : document.documentElement.requestFullscreen?.().catch(() => {}),
 };
-document.addEventListener('fullscreenchange', () => { full = !!document.fullscreenElement; if (layer === 'settings') draw(); });
+document.addEventListener('fullscreenchange', () => {
+  full = !!document.fullscreenElement;
+  if (layer === 'settings') draw();
+});
 
-function theme() { document.documentElement.dataset.theme = ['', 'light', 'dark'][settings[0].at]; }
+function theme() {
+  document.documentElement.dataset.theme = ['', 'light', 'dark'][settings[0].at];
+}
 
 // ---- L'app : ce qu'elle garde, et ses réponses
 function save() {
@@ -151,70 +373,132 @@ function save() {
 }
 window.koi = {
   start(kept) {
-    try { ({ folders = [], hidden = [], order = [], full = false } = JSON.parse(kept)); for (const s of settings) s.at = JSON.parse(kept).settings?.[s.name] ?? 0; } catch { /* premier lancement */ }
+    try {
+      ({ folders = [], hidden = [], order = [], full = false } = JSON.parse(kept));
+      for (const s of settings) s.at = JSON.parse(kept).settings?.[s.name] ?? 0;
+    } catch {
+      /* premier lancement */
+    }
     theme();
     if (full) send('fullscreen', 'on');
     if (folders.length) send('scan', folders.join('\n'));
   },
-  cover(id) {   // la grande pochette vient d'arriver
+  cover(id) {
+    // la grande pochette vient d'arriver
     for (const g of [...games, ...found]) if (g.id === id) g.icon = 'hd';
-    document.querySelectorAll(`img[src^="art/${id}"]`).forEach(i => { i.src = `art/${id}.jpg?hd`; });
+    document.querySelectorAll(`img[src^="art/${id}"]`).forEach(i => {
+      i.src = `art/${id}.jpg?hd`;
+    });
   },
-  fullscreen(on) { full = on; save(); draw(); },
+  fullscreen(on) {
+    full = on;
+    save();
+    draw();
+  },
   chosen(folder) {
     if (!folders.includes(folder)) folders.push(folder);
-    hidden = [];   // choisir à nouveau un dossier ramène les jeux retirés
-    screens.step = 1; draw();
+    hidden = []; // choisir à nouveau un dossier ramène les jeux retirés
+    screens.step = 1;
+    draw();
     send('scan', folders.join('\n'));
   },
   found(library) {
     ({ keys, unread } = library);
-    const place = g => (order.indexOf(g.id) + 1 || Infinity), seen = library.games.filter(g => !hidden.includes(g.id));
+    const place = g => order.indexOf(g.id) + 1 || Infinity,
+      seen = library.games.filter(g => !hidden.includes(g.id));
     if (layer === 'add') {
       found = seen.filter(g => !game(g.id));
       screens.step = found.length ? 2 : 3;
       save();
     } else {
       games.splice(0, games.length, ...seen.sort((a, b) => place(a) - place(b) || 0));
-      if (!game(current)) { current = games[0]?.id; lastTile = 'g-' + current; }
+      if (!game(current)) {
+        current = games[0]?.id;
+        lastTile = 'g-' + current;
+      }
     }
     draw();
   },
 };
 
-function leave() { $('#play').hidden = true; sound(660, 330, .15); draw(); }
+function leave() {
+  $('#play').hidden = true;
+  sound(660, 330, 0.15);
+  draw();
+}
 
 // ---- Souris, clavier, manette : les trois passent par les mêmes actions
 document.addEventListener('click', event => {
   if (!$('#play').hidden) return leave();
   const e = event.target.closest('[data-act]');
   if (!e) return focusOn(find(document.activeElement?.dataset?.k ?? lastTile));
-  if (e.dataset.k) focusOn(e);   // WebKit ne le fait pas sur un clic
+  if (e.dataset.k) focusOn(e); // WebKit ne le fait pas sur un clic
   if (!['ok', 'back'].includes(e.dataset.act)) sound(740, 1040);
   acts[e.dataset.act](e);
 });
 // Garde le curseur en place quand on clique sur un bouton de la barre du bas
-document.addEventListener('mousedown', event => { if (!event.target.closest('[data-k]')) event.preventDefault(); });
-document.addEventListener('mousemove', event => { const e = event.target.closest?.('[data-k]'); if (e && e !== document.activeElement && (event.movementX || event.movementY)) { e.focus({ preventScroll: true }); } });
-document.addEventListener('contextmenu', event => { const e = event.target.closest('[data-game]'); if (e) { event.preventDefault(); current = e.dataset.game; show('options'); } });
-document.addEventListener('focusin', () => { mark(); caption(); });
+document.addEventListener('mousedown', event => {
+  if (!event.target.closest('[data-k]')) event.preventDefault();
+});
+document.addEventListener('mousemove', event => {
+  const e = event.target.closest?.('[data-k]');
+  if (e && e !== document.activeElement && (event.movementX || event.movementY)) {
+    e.focus({ preventScroll: true });
+  }
+});
+document.addEventListener('contextmenu', event => {
+  const e = event.target.closest('[data-game]');
+  if (e) {
+    event.preventDefault();
+    current = e.dataset.game;
+    show('options');
+  }
+});
+document.addEventListener('focusin', () => {
+  mark();
+  caption();
+});
 
 function move(x, y) {
   if (!$('#play').hidden) return;
   const from = document.activeElement?.closest('[data-k]');
   if (!from || !active().contains(from)) return focusOn(find());
-  if (y && from.closest('nav, header') && (y < 0) === !!from.closest('nav')) return sound(560), focusOn(find(lastTile));
-  if (y > 0 && from.closest('#row')) return sound(560), focusOn(targets().find(e => e.dataset.k === 'n1'));
-  const box = e => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, [fx, fy] = box(from);
+  if (y && from.closest('nav, header') && y < 0 === !!from.closest('nav')) return (sound(560), focusOn(find(lastTile)));
+  if (y > 0 && from.closest('#row')) return (sound(560), focusOn(targets().find(e => e.dataset.k === 'n1')));
+  const box = e => {
+      const r = e.getBoundingClientRect();
+      return [r.x + r.width / 2, r.y + r.height / 2];
+    },
+    [fx, fy] = box(from);
   const group = e => e.closest('#row, nav, header');
-  const best = targets().filter(e => e !== from && (!x || group(e) === group(from))).map(e => { const [ex, ey] = box(e), along = (ex - fx) * x + (ey - fy) * y, across = Math.abs(x ? ey - fy : ex - fx); return { e, along, score: along + across * 2, across }; })
-    .filter(o => o.along > 4 && (!x || o.across < o.along)).sort((a, b) => a.score - b.score)[0];
-  if (best) { sound(560); focusOn(best.e); }
+  const best = targets()
+    .filter(e => e !== from && (!x || group(e) === group(from)))
+    .map(e => {
+      const [ex, ey] = box(e),
+        along = (ex - fx) * x + (ey - fy) * y,
+        across = Math.abs(x ? ey - fy : ex - fx);
+      return { e, along, score: along + across * 2, across };
+    })
+    .filter(o => o.along > 4 && (!x || o.across < o.along))
+    .sort((a, b) => a.score - b.score)[0];
+  if (best) {
+    sound(560);
+    focusOn(best.e);
+  }
 }
 const press = {
-  A: () => $('#play').hidden && acts.ok(), B: () => $('#play').hidden && acts.back(),
-  Y() { if (!$('#play').hidden || answer) return; if (layer === 'all') acts.sort(); else if (!layer && document.activeElement?.dataset.game) acts.options(); },
-  Home() { if (!$('#play').hidden) leave(); else if (answer) answer(false); else home(); },
+  A: () => $('#play').hidden && acts.ok(),
+  B: () => $('#play').hidden && acts.back(),
+  Y() {
+    if (!$('#play').hidden || answer) return;
+    if (layer === 'all') acts.sort();
+    else if (!layer && document.activeElement?.dataset.game) acts.options();
+  },
+  Home() {
+    if (!$('#play').hidden) leave();
+    else if (answer) answer(false);
+    else home();
+  },
 };
 document.addEventListener('keydown', event => {
   if (event.metaKey || event.ctrlKey || event.altKey) return;
@@ -222,39 +506,71 @@ document.addEventListener('keydown', event => {
   const name = { Enter: 'A', ' ': 'A', Escape: $('#play').hidden ? 'B' : 'Home', Backspace: 'B', y: 'Y', h: 'Home' }[event.key];
   if (!arrow && !name) return;
   event.preventDefault();
-  if (arrow) move(...arrow); else if (!event.repeat) press[name]();
+  if (arrow) move(...arrow);
+  else if (!event.repeat) press[name]();
 });
 
-let held = {}, padCount = 0;
+let held = {},
+  padCount = 0;
 function readPads(now) {
-  const pads = [...navigator.getGamepads()].filter(Boolean), on = {};
+  const pads = [...navigator.getGamepads()].filter(Boolean),
+    on = {};
   for (const p of pads) {
     // La disposition standard va par position : le bouton marqué A est à droite sur une manette Nintendo, en bas sur les autres
-    const nintendo = /nintendo|057e|joy-con|switch/i.test(p.id), b = i => p.buttons[i]?.pressed, right = nintendo && !settings[3].at;
-    on.A ||= b(right ? 1 : 0); on.B ||= b(right ? 0 : 1); on.Y ||= b(nintendo ? 2 : 3); on.Home ||= b(16);
-    on.l ||= b(14) || p.axes[0] < -.6; on.r ||= b(15) || p.axes[0] > .6; on.u ||= b(12) || p.axes[1] < -.6; on.d ||= b(13) || p.axes[1] > .6;
+    const nintendo = /nintendo|057e|joy-con|switch/i.test(p.id),
+      b = i => p.buttons[i]?.pressed,
+      right = nintendo && !settings[3].at;
+    on.A ||= b(right ? 1 : 0);
+    on.B ||= b(right ? 0 : 1);
+    on.Y ||= b(nintendo ? 2 : 3);
+    on.Home ||= b(16);
+    on.l ||= b(14) || p.axes[0] < -0.6;
+    on.r ||= b(15) || p.axes[0] > 0.6;
+    on.u ||= b(12) || p.axes[1] < -0.6;
+    on.d ||= b(13) || p.axes[1] > 0.6;
   }
   for (const k of ['A', 'B', 'Y', 'Home', 'l', 'r', 'u', 'd']) {
-    if (!on[k]) { delete held[k]; continue; }
+    if (!on[k]) {
+      delete held[k];
+      continue;
+    }
     const way = { l: [-1, 0], r: [1, 0], u: [0, -1], d: [0, 1] }[k];
-    if (held[k] === undefined) { held[k] = now + 400; way ? move(...way) : press[k](); }
-    else if (way && now > held[k]) { held[k] = now + 110; move(...way); }
+    if (held[k] === undefined) {
+      held[k] = now + 400;
+      way ? move(...way) : press[k]();
+    } else if (way && now > held[k]) {
+      held[k] = now + 110;
+      move(...way);
+    }
   }
-  if (pads.length !== padCount) { padCount = pads.length; if (layer === 'pads') draw(); }
+  if (pads.length !== padCount) {
+    padCount = pads.length;
+    if (layer === 'pads') draw();
+  }
   requestAnimationFrame(readPads);
 }
 requestAnimationFrame(readPads);
 
 function tick() {
   $('#clock').textContent = new Date().toLocaleTimeString('fr', { hour: '2-digit', minute: '2-digit' });
-  const g = games.find(g => !ready(g));   // une préparation à la fois
+  const g = games.find(g => !ready(g)); // une préparation à la fois
   if (!g) return;
-  g.prep += .8;
-  if (g.prep >= 100) { delete g.prep; if (layer === 'prep' && current === g.id) layer = 'options'; if ($('#play').hidden) draw(); return; }
+  g.prep += 0.8;
+  if (g.prep >= 100) {
+    delete g.prep;
+    if (layer === 'prep' && current === g.id) layer = 'options';
+    if ($('#play').hidden) draw();
+    return;
+  }
   for (const e of document.querySelectorAll(`[data-w=${g.id}]`)) e.style.width = g.prep + '%';
   for (const e of document.querySelectorAll(`[data-t=${g.id}]`)) e.textContent = `Préparation ${Math.floor(g.prep)} %`;
 }
-for (const change of ['online', 'offline']) addEventListener(change, () => { $('#online').style.visibility = navigator.onLine ? '' : 'hidden'; });
+for (const change of ['online', 'offline'])
+  addEventListener(change, () => {
+    $('#online').style.visibility = navigator.onLine ? '' : 'hidden';
+  });
 if (!app) $('#note').textContent = 'Maquette, jeux fictifs';
-draw(); tick(); setInterval(tick, 1000);
+draw();
+tick();
+setInterval(tick, 1000);
 if (app) send('ready');

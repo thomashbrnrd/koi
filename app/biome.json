@@ -1,0 +1,14 @@
+{
+  "files": { "includes": ["web/**"] },
+  "formatter": { "indentStyle": "space", "lineWidth": 140 },
+  "linter": {
+    "rules": {
+      "a11y": { "noSvgWithoutTitle": "off", "useButtonType": "off", "useHeadingContent": "off" },
+      "complexity": { "noCommaOperator": "off" },
+      "correctness": { "noUnusedVariables": "off" },
+      "style": { "noDescendingSpecificity": "off", "useTemplate": "off" }
+    }
+  },
+  "javascript": { "formatter": { "quoteStyle": "single", "arrowParentheses": "asNeeded" } },
+  "css": { "formatter": { "quoteStyle": "double" } }
+}

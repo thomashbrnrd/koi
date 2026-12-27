@@ -33,8 +33,9 @@ static std::string described(const Library& library) {
   for (const Game& game : library.games) {
     if (out.back() == '}') out += ',';
     out += "{\"id\":" + quoted(game.id) + ",\"name\":" + quoted(game.name) + ",\"publisher\":" + quoted(game.publisher) +
-           ",\"version\":" + quoted(game.version) + ",\"bytes\":" + std::to_string(game.size) + ",\"extras\":" + std::to_string(game.extras) +
-           ",\"base\":" + (game.base ? "true" : "false") + ",\"icon\":" + (game.icon.empty() ? "false" : "true") + "}";
+           ",\"version\":" + quoted(game.version) + ",\"bytes\":" + std::to_string(game.size) +
+           ",\"extras\":" + std::to_string(game.extras) + ",\"base\":" + (game.base ? "true" : "false") +
+           ",\"icon\":" + (game.icon.empty() ? "false" : "true") + "}";
   }
   return out + "],\"unread\":" + std::to_string(library.unread) + "}";
 }
@@ -102,8 +103,10 @@ static void message(const std::string& text) {
       Library library = find_games(folders);
       std::vector<std::string> missing;
       for (Game& game : library.games) {
-        if (auto image = load(cover(game.id))) game.icon = std::move(*image);
-        else missing.push_back(game.id);
+        if (auto image = load(cover(game.id)))
+          game.icon = std::move(*image);
+        else
+          missing.push_back(game.id);
       }
       shell::on_main([library = std::move(library)] {
         for (const Game& game : library.games) icons[game.id] = game.icon;

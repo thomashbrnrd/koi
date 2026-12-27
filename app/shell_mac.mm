@@ -62,10 +62,10 @@ void shell::run(const Page& the_page) {
   [setup setURLSchemeHandler:host forURLScheme:@"koi"];
   [setup.userContentController addScriptMessageHandler:host name:@"koi"];
   window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 1280, 760)
-                                     styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable |
-                                               NSWindowStyleMaskResizable | NSWindowStyleMaskFullSizeContentView
-                                       backing:NSBackingStoreBuffered
-                                         defer:NO];
+                                       styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable |
+                                                 NSWindowStyleMaskResizable | NSWindowStyleMaskFullSizeContentView
+                                         backing:NSBackingStoreBuffered
+                                           defer:NO];
   window.title = @"Koï";
   window.titleVisibility = NSWindowTitleHidden;
   window.titlebarAppearsTransparent = YES;
