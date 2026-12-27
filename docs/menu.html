@@ -1,0 +1,44 @@
+---
+layout: null
+---
+<!DOCTYPE html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>Le menu de Koï</title>
+<!-- The app's own page, app/web of the main branch, with real games in place of the made-up ones of demo.js.
+     Nothing is copied: the covers stay on Nintendo's servers. -->
+<script type="module">
+const WEB = '{{ site.web }}';
+const demo = `
+const entry = ([id, name, cover, gigabytes]) => ({ id, name, cover, bytes: gigabytes * 1e9 });
+const demo = {
+  games: [
+    ['kart', 'Mario Kart 8 Deluxe', '55e0720b1a064e28b5df173d30b343ecd91287dc86942f833ffbf979a7a66ec9', 12.1],
+    ['zelda', 'The Legend of Zelda: Breath of the Wild', '16259342084f704aa52da956cf1b1a9c2ad1f88b3de6c3e263c350813e7ccd1f', 15.5],
+    ['island', 'Animal Crossing: New Horizons', '4a320d37cd85f49d6e4a675b6d7b82f5ad13ae10b212d5b220fe4208c7d7c2f8', 11.3],
+    ['smash', 'Super Smash Bros. Ultimate', '08af58551a19df2a73ccb36f720388434a1965776b34675c6f69af3f93280330', 18.6],
+    ['odyssey', 'Super Mario Odyssey', 'ad4d31f664a1ce704f0219da2805f8459595bc3c01c3f04df2e32ba34a05b8c6', 6.0],
+    ['sword', 'Pokémon Épée', '1e6747ba36d290ed67e314bcc45b955159d05f1901dc3b279d715d93685c0b8c', 13.3],
+    ['tears', 'The Legend of Zelda: Tears of the Kingdom', '4b53da7ca4b118fe37c8b8040609b84dc63214d6131c51592486de9bf29ef29c', 17.7],
+  ].map(entry),
+  found: [
+    ['party', 'Super Mario Party', 'b200ef18f68bed4e23b7e384700862b23bcb943966e0a040d98174b3e24bb7bd', 3.1],
+    ['scarlet', 'Pokémon Écarlate', '60fc71af8de2492e8a75d47c9804c784cad0004290ea18b5d1d25bde43b45d31', 10.7],
+  ].map(entry),
+};
+demo.art = Object.fromEntries([...demo.games, ...demo.found].map(g => [g.id, '<image width="200" height="200" href="https://img-eshop.cdn.nintendo.net/i/' + g.cover + '.jpg"/>']));
+`;
+const after = `
+$('#note').textContent = '';
+launch = acts.launch = () => ask('Koï ne lance pas encore les jeux : c’est la prochaine étape.', 'Compris');
+parent.document.activeElement.blur();  // the menu takes the focus: the arrow keys must still scroll the page
+`;
+const page = await (await fetch(WEB + 'index.html')).text();
+document.open();
+document.write(page.replace('style.css', WEB + 'style.css')
+  .replace('<script src="demo.js">', () => '<script>' + demo)
+  .replace('src="app.js">', () => `src="${WEB}app.js"><\/script><script>${after}`));
+document.close();
+</script>
+</html>

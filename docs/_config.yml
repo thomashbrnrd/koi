@@ -1,0 +1,10 @@
+title: Koï
+description: >-
+  Koï rassemble tes jeux Switch dans un menu fait pour la télé et la manette. Gratuit, pour Mac.
+lang: fr
+url: https://thomashbrnrd.github.io
+baseurl: /koi
+repository: thomashbrnrd/koi
+plugins: [jekyll-seo-tag]
+image: /image.png
+web: https://cdn.jsdelivr.net/gh/thomashbrnrd/koi@main/app/web/  # the app's own page, which menu.html shows

@@ -1,0 +1,72 @@
+/* The colours of the app */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#fff, #14262c);
+  --water: light-dark(#e3edee, #1b343b);
+  --ink: light-dark(#17282d, #eef4f3);
+  --soft: light-dark(#4c6066, #a9bdc0);
+  --line: light-dark(#c3d1d4, #3b565d);
+  --red: light-dark(#d2371c, #ff7350);
+  --deep: #1d5560;
+}
+* { box-sizing: border-box; min-width: 0; margin: 0 }
+html { scroll-behavior: smooth }
+body { background: var(--bg); color: var(--ink); font: 17px/1.55 "Avenir Next", "Nunito Sans", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif; overflow-x: clip }
+.band { padding: clamp(48px, 7vw, 104px) max(5vw, 20px) }
+.band > div { max-width: 1180px; margin: auto; position: relative }
+a { color: inherit; text-underline-offset: .2em }
+:focus-visible { outline: 3px solid var(--red); outline-offset: 4px; border-radius: 4px }
+h1, h2, h3 { font-weight: 600; line-height: 1.1; text-wrap: balance }
+h2 { font-size: clamp(30px, 4vw, 44px); margin-bottom: 1em }
+h3 { font-size: 22px }
+
+.hero { background: var(--deep); color: #fff; padding-top: 24px; padding-bottom: clamp(150px, 24vw, 330px); overflow: clip }
+nav { display: flex; align-items: center; gap: 28px; margin-bottom: clamp(48px, 7vw, 96px) }
+nav a { text-decoration: none; padding-block: 10px }
+nav a:not(.logo):hover { text-decoration: underline }
+.logo { display: flex; align-items: center; gap: 10px; font-size: 24px; font-weight: 600; margin-right: auto }
+.hero h1 { font-size: clamp(40px, 6.4vw, 76px); max-width: 10.5em }
+.hero p { font-size: clamp(18px, 1.7vw, 21px); max-width: 28em; margin-top: 1.2em }
+.hero .state { font-size: 17px; color: #cfe3e5 }
+.hero h1, .hero p, nav { position: relative; z-index: 1 }
+.fish { position: absolute; width: clamp(300px, 52vw, 700px); right: clamp(-150px, -7vw, -40px); top: 60px; transform: rotate(-38deg) }
+
+.try { padding-block: 0 }
+figure { margin-top: clamp(-280px, -20vw, -120px) }
+#screen { position: relative; aspect-ratio: 1280/760; overflow: hidden; border-radius: clamp(10px, 1.4vw, 18px); background: var(--water); box-shadow: 0 0 0 1px #0b1e2422, 0 24px 60px #0b1e2455 }
+iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; transform-origin: 0 0 }
+figcaption { margin-top: 16px; text-align: center; color: var(--soft); font-size: 15px }
+
+.three { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(28px, 5vw, 72px) }
+.three p { margin-top: 8px; color: var(--soft) }
+.i { display: block; width: 52px; height: 52px; margin-bottom: 20px; color: var(--red); fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+
+.water { background: var(--water) }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(32px, 6vw, 96px) }
+.two ul { list-style: none; padding: 0; margin-top: 12px }
+.two li { padding: 14px 0; border-top: 1px solid var(--line) }
+.two div:last-child li { color: var(--soft) }
+
+dl > div { display: grid; grid-template-columns: 13em 1fr; gap: 8px 32px; padding: 22px 0; border-top: 1px solid var(--line) }
+dt { font-weight: 600 }
+dd { max-width: 40em }
+pre { overflow-x: auto; margin-top: 14px; padding: 16px 20px; border-radius: 8px; background: var(--water); font-size: 15px }
+code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: .92em }
+
+footer { background: #14262c; color: #a9bdc0; font-size: 15px; padding-block: 44px !important }
+footer p + p { margin-top: 8px }
+@media (max-width: 760px) {
+  .three, .two, dl > div { grid-template-columns: 1fr }
+  #screen { aspect-ratio: 1 }
+  .fish { top: 150px; opacity: .28 }
+  nav { gap: 20px }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto } }
+.button { display: inline-block; padding: 14px 26px; border-radius: 10px; background: #fff; color: #17282d; font-size: 18px; font-weight: 600; text-decoration: none }
+.button:hover { background: #dfeced }
+.top { background: var(--deep); color: #fff; padding-block: 24px }
+.top nav { margin: 0 }
+.text > div { max-width: 760px }
+.text h1 { font-size: clamp(36px, 5vw, 56px); margin-bottom: .8em }
+.text h2 { font-size: 28px; margin: 1.8em 0 .6em }
+.text li { margin-block: .7em }

@@ -1,0 +1,13 @@
+---
+layout: page
+title: Nouveautés
+description: Ce que chaque version de Koï apporte.
+---
+{% comment %} The notes of the versions published on GitHub, read when the site is built. {% endcomment %}
+{% for release in site.github.releases %}{% unless release.draft %}
+<h2 id="{{ release.name }}">{{ release.name }}</h2>
+<p>{{ release.published_at | date: "%d/%m/%Y" }}</p>
+{% assign notes = release.body | split: "**[Comment installer" | first | replace: "## ", "### " %}{{ notes | markdownify }}
+{% endunless %}{% else %}
+<p>La première version arrive bientôt.</p>
+{% endfor %}
