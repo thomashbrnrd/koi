@@ -1,0 +1,37 @@
+# Koï for macOS. Each push to main with a feat, fix or perf commit publishes the next version (app/cliff.toml).
+# On a pull request or another branch, it only builds; run by hand on main, it publishes again after a failure.
+name: Koï
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+concurrency:  # one version at a time; of the pushes that wait, only the last is built, with the commits of the others
+  group: koi-${{ github.ref }}
+
+jobs:
+  app:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: next
+        run: |
+          cliff() { npx --yes git-cliff@2 --config app/cliff.toml "$@"; }
+          next=$(cliff --unreleased --bumped-version)
+          cliff --unreleased --tag "$next" | tee notes.md
+          printf '\n**[Comment installer Koï](https://thomashbrnrd.github.io/koi/installer.html)**\n' >> notes.md
+          echo "KOI_VERSION=${next#v}" >> "$GITHUB_ENV"
+          if [ "$GITHUB_REF" = refs/heads/main ] && ! git rev-parse -q --verify "refs/tags/$next"; then echo "publish=yes" >> "$GITHUB_OUTPUT"; fi
+      - run: app/release.sh
+      - if: steps.next.outputs.publish
+        run: |  # the same name each time, for the link of the site
+          gh release create "v$KOI_VERSION" build/Koi-Mac.dmg --target "$GITHUB_SHA" --title "$KOI_VERSION" --notes-file notes.md
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"  # for docs/nouveautes.html
+        env:
+          GH_TOKEN: ${{ github.token }}

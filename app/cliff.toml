@@ -1,0 +1,27 @@
+# git-cliff: the next version and its notes, from the conventional commits.
+[bump]
+initial_tag = "v0.1.0"
+features_always_bump_minor = true
+breaking_always_bump_major = false # until 1.0
+
+[changelog]
+body = """
+{% for group, commits in commits | group_by(attribute="group") %}
+## {{ group | striptags | trim }}
+{% for commit in commits %}
+- {{ commit.message | split(pat="\n") | first | upper_first }}{% endfor %}
+{% endfor %}
+"""
+trim = true
+
+[git]
+conventional_commits = true
+filter_unconventional = true
+commit_preprocessors = [{ pattern = '^([a-z]+(\([^)]*\))?!?: )[^\x00-\x7F]+ +', replace = "${1}" }] # the headings have the emoji
+tag_pattern = "^v[0-9]"
+commit_parsers = [
+  { message = "^feat", group = "<!-- 0 -->✨ Nouveau" },
+  { message = "^fix", group = "<!-- 1 -->🐛 Corrigé" },
+  { message = "^perf", group = "<!-- 2 -->⚡️ Plus rapide" },
+  { message = ".*", skip = true },
+]

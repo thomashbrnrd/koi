@@ -2,6 +2,7 @@
 # Builds build/Koi.app. Needs Xcode's command line tools only.
 set -e
 cd "$(dirname "$0")"
+version=${KOI_VERSION:-0.0.0-dev}
 app=../build/Koi.app/Contents
 rm -rf "$app"
 mkdir -p "$app/MacOS" "$app/Resources" ../build/Koi.iconset
@@ -19,7 +20,7 @@ cat > "$app/Info.plist" <<PLIST
   <key>CFBundleExecutable</key><string>Koi</string>
   <key>CFBundleIconFile</key><string>Koi</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>0.1</string>
+  <key>CFBundleShortVersionString</key><string>${version%%-*}</string>
   <key>LSMinimumSystemVersion</key><string>15.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.games</string>
   <key>NSHighResolutionCapable</key><true/>
