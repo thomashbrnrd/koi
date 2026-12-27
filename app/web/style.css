@@ -1,0 +1,111 @@
+/* 1rem suit la taille de l'écran : l'interface grandit avec la télé */
+:root {
+  font-size: clamp(10px, min(1vw, 1.55vh), 44px);
+  color-scheme: light dark;
+  --bg: light-dark(#e9eff0, #14262c);
+  --deep: light-dark(#d8e4e6, #1b343b);
+  --panel: light-dark(#fff, #20393f);
+  --ink: light-dark(#17282d, #eef4f3);
+  --soft: light-dark(#53676c, #a5babd);
+  --line: light-dark(#b9c9cc, #3b565d);
+  --red: light-dark(#d2371c, #ff7350);
+  --on-red: light-dark(#fff, #2a0c04);
+}
+:root[data-theme=light] { color-scheme: light }
+:root[data-theme=dark] { color-scheme: dark }
+* { box-sizing: border-box; margin: 0; min-width: 0 }
+[hidden] { display: none !important }
+html, body { height: 100% }
+body {
+  overflow: hidden; background: var(--bg); color: var(--ink);
+  font: 500 1.6rem/1.35 "Avenir Next", "Nunito Sans", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  user-select: none; -webkit-user-select: none;
+}
+button { font: inherit; color: inherit; border: 0; padding: 0; background: none; outline: none; cursor: pointer; text-align: inherit }
+svg { display: block }
+.i { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
+
+#home { position: absolute; inset: 0; display: flex; flex-direction: column }
+#water { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--deep) }
+#home > :not(#water) { position: relative }
+header { display: flex; align-items: center; justify-content: space-between; padding: 2.6rem 5rem 0 }
+.me { display: flex; align-items: center; gap: 1.2rem; border-radius: 9rem; padding: .4rem 1.8rem .4rem .4rem }
+.me svg { width: 4.6rem; height: 4.6rem; border-radius: 50% }
+.state { display: flex; align-items: center; gap: 1.6rem; font-size: 2rem; font-variant-numeric: tabular-nums }
+
+#games { margin-block: auto; padding-top: 1rem }
+#now { padding: 0 5rem; min-height: 6.6rem }
+#now h1 { font-size: 3rem; line-height: 1.15; font-weight: 600; color: var(--red); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+#now p { color: var(--soft) }
+#row { display: flex; gap: 1.8rem; padding: 1.4rem 5rem 2rem; overflow-x: auto; scrollbar-width: none }
+#row::-webkit-scrollbar { display: none }
+.tile { position: relative; flex: none; width: 25rem; aspect-ratio: 1; border-radius: .8rem; background: var(--panel); box-shadow: 0 .3rem .9rem #0b1e2433 }
+.tile > svg:not(.i), .tile > img { width: 100%; height: 100%; border-radius: inherit; display: block }
+.tile > .name { position: absolute; inset: 0; display: grid; place-items: center; padding: 1.6rem; text-align: center; font-weight: 600; font-size: 2rem }
+.tile.none { display: grid; place-content: center; justify-items: center; gap: 1.4rem; font-size: 2rem; font-weight: 600 }
+.tile.none .i { font-size: 7rem; color: var(--red) }
+.tile b { position: absolute; left: 1rem; bottom: 1rem; padding: .3rem 1.1rem; border-radius: 9rem; background: #10262cf0; color: #fff; font-size: 1.4rem; font-weight: 600 }
+.tile b.run { background: #d2371c }
+.tile .bar { position: absolute; inset: auto 0 0; height: .7rem; background: #10262c; border-radius: 0 0 .8rem .8rem; overflow: hidden }
+.tile .bar + b { bottom: 1.7rem }
+.bar i { display: block; height: 100%; background: #ff7350 }
+.tile.all { border-radius: 50%; width: 19rem; align-self: center; margin: 0 5rem 0 1rem; display: grid; place-items: center; font-size: 6.4rem; color: var(--soft) }
+
+nav { display: flex; justify-content: center; gap: 2.4rem; padding: 0 5rem 4.4rem }
+.tile .i, .pads .i { stroke-width: 1.4 }
+nav button { position: relative; width: 6.6rem; height: 6.6rem; border-radius: 50%; background: var(--panel); display: grid; place-items: center; font-size: 3.4rem; box-shadow: 0 .2rem .6rem #0b1e2426 }
+nav span { position: absolute; top: 7.6rem; font-size: 1.6rem; color: var(--red); white-space: nowrap; opacity: 0 }
+nav button.on span { opacity: 1 }
+footer { display: flex; align-items: center; justify-content: space-between; gap: 2rem; margin: 0 3rem; padding: 1.4rem 2rem; min-height: 6rem; border-top: 1px solid var(--line) }
+footer small { font-size: 1.4rem; color: var(--soft) }
+.keys { display: flex; gap: 2.4rem; white-space: nowrap }
+.keys button { display: flex; align-items: center; gap: .7rem }
+.keys kbd { font: 700 1.3rem/2.2rem system-ui, sans-serif; min-width: 2.2rem; text-align: center; border-radius: 9rem; background: var(--ink); color: var(--bg) }
+
+/* Le curseur : un anneau rouge détaché de l'élément choisi */
+.tile.on, nav button.on, .me.on { outline: .45rem solid var(--red); outline-offset: .45rem }
+.tile.on { animation: ring 1.6s ease-in-out infinite }
+@keyframes ring { 50% { outline-color: color-mix(in srgb, var(--red) 55%, var(--bg)) } }
+
+/* Écrans posés sur l'accueil */
+#layer { position: absolute; inset: 0; background: var(--bg); display: flex; flex-direction: column }
+#layer h2 { font-size: 2.8rem; font-weight: 600; margin: 0 3rem; padding: 2.6rem 2rem 1.8rem; border-bottom: 1px solid var(--line) }
+#layer .body { flex: 1; overflow-y: auto; padding: 3rem 5rem }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 2.4rem }
+.grid .tile { width: 100% }
+.grid p { margin-top: 1rem; line-height: 1.25 }
+.split { display: grid; grid-template-columns: 30rem minmax(0, 1fr); gap: 5rem; align-items: start; max-width: 110rem; margin: auto }
+.split > .art svg, .split > .art img { width: 100%; aspect-ratio: 1; border-radius: .8rem }
+.split h3 { font-size: 3.2rem; line-height: 1.1; margin-bottom: .6rem }
+.lead { color: var(--soft); margin-bottom: 2rem; max-width: 60rem }
+.list { max-width: 80rem; margin: auto }
+.line { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 2rem; padding: 1.5rem 1.6rem; border-bottom: 1px solid var(--line); border-radius: .4rem }
+.line em { font-style: normal; color: var(--red); text-align: right }
+.line.on { outline: .4rem solid var(--red); outline-offset: -.1rem; background: var(--panel); border-color: transparent }
+.main { display: inline-block; background: var(--red); color: var(--on-red); font-weight: 600; font-size: 1.8rem; padding: 1.3rem 3rem; border-radius: .6rem; margin: 0 1.4rem 1.8rem 0 }
+.main.alt { background: var(--panel); color: var(--ink) }
+.main.on { outline: .4rem solid var(--red); outline-offset: .4rem }
+.progress { height: 1rem; border-radius: 9rem; background: var(--deep); overflow: hidden; margin: 1rem 0 2.4rem; max-width: 60rem }
+.progress i { display: block; height: 100%; background: var(--red) }
+.pads { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2rem; margin-bottom: 3rem }
+.pads div { background: var(--panel); border-radius: .8rem; padding: 2.4rem 1.6rem; text-align: center }
+.pads .i { font-size: 7rem; margin: 0 auto 1rem }
+.pads .off { background: none; box-shadow: inset 0 0 0 2px var(--line); color: var(--soft) }
+
+#ask { position: absolute; inset: 0; background: #0b1a1fb0; display: grid; place-items: center; padding: 2rem }
+#ask div { background: var(--panel); border-radius: 1rem; width: min(62rem, 100%); padding: 3.4rem 3.4rem 1.6rem }
+#ask p { font-size: 2rem; margin-bottom: 2.6rem }
+#ask .main.alt { background: var(--deep) }
+
+#play { position: absolute; inset: 0; background: #14262c; color: #fff }
+#play > svg { position: absolute; inset: 0; width: 100%; height: 100% }
+#play.in { animation: zoom .45s cubic-bezier(.2, .8, .3, 1) }
+@keyframes zoom { from { transform: scale(.35); opacity: 0 } }
+#play p { position: absolute; left: 50%; bottom: 5rem; translate: -50%; width: max-content; max-width: 90%; background: #10262cf0; padding: 1.2rem 2.4rem; border-radius: 9rem; text-align: center }
+@media (max-width: 760px) {
+  header, #now, #layer .body { padding-inline: 2rem } #row { padding-inline: 2rem }
+  footer { margin: 0 } .hide, footer .extra { display: none }
+  .split { grid-template-columns: minmax(0, 1fr); gap: 2rem } .split > .art { width: 18rem }
+  .pads { grid-template-columns: repeat(2, minmax(0, 1fr)) } nav { gap: 1.6rem }
+}
+@media (prefers-reduced-motion: reduce) { *, #play.in { animation: none !important } }
