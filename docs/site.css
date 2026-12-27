@@ -27,6 +27,7 @@ nav a:not(.logo):hover { text-decoration: underline }
 .logo { display: flex; align-items: center; gap: 10px; font-size: 24px; font-weight: 600; margin-right: auto }
 .hero h1 { font-size: clamp(40px, 6.4vw, 76px); max-width: 10.5em }
 .hero p { font-size: clamp(18px, 1.7vw, 21px); max-width: 28em; margin-top: 1.2em }
+@media (min-width: 761px) { .hero p { max-width: min(28em, 44vw) } }  /* beside the fish */
 .hero .state { font-size: 17px; color: #cfe3e5 }
 .hero h1, .hero p, nav { position: relative; z-index: 1 }
 .fish { position: absolute; width: clamp(300px, 52vw, 700px); right: clamp(-150px, -7vw, -40px); top: 60px; transform: rotate(-38deg) }
