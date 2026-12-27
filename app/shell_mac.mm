@@ -9,16 +9,7 @@ static shell::Page page;
 static NSWindow* window;
 static WKWebView* web;
 
-// A window without a frame refuses the keyboard unless told otherwise.
-@interface Window : NSWindow
-@end
-@implementation Window
-- (BOOL)canBecomeKeyWindow {
-  return YES;
-}
-@end
-
-@interface Host : NSObject <NSApplicationDelegate, WKScriptMessageHandler, WKURLSchemeHandler>
+@interface Host : NSObject <NSApplicationDelegate, NSWindowDelegate, WKScriptMessageHandler, WKURLSchemeHandler>
 @end
 
 @implementation Host
@@ -26,8 +17,12 @@ static WKWebView* web;
   return YES;
 }
 
-- (void)applicationDidChangeScreenParameters:(NSNotification*)note {  // a TV is plugged in, or off
-  if (window.styleMask == NSWindowStyleMaskBorderless) [window setFrame:window.screen.frame display:YES];
+- (void)windowDidEnterFullScreen:(NSNotification*)note {
+  page.fullscreen(true);
+}
+
+- (void)windowDidExitFullScreen:(NSNotification*)note {
+  page.fullscreen(false);
 }
 
 - (void)userContentController:(WKUserContentController*)controller didReceiveScriptMessage:(WKScriptMessage*)message {
@@ -56,6 +51,8 @@ void shell::run(const Page& the_page) {
   app.delegate = host;
   NSMenu* menu = [NSMenu new];
   [menu addItemWithTitle:@"Masquer Koï" action:@selector(hide:) keyEquivalent:@"h"];
+  [menu addItemWithTitle:@"Plein écran" action:@selector(toggleFullScreen:) keyEquivalent:@"f"].keyEquivalentModifierMask =
+      NSEventModifierFlagControl | NSEventModifierFlagCommand;
   [menu addItemWithTitle:@"Quitter Koï" action:@selector(terminate:) keyEquivalent:@"q"];
   app.mainMenu = [NSMenu new];
   [app.mainMenu addItemWithTitle:@"Koï" action:nil keyEquivalent:@""].submenu = menu;
@@ -64,7 +61,7 @@ void shell::run(const Page& the_page) {
   setup.mediaTypesRequiringUserActionForPlayback = WKAudiovisualMediaTypeNone;  // a controller's button is not a click
   [setup setURLSchemeHandler:host forURLScheme:@"koi"];
   [setup.userContentController addScriptMessageHandler:host name:@"koi"];
-  window = [[Window alloc] initWithContentRect:NSMakeRect(0, 0, 1280, 760)
+  window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 1280, 760)
                                      styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable |
                                                NSWindowStyleMaskResizable | NSWindowStyleMaskFullSizeContentView
                                        backing:NSBackingStoreBuffered
@@ -73,7 +70,8 @@ void shell::run(const Page& the_page) {
   window.titleVisibility = NSWindowTitleHidden;
   window.titlebarAppearsTransparent = YES;
   window.contentMinSize = NSMakeSize(800, 500);
-  window.collectionBehavior = NSWindowCollectionBehaviorFullScreenNone;
+  window.collectionBehavior = NSWindowCollectionBehaviorFullScreenPrimary;
+  window.delegate = host;
   window.releasedWhenClosed = NO;
   web = [[WKWebView alloc] initWithFrame:window.contentView.bounds configuration:setup];
   [web setValue:@NO forKey:@"drawsBackground"];  // no white flash before the page
@@ -98,18 +96,8 @@ void shell::on_main(std::function<void()> work) {
   });
 }
 
-// Not macOS's own full screen: it is a space apart, and a game opened from there fails to take the screen.
 void shell::set_fullscreen(bool on) {
-  static const NSWindowStyleMask framed = window.styleMask;
-  static NSRect before;
-  if ((window.styleMask == NSWindowStyleMaskBorderless) == on) return;
-  if (on) before = window.frame;
-  window.styleMask = on ? NSWindowStyleMaskBorderless : framed;
-  NSApp.presentationOptions =
-      on ? NSApplicationPresentationHideDock | NSApplicationPresentationHideMenuBar : NSApplicationPresentationDefault;
-  window.hasShadow = !on;  // it draws a thin line around
-  [window setFrame:on ? window.screen.frame : before display:YES];
-  [window makeFirstResponder:web];
+  if (bool(window.styleMask & NSWindowStyleMaskFullScreen) != on) [window toggleFullScreen:nil];
 }
 
 void shell::choose_folder(std::function<void(const std::string&)> chosen) {

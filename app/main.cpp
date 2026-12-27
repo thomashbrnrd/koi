@@ -93,5 +93,5 @@ int main(int count, char** words) {
     puts(described(find_games({words[2]})).c_str());
     return 0;
   }
-  shell::run({file, message});
+  shell::run({file, message, [](bool on) { shell::script(on ? "koi.fullscreen(true)" : "koi.fullscreen(false)"); }});
 }

@@ -10,6 +10,7 @@ namespace shell {
 struct Page {
   std::function<std::optional<std::string>(const std::string&)> file;  // the bytes at an address of the page
   std::function<void(const std::string&)> message;                     // sent by the page
+  std::function<void(bool)> fullscreen;                               // entered or left, whoever asked
 };
 
 void run(const Page& page);  // until the player quits

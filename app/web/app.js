@@ -137,7 +137,7 @@ const acts = {
   remove: () => ask(`Retirer ${game(current).name} de Koï ? Le fichier du jeu et tes sauvegardes restent en place.`, 'Retirer', () => { if (running === current) running = null; games.splice(games.indexOf(game(current)), 1); hidden.push(current); save(); current = games[0]?.id; lastTile = 'g-' + current; home(); }),
   set(e) { const s = settings[e.dataset.i]; s.at = (s.at + 1) % s.values.length; theme(); save(); draw(); },
   forget: e => ask(`Ne plus utiliser le dossier ${folders[e.dataset.i]} ? Rien n’est effacé.`, 'Ne plus l’utiliser', () => { folders.splice(e.dataset.i, 1); save(); send('scan', folders.join('\n')); }),
-  full: () => app ? (send('fullscreen', full ? 'off' : 'on'), full = !full, save(), draw()) : document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => {}),
+  full: () => app ? send('fullscreen', full ? 'off' : 'on') : document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => {}),
 };
 document.addEventListener('fullscreenchange', () => { full = !!document.fullscreenElement; if (layer === 'settings') draw(); });
 
@@ -156,6 +156,7 @@ window.koi = {
     if (full) send('fullscreen', 'on');
     if (folders.length) send('scan', folders.join('\n'));
   },
+  fullscreen(on) { full = on; save(); draw(); },
   chosen(folder) {
     if (!folders.includes(folder)) folders.push(folder);
     hidden = [];   // choisir à nouveau un dossier ramène les jeux retirés
