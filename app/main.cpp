@@ -45,6 +45,33 @@ static std::optional<std::string> load(const fs::path& path) {
   return std::string(std::istreambuf_iterator<char>(file), {});
 }
 
+static void store(const fs::path& path, const std::string& bytes) {
+  std::error_code error;
+  fs::create_directories(path.parent_path(), error);
+  const fs::path fresh = path.string() + ".new";  // a crash while writing leaves the old one
+  if (std::ofstream(fresh, std::ios::binary) << bytes << std::flush) fs::rename(fresh, path, error);
+}
+
+static fs::path cover(const std::string& id) { return fs::path(shell::data()) / "covers" / (id + ".jpg"); }
+
+// The icons in the games are 256 pixels wide, too few for a large screen.
+static void fetch_covers(const std::vector<std::string>& ids) {
+  std::ifstream list(shell::resources() + "/covers.txt");
+  list.ignore(1000, '\n');  // where it comes from
+  std::map<std::string, std::string> pictures;
+  for (std::string id, picture; list >> id >> picture;) pictures[id] = picture;
+  for (const std::string& id : ids) {
+    if (!pictures.contains(id)) continue;
+    auto image = shell::download("https://img-eshop.cdn.nintendo.net/i/" + pictures[id] + ".jpg");
+    if (!image || !image->starts_with("\xff\xd8")) continue;
+    store(cover(id), *image);
+    shell::on_main([id, image = std::move(*image)] {
+      icons[id] = image;
+      shell::script("koi.cover(" + quoted(id) + ")");
+    });
+  }
+}
+
 static std::vector<fs::path> lines(const std::string& text) {
   std::vector<fs::path> all;
   std::istringstream in(text);
@@ -67,19 +94,22 @@ static void message(const std::string& text) {
   if (name == "ready") {
     shell::script("koi.start(" + quoted(load(kept).value_or("")) + ")");
   } else if (name == "save") {
-    std::error_code error;
-    fs::create_directories(kept.parent_path(), error);
-    const fs::path fresh = kept.string() + ".new";  // a crash while writing leaves the old one
-    if (std::ofstream(fresh, std::ios::binary) << rest << std::flush) fs::rename(fresh, kept, error);
+    store(kept, rest);
   } else if (name == "choose-folder") {
     shell::choose_folder([](const std::string& folder) { shell::script("koi.chosen(" + quoted(folder) + ")"); });
   } else if (name == "scan") {
     std::thread([folders = lines(rest)] {
       Library library = find_games(folders);
+      std::vector<std::string> missing;
+      for (Game& game : library.games) {
+        if (auto image = load(cover(game.id))) game.icon = std::move(*image);
+        else missing.push_back(game.id);
+      }
       shell::on_main([library = std::move(library)] {
         for (const Game& game : library.games) icons[game.id] = game.icon;
         shell::script("koi.found(" + described(library) + ")");
       });
+      if (!missing.empty()) fetch_covers(missing);
     }).detach();
   } else if (name == "fullscreen") {
     shell::set_fullscreen(rest == "on");

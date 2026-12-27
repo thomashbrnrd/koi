@@ -112,6 +112,22 @@ void shell::choose_folder(std::function<void(const std::string&)> chosen) {
                 }];
 }
 
+std::optional<std::string> shell::download(const std::string& address) {
+  NSMutableURLRequest* request = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:text(address)]];
+  request.timeoutInterval = 20;
+  [request setValue:@"Mozilla/5.0" forHTTPHeaderField:@"User-Agent"];  // the default one names the app
+  __block std::optional<std::string> bytes;
+  dispatch_semaphore_t done = dispatch_semaphore_create(0);
+  [[NSURLSession.sharedSession dataTaskWithRequest:request
+                                 completionHandler:^(NSData* data, NSURLResponse* answer, NSError* error) {
+                                   if (!error && ((NSHTTPURLResponse*)answer).statusCode == 200)
+                                     bytes = std::string(static_cast<const char*>(data.bytes), data.length);
+                                   dispatch_semaphore_signal(done);
+                                 }] resume];
+  dispatch_semaphore_wait(done, DISPATCH_TIME_FOREVER);
+  return bytes;
+}
+
 std::string shell::resources() { return NSBundle.mainBundle.resourcePath.UTF8String; }
 
 std::string shell::data() { return [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Application Support/Koi"].UTF8String; }

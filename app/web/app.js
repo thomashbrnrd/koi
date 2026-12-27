@@ -6,7 +6,7 @@ const games = app ? [] : demo.games;
 const $ = s => document.querySelector(s);
 const icon = name => `<svg class="i" aria-hidden="true"><use href="#s-${name}"/></svg>`;
 const esc = text => text.replace(/[&<>"]/g, c => `&#${c.charCodeAt()};`);
-const picture = (g, mode = 'xMidYMid meet') => app ? (g.icon ? `<img src="art/${g.id}.jpg" alt="">` : `<div class="name">${esc(g.name)}</div>`)
+const picture = (g, mode = 'xMidYMid meet') => app ? (g.icon ? `<img src="art/${g.id}.jpg${g.icon === 'hd' ? '?hd' : ''}" alt="">` : `<div class="name">${esc(g.name)}</div>`)
   : `<svg viewBox="0 0 200 200" preserveAspectRatio="${mode}" aria-hidden="true">${demo.art[g.id]}</svg>`;
 
 const settings = [
@@ -155,6 +155,10 @@ window.koi = {
     theme();
     if (full) send('fullscreen', 'on');
     if (folders.length) send('scan', folders.join('\n'));
+  },
+  cover(id) {   // la grande pochette vient d'arriver
+    for (const g of [...games, ...found]) if (g.id === id) g.icon = 'hd';
+    document.querySelectorAll(`img[src^="art/${id}"]`).forEach(i => { i.src = `art/${id}.jpg?hd`; });
   },
   fullscreen(on) { full = on; save(); draw(); },
   chosen(folder) {

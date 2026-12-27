@@ -19,6 +19,7 @@ void script(const std::string& code);      // runs it in the page
 void on_main(std::function<void()> work);  // the only one to call from another thread
 void set_fullscreen(bool on);
 void choose_folder(std::function<void(const std::string&)> chosen);  // not called if the player gives up
+std::optional<std::string> download(const std::string& address);    // waits: not on the main thread
 std::string resources();                                             // the folder of what comes with the app
 std::string data();                                                  // the one of what it keeps
 
