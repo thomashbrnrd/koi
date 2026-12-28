@@ -5,6 +5,7 @@
 ## Objectif
 - Jouer à ses jeux Switch sur la télé, à la manette, sans mot technique : le plus simple possible pour un débutant.
 - Koï est séparé de Mako, et ne concurrence pas nxnative : il présente les jeux, les prépare et les lance avec lui (`app/prepare.sh`, version de nxnative fixée en tête).
+- Le futur moteur intégré, son état et ses défauts : `ENGINE.md` (en anglais), à tenir à jour.
 
 ## Règles non négociables
 - **Aucun contenu de jeu dans le dépôt** : ni jeu, ni clé, ni pochette. `app/covers.txt` ne contient que des adresses. Les clés ne sont jamais affichées.
