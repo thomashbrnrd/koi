@@ -47,5 +47,8 @@ jobs:
         run: |
           cd engine && cp build/vcpkg/x64-windows-release/bin/*.dll build/engine/
           # Each one stops by itself, for want of a shader or of a game: these words are what is expected
-          { build/hub/nxshader/nxxlate.exe 2>&1 || true; } | tee /dev/stderr | grep -q '^usage: nxxlate'
-          { NX_HEADLESS=1 timeout 60 build/engine/koi_engine.exe nowhere 2>&1 || true; } | tee /dev/stderr | grep -q 'nn::init::Start not found'
+          build/hub/nxshader/nxxlate.exe > said.txt 2>&1 || true
+          NX_HEADLESS=1 timeout 60 build/engine/koi_engine.exe nowhere >> said.txt 2>&1 || true
+          cat said.txt
+          grep -q '^usage: nxxlate' said.txt
+          grep -q 'nn::init::Start not found' said.txt
