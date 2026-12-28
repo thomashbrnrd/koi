@@ -33,6 +33,9 @@ NX_VK_RECORDER = "1"
 # F11's frame-rate overlay in the top right corner: the top left has the hearts and the equipment (empty top right)
 NX_FPS_CORNER = "tr"
 
+[video]
+render_scale = 1  # (follows Koï's resolution setting)
+
 [[modules]]
 name = "main"
 base = 0x7000000000

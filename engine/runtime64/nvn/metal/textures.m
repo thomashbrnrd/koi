@@ -245,8 +245,26 @@ bool mtl_same_but_srgb(MTLPixelFormat a, MTLPixelFormat b) {
     return a == b || (b == a + 1 && (a == MTLPixelFormatRGBA8Unorm || a == MTLPixelFormatBGRA8Unorm));
 }
 
+// The screen-sized targets a game reads as another format or with their channels moved, by shape (create_texture): learnt at
+// the first such view, for the targets made later; the target itself is made again before it is next drawn to.
+static bool viewed_shape(const TexBackend *b, bool add) {
+    static struct { uint32_t w, h; int format; } seen[64];
+    static int n;
+    for (int i = 0; i < n; i++)
+        if (seen[i].w == b->game_w && seen[i].h == b->game_h && seen[i].format == b->game_format) return true;
+    if (add && n < 64) seen[n].w = b->game_w, seen[n].h = b->game_h, seen[n++].format = b->game_format;
+    return false;
+}
+static void view_promote(NvnTexture *t, TexBackend *b) {
+    if (!b->viewed_frame || b->viewed_frame == renderer_present_count() + 1) return;
+    b->viewed_frame = 0;
+    destroy_texture(b);
+    create_texture(t, b);
+}
+
 static void create_texture(NvnTexture *t, TexBackend *b) {
     MtlFmt mf = fmt_of(t->format);
+    b->game_w = t->width; b->game_h = t->height; b->game_format = (int)t->format;
     b->sx = b->scalable ? g_rs_x : 1;
     b->sy = b->scalable ? g_rs_y : 1;
     uint32_t tw = t->width ? t->width : 1, th = t->height ? t->height : 1;
@@ -287,10 +305,11 @@ static void create_texture(NvnTexture *t, TexBackend *b) {
     bool compressed = t->layout.fmt && t->layout.fmt->bw > 1;
     d.usage = MTLTextureUsageShaderRead | MTLTextureUsagePixelFormatView;
     if (!compressed) d.usage |= MTLTextureUsageRenderTarget;
-    // Mario Kart 8 Deluxe's screen-sized targets do without: the GPU may then compress them (saturated: 35-46 fps to 50-60).
-    // Not those read with their channels moved: compressed, a small one (the title's text mask) came out white.
-    extern uint64_t g_program_id;
-    if (b->scalable && !compressed && !channels_moved(t->swizzle[0], t->swizzle[1], t->swizzle[2], t->swizzle[3]) && g_program_id == 0x0100152000022000) d.usage &= ~MTLTextureUsagePixelFormatView;
+    // Screen-sized targets do without: the GPU may then compress them (Mario Kart, saturated: 35-46 fps to 50-60; Zelda: a
+    // third less GPU time). Not those read as another format or with their channels moved: compressed, a small one (Mario
+    // Kart's title: the text mask) came out white.
+    if (b->scalable && !compressed && !channels_moved(t->swizzle[0], t->swizzle[1], t->swizzle[2], t->swizzle[3]) && !viewed_shape(b, false))
+        d.usage &= ~MTLTextureUsagePixelFormatView;
     b->tex = [g_mtl.dev newTextureWithDescriptor:d];
     if (!b->tex) {
         redline("texture creation failed (RGBA8 instead)", "nvn fmt %#x %ux%ux%u target %u", t->format, t->width, t->height, t->depth, t->target);
@@ -593,7 +612,7 @@ TexBackend *mtl_tex(NvnTexture *t, bool for_render) {
     else if (g_fc_replay) fc_tex_seen(t, for_render, t->backend && ((TexBackend *)t->backend)->gpu_owned);  // (nx.py textures)
     TexBackend *b = tex_backend(t);
     if (b->pending_rgba) upload_pending(b);
-    if (for_render) { rt_promote(t, b); b->gpu_owned = true; }
+    if (for_render) { rt_promote(t, b); view_promote(t, b); b->gpu_owned = true; }
     else if (!b->gpu_owned) upload_texture(t, b);
     return b;
 }
@@ -676,8 +695,13 @@ static id<MTLTexture> image_view(TexBackend *b, MTLTextureType type, MTLPixelFor
         if (e->b == b && e->k1 == k1 && e->k2 == k2) return e->view;
         if (!e->b) break;
     }
-    if (!(b->tex.usage & MTLTextureUsagePixelFormatView) && (channels_moved(sw.red, sw.green, sw.blue, sw.alpha) || !mtl_same_but_srgb(b->format, fmt)))
-        redline("view of a texture made without them", "fmt %d as %d, channels %d%d%d%d", (int)b->format, (int)fmt, sw.red, sw.green, sw.blue, sw.alpha);
+    if (!(b->tex.usage & MTLTextureUsagePixelFormatView) && !b->viewed_frame &&
+        (channels_moved(sw.red, sw.green, sw.blue, sw.alpha) || !mtl_same_but_srgb(b->format, fmt))) {
+        LOG("[mtl] target %ux%u fmt %d read as %d, channels %d%d%d%d: no longer compressed\n", b->width, b->height, (int)b->format, (int)fmt,
+            sw.red, sw.green, sw.blue, sw.alpha);
+        viewed_shape(b, true);
+        b->viewed_frame = renderer_present_count() + 1;
+    }
     id<MTLTexture> v = [b->tex newTextureViewWithPixelFormat:fmt textureType:type levels:NSMakeRange(lv0, nlv)
                                                       slices:NSMakeRange(ly0, nly) swizzle:sw];
     if (!v) {

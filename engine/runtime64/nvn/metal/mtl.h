@@ -66,6 +66,8 @@ typedef struct TexBackend {
     bool wt_off;                // written too often (streamed, or shares pages with hot data): hashed instead
     bool scalable, presented;
     uint64_t touched_frame, frame_cleared;
+    uint32_t game_w, game_h; int game_format;  // (as the game made it)
+    uint64_t viewed_frame;                     // first read as another format or with its channels moved, compressed (0: no)
     uint64_t rt_last, rt_prev;  // present counts + 1 of the last two frames it was a render target (exec.m)
     uint32_t level_gen;
     uint64_t wgen;              // bumped by each draw / clear that may write it as a render target (exec.m)
