@@ -1,7 +1,7 @@
 // Windows: the window, its page shown by WebView2, and a few services. The manifest (windows/koi.manifest) makes every char* UTF-8.
 #define NOMINMAX
 #include <windows.h>
-// After it
+// The others need it first
 #include <mmsystem.h>
 #include <shlobj.h>
 #include <shlwapi.h>
@@ -138,7 +138,7 @@ void shell::run(const Page& the_page) {
   kind.lpszClassName = "Koi";
   kind.hCursor = LoadCursor(nullptr, IDC_ARROW);
   kind.hIcon = LoadIconA(kind.hInstance, MAKEINTRESOURCEA(1));
-  kind.hbrBackground = CreateSolidBrush(RGB(232, 238, 240));  // no white flash before the page
+  kind.hbrBackground = CreateSolidBrush(RGB(233, 239, 240));  // no white flash before the page
   RegisterClassA(&kind);
   const int dpi = int(GetDpiForSystem());
   window = CreateWindowA("Koi", "Koï", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, MulDiv(1280, dpi, 96), MulDiv(760, dpi, 96),
