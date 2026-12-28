@@ -4,7 +4,7 @@ Koï brings the games you own together in a menu made for the TV and a controlle
 
 **[Download for Mac](https://github.com/thomashbrnrd/koi/releases/latest/download/Koi-Mac.dmg)** **[How to install](https://thomashbrnrd.github.io/koi/install.html)**
 
-*macOS 15 on Apple silicon. No games included. Koï is at an early stage: Mario Kart 8 Deluxe is playable, [most other games are not yet](#games). The menus are in English or French.*
+*For Mac today: macOS 15 or later, on Apple silicon. A Windows version is in the works. No games included. Koï is at an early stage: Mario Kart 8 Deluxe is playable, [most other games are not yet](#games). The menus are in English or French.*
 
 <picture><source srcset="images/koi-menu-dark.webp" media="(prefers-color-scheme: dark)"><img src="images/koi-menu.webp" alt="Koï's menu, with made-up games"></picture>
 
