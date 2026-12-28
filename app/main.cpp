@@ -1,4 +1,5 @@
 // Koi: a window with the page of web/, which sends the messages answered here.
+#include <cmath>
 #include <cstdio>
 #include <fstream>
 #include <iterator>
@@ -30,6 +31,34 @@ static std::string quoted(const std::string& text) {  // for JavaScript
     }
   }
   return out + '"';
+}
+
+// From one pitch to another, fading. Not left to the page: WebKit gives its sounds 2.7 ms at a time, and they crackled while Koi started.
+static std::string wave(double from, double to, double time) {
+  constexpr uint32_t rate = 48000;
+  const uint32_t count = uint32_t(2 * time * rate), bytes = 2 * count;
+  std::string out;
+  const auto add = [&out](uint32_t value, int size) {
+    for (; size--; value >>= 8) out += char(value);
+  };
+  out += "RIFF";
+  add(36 + bytes, 4);
+  out += "WAVEfmt ";
+  add(16, 4);
+  add(1 | 1 << 16, 4);  // PCM, one channel
+  add(rate, 4);
+  add(2 * rate, 4);
+  add(2 | 16 << 16, 4);
+  out += "data";
+  add(bytes, 4);
+  double turn = 0;
+  for (uint32_t i = 0; i < count; i++) {
+    const double at = double(i) / count;
+    turn += 2 * M_PI * from * std::pow(to / from, std::min(1.0, 2 * at)) / rate;
+    const double volume = 0.07 * std::pow(0.007, at) * std::min(1.0, i / 240.0) * std::min(1.0, (count - i) / 240.0);
+    add(uint32_t(int32_t(32767 * volume * std::sin(turn))), 2);
+  }
+  return out;
 }
 
 static std::string described(const Library& library) {
@@ -200,6 +229,9 @@ static void message(const std::string& text) {
     shell::stop_game();
   } else if (name == "fullscreen") {
     shell::set_fullscreen(rest == "on");
+  } else if (name == "sound") {
+    double from = 0, to = 0, time = 0;
+    if (std::istringstream(rest) >> from >> to >> time) shell::play(wave(from, to, time));
   } else if (name == "quit") {
     shell::quit();
   }

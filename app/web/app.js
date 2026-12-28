@@ -55,6 +55,7 @@ const problems = {
 let audio;
 function sound(from, to = from, time = 0.08) {
   if (settings[1].at || (!app && !navigator.userActivation?.hasBeenActive)) return;
+  if (app) return send('sound', from, to, time);
   audio ??= new AudioContext();
   const o = new OscillatorNode(audio, { frequency: from }),
     v = new GainNode(audio, { gain: 0.07 }),

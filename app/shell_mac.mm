@@ -110,7 +110,6 @@ void shell::run(const Page& the_page) {
   [app.mainMenu addItemWithTitle:@"Koï" action:nil keyEquivalent:@""].submenu = menu;
 
   WKWebViewConfiguration* setup = [WKWebViewConfiguration new];
-  setup.mediaTypesRequiringUserActionForPlayback = WKAudiovisualMediaTypeNone;  // a controller's button is not a click
   [setup setURLSchemeHandler:host forURLScheme:@"koi"];
   [setup.userContentController addScriptMessageHandler:host name:@"koi"];
   window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 1280, 760)
@@ -146,6 +145,17 @@ void shell::run(const Page& the_page) {
 }
 
 void shell::quit() { [NSApp terminate:nil]; }
+
+void shell::play(const std::string& wave) {
+  static NSMutableDictionary<NSData*, NSSound*>* ready = [NSMutableDictionary dictionary];
+  static dispatch_queue_t queue = dispatch_queue_create("sounds", DISPATCH_QUEUE_SERIAL);  // starting one takes 14 ms
+  NSData* bytes = [NSData dataWithBytes:wave.data() length:wave.size()];
+  dispatch_async(queue, ^{
+    NSSound* sound = ready[bytes] ?: (ready[bytes] = [[NSSound alloc] initWithData:bytes]);
+    [sound stop];
+    [sound play];
+  });
+}
 
 std::vector<std::string> shell::pads() {
   std::vector<std::string> names;
