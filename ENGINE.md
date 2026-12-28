@@ -50,7 +50,7 @@ Mario Kart 8 Deluxe 3.0.4, the title's demo race, one run each (the circuit is r
 
 | | Frame rate | CPU (one core = 100 %) | Memory | Before the first race |
 | --- | --- | --- | --- | --- |
-| New engine | 60 fps | 52 % | 2.7 GB | one pause of 3 to 4 seconds |
+| New engine | 60 fps | 52 % | 2.7 GB | one pause of 3 to 4 seconds, since cut to 0.3 to 0.5 (see below) |
 | Ryujinx 1.4.0 | 60 fps | 132 % | 7.9 GB | 6 min 30 of shader preparation |
 | Eden v0.2.1, almost empty cache | 1 to 60 fps | 200 to 300 % | 2.1 GB | freezes of 30 to 40 seconds, then a crash |
 
@@ -68,6 +68,27 @@ With `NX_ASYNC_SUBMIT=1` and `NX_ASYNC_FENCE=early`, the game prepares a frame w
 - **Constant buffers**: the shader translator now records how much of each buffer a shader reads, so only that is copied. 93 % of Zelda's are known. One Zelda buffer of 64 KB is indexed by a vertex value and is still copied whole, about 15 MB a frame.
 - `ahead` gives the right picture now, but is no faster than `early`.
 - Mario Kart and GRID already hold 60 fps without overlap, so it stays off for them. Both were checked with it on: 60 fps, right picture (only the title screen for GRID).
+
+## Removing the pauses
+
+The first frame of a level needs hundreds of graphics effects at once. Longest frame, with macOS's own shader cache blocked, as on a new Mac:
+
+| | Before | First launch | Next launches |
+| --- | --- | --- | --- |
+| Mario Kart, demo race (random circuit) | 4.0 to 8.2 s | 0.33 to 0.45 s, 6 runs | same: the circuit changes |
+| Zelda, first room | 4.1 s | 1.0 s | 0.17 s |
+| GRID, title | 0.46 s | 0.40 s | under 0.1 s |
+
+One run per figure for Zelda and GRID. Mario Kart's 6 runs already had the list of point 2, but not always for the circuit drawn. Four things changed:
+
+1. **Look-ahead**: the engine waited for each effect in turn. The first draw that has to wait now reads the rest of the frame's commands and starts everything it lacks, in parallel.
+2. **A list of the effects used**, kept per game and made again in the background at the next start. It holds hashes and drawing state, no game content, so a list can ship with a game's preparation. `NX_PREPARE=1` builds it without running the game: 1,078 effects in 4 seconds.
+3. **Every shader translated during preparation**, not only those already seen. What was left of Mario Kart's pause came from shaders translated in the middle of the race. Its files hold 16,397.
+4. **A bug fixed**: one misread shader made the tool treat all of Mario Kart as a Switch 2 game, and 15,245 translations failed.
+
+The price is preparation time: for Mario Kart, 10 minutes to search the game's files (on a single core, two other games being searched at the same time) and 5 to 6 minutes to translate and compile. The shader file grows from 24 to 266 MB. Zelda and GRID have been searched but not fully translated yet.
+
+This was measured with shaders compiled by Xcode's tools. The path without Xcode, below, has not been measured again: macOS compiles shader text one piece at a time there, so it should stay slower. The Vulkan side already had a list of its own, but has no look-ahead.
 
 ## Preparing a game without Xcode
 
@@ -104,7 +125,7 @@ Still needed on the Mac today: Python, for unpacking a game and rewriting its co
 ## Next steps
 
 1. Decide on the licence.
-2. Finish one-click preparation: do without Python, compile shaders ahead during preparation, gather the libraries.
+2. Finish one-click preparation: do without Python, search the game's files faster, compile shader text ahead, gather the libraries.
 3. Test sound and a controller, then compare again with seedds/nxnative on mains power.
 4. Replace seedds/nxnative in Koï, once the condition above is met.
 5. Windows.
