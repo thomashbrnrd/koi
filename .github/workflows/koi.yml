@@ -1,5 +1,6 @@
-# Koï for macOS. Each push to main with a feat, fix or perf commit publishes the next version (app/cliff.toml).
+# Koï for macOS, Windows and Linux. Each push to main with a feat, fix or perf commit publishes the next version (app/cliff.toml), once all three are built.
 # On a pull request or another branch, it only builds; run by hand on main, it publishes again after a failure.
+# Do not push a change to this file while a version is being built: GitHub then refuses to publish it.
 name: Koï
 on:
   push:
@@ -7,15 +8,16 @@ on:
   pull_request:
   workflow_dispatch:
 permissions:
-  contents: write
-  pages: write
+  contents: read
 concurrency:  # one version at a time; of the pushes that wait, only the last is built, with the commits of the others
   group: koi-${{ github.ref }}
 
 jobs:
-  app:
-    runs-on: macos-15
-    timeout-minutes: 30
+  version:
+    runs-on: ubuntu-24.04
+    outputs:
+      number: ${{ steps.next.outputs.number }}
+      publish: ${{ steps.next.outputs.publish }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -26,17 +28,96 @@ jobs:
           next=$(cliff --unreleased --bumped-version)
           cliff --unreleased --tag "$next" | tee notes.md
           printf '\n**[How to install Koï](https://thomashbrnrd.github.io/koi/install.html)**\n' >> notes.md
-          echo "KOI_VERSION=${next#v}" >> "$GITHUB_ENV"
+          echo "number=${next#v}" >> "$GITHUB_OUTPUT"
           if [ "$GITHUB_REF" = refs/heads/main ] && ! git rev-parse -q --verify "refs/tags/$next"; then echo "publish=yes" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/upload-artifact@v4
+        with: { name: notes, path: notes.md }
+
+  mac:
+    needs: version
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      KOI_VERSION: ${{ needs.version.outputs.number }}
+    steps:
+      - uses: actions/checkout@v7
       - uses: mamba-org/setup-micromamba@v3
         with:
           environment-file: engine/environment.yml
           environment-name: engine
           cache-environment: true
-      - run: NX_PREFIX="$HOME/micromamba/envs/engine" app/release.sh
-      - if: steps.next.outputs.publish
-        run: |  # the same name each time, for the link of the site
-          gh release create "v$KOI_VERSION" build/Koi-Mac.dmg --target "$GITHUB_SHA" --title "$KOI_VERSION" --notes-file notes.md
+      - run: NX_PREFIX="$HOME/micromamba/envs/engine" app/release_mac.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: mac, path: build/Koi-Mac.dmg, if-no-files-found: error }
+
+  windows:
+    needs: version
+    runs-on: windows-2025
+    timeout-minutes: 30
+    env:
+      KOI_VERSION: ${{ needs.version.outputs.number }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: app/release_windows.ps1
+        shell: pwsh
+      - name: Install and start
+        shell: pwsh
+        run: |
+          Start-Process -Wait build/Koi-Windows.exe '/VERYSILENT /SUPPRESSMSGBOXES'
+          $koi = Start-Process -PassThru "$env:LOCALAPPDATA/Programs/Koi/Koi.exe"
+          Start-Sleep 15
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $all = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $image = New-Object System.Drawing.Bitmap $all.Width, $all.Height
+          [System.Drawing.Graphics]::FromImage($image).CopyFromScreen(0, 0, 0, 0, $image.Size)
+          $image.Save("$PWD/build/screen.png")
+          if ($koi.HasExited) { throw "Koi stopped: $($koi.ExitCode)" }
+          Stop-Process $koi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: windows-screen, path: build/screen.png }
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: build/Koi-Windows.exe, if-no-files-found: error }
+
+  linux:
+    needs: version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq flatpak flatpak-builder xvfb imagemagick
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0  # flatpak-builder's sandbox
+          app/release_linux.sh
+      - name: Install and start
+        run: |
+          flatpak install --user -y build/Koi-Linux.flatpak
+          xvfb-run -s '-screen 0 1400x900x24' dbus-run-session bash -c '
+            flatpak run --env=GSK_RENDERER=cairo --env=LIBGL_ALWAYS_SOFTWARE=1 io.github.thomashbrnrd.Koi & sleep 20
+            import -window root build/screen.png
+            flatpak ps --columns=application | grep -q Koi; running=$?
+            flatpak kill io.github.thomashbrnrd.Koi; exit $running'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: linux-screen, path: build/screen.png }
+      - uses: actions/upload-artifact@v4
+        with: { name: linux, path: build/Koi-Linux.flatpak, if-no-files-found: error }
+
+  publish:
+    needs: [version, mac, windows, linux]
+    if: needs.version.outputs.publish
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pages: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: built }
+      - run: |  # the same names each time, for the links of the site
+          gh release create "v$VERSION" built/mac/Koi-Mac.dmg built/windows/Koi-Windows.exe built/linux/Koi-Linux.flatpak \
+            --target "$GITHUB_SHA" --title "$VERSION" --notes-file built/notes/notes.md
           gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"  # for docs/changelog.html
         env:
+          VERSION: ${{ needs.version.outputs.number }}
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

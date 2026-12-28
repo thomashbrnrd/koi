@@ -4,6 +4,7 @@
 #include <fstream>
 #include <iterator>
 #include <map>
+#include <numbers>
 #include <sstream>
 #include <thread>
 
@@ -54,7 +55,7 @@ static std::string wave(double from, double to, double time) {
   double turn = 0;
   for (uint32_t i = 0; i < count; i++) {
     const double at = double(i) / count;
-    turn += 2 * M_PI * from * std::pow(to / from, std::min(1.0, 2 * at)) / rate;
+    turn += 2 * std::numbers::pi * from * std::pow(to / from, std::min(1.0, 2 * at)) / rate;
     const double volume = 0.07 * std::pow(0.007, at) * std::min(1.0, i / 240.0) * std::min(1.0, (count - i) / 240.0);
     add(uint32_t(int32_t(32767 * volume * std::sin(turn))), 2);
   }
@@ -126,8 +127,9 @@ static void tell_pads() {
 static void prepare(const std::string& id) {
   const auto found = games.find(id);
   if (found == games.end()) return;
-  std::vector<std::string> words = {shell::resources() + "/prepare.sh", shell::resources() + "/engine", shell::data(), id, keys};
-  for (const fs::path& path : found->second.files) words.push_back(path);
+  if (!fs::exists(shell::resources() + "/engine")) return shell::script("koi.done(" + quoted(id) + ",12)");
+  std::vector<std::string> words = {shell::resources() + "/prepare.sh", shell::resources() + "/engine", shell::data(), id, keys.string()};
+  for (const fs::path& path : found->second.files) words.push_back(path.string());
   shell::start(
       words, [id](const std::string& line) { shell::script("koi.progress(" + quoted(id) + "," + quoted(line) + ")"); },
       [id](int code) {
@@ -157,10 +159,10 @@ static void play(const std::string& id) {
   std::error_code error;
   fs::create_directories(saves, error);
   shell::open_game(
-      {shell::resources() + "/engine/build/engine/koi_engine", home(id) / "files"}, home(id) / "run",
+      {shell::resources() + "/engine/build/engine/koi_engine", (home(id) / "files").string()}, (home(id) / "run").string(),
       {{"NX_LAUNCHER", "1"},
-       {"NX_GAME_PACK", home(id) / "pack"},
-       {"NX_SAVE_DIR", saves},
+       {"NX_GAME_PACK", (home(id) / "pack").string()},
+       {"NX_SAVE_DIR", saves.string()},
        {"NX_LANGUAGE", french && games[id].french ? "fr" : "en-US"}},
       [] { shell::script("koi.opened()"); }, heard, [] { shell::script("koi.ended()"); });
 }

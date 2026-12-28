@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Koï
+Comment=Play your Switch games
+Comment[fr]=Joue à tes jeux Switch
+Exec=koi
+Icon=io.github.thomashbrnrd.Koi
+Categories=Game;

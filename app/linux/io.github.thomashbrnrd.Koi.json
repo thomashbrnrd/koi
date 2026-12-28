@@ -1,0 +1,30 @@
+{
+  "id": "io.github.thomashbrnrd.Koi",
+  "runtime": "org.gnome.Platform",
+  "runtime-version": "50",
+  "sdk": "org.gnome.Sdk",
+  "command": "koi",
+  "finish-args": [
+    "--share=network",
+    "--share=ipc",
+    "--socket=wayland",
+    "--socket=fallback-x11",
+    "--socket=pulseaudio",
+    "--device=all",
+    "--filesystem=host:ro"
+  ],
+  "modules": [
+    {
+      "name": "koi",
+      "buildsystem": "simple",
+      "build-commands": [
+        "g++ -std=c++20 -O2 -Wall -Wextra main.cpp games.cpp aes.cpp shell_linux.cpp $(pkg-config --cflags --libs webkitgtk-6.0) -lz -o koi",
+        "install -D koi /app/bin/koi",
+        "mkdir -p /app/share/koi && cp -r web covers.txt /app/share/koi/",
+        "install -Dm644 icon.svg /app/share/icons/hicolor/scalable/apps/io.github.thomashbrnrd.Koi.svg",
+        "install -Dm644 linux/io.github.thomashbrnrd.Koi.desktop -t /app/share/applications"
+      ],
+      "sources": [{ "type": "dir", "path": ".." }]
+    }
+  ]
+}

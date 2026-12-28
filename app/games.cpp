@@ -1,6 +1,5 @@
 #include "games.h"
 
-#include <CommonCrypto/CommonCryptor.h>
 #include <zlib.h>
 
 #include <algorithm>
@@ -9,6 +8,8 @@
 #include <map>
 #include <set>
 #include <stdexcept>
+
+#include "aes.h"
 
 namespace fs = std::filesystem;
 using Keys = std::map<std::string, std::string>;
@@ -56,16 +57,7 @@ static std::string hex(uint64_t id) {
   return hex(big);
 }
 
-// ---- AES-128, in the console's three ways
-
-static std::string aes(CCOperation way, const std::string& key, const std::string& data) {
-  std::string out(data.size(), 0);
-  size_t done = 0;
-  if (key.size() != 16 || CCCrypt(way, kCCAlgorithmAES, kCCOptionECBMode, key.data(), 16, nullptr, data.data(), data.size(), out.data(),
-                                  out.size(), &done) != kCCSuccess)
-    throw std::runtime_error("cannot decrypt");
-  return out;
-}
+// ---- AES-128, in the console's ways
 
 static std::string exclusive_or(std::string a, const std::string& b) {
   for (size_t i = 0; i < a.size(); i++) a[i] ^= b[i];
@@ -77,7 +69,7 @@ static std::string decrypt_xts(const std::string& key, const std::string& data) 
   for (size_t sector = 0; sector < data.size() / 0x200; sector++) {
     std::string mask(16, 0);
     mask[15] = char(sector);  // big-endian, unlike the standard
-    mask = aes(kCCEncrypt, key.substr(16), mask);
+    mask = aes_encrypt(key.substr(16), mask);
     for (int block = 0; block < 0x20; block++) {
       masks += mask;
       int carry = 0;
@@ -89,7 +81,7 @@ static std::string decrypt_xts(const std::string& key, const std::string& data) 
       if (carry) mask[0] ^= 0x87;
     }
   }
-  return exclusive_or(aes(kCCDecrypt, key.substr(0, 16), exclusive_or(data, masks)), masks);
+  return exclusive_or(aes_decrypt(key.substr(0, 16), exclusive_or(data, masks)), masks);
 }
 
 static std::string decrypt_ctr(const std::string& key, const std::string& high, uint64_t at, const std::string& data) {
@@ -98,7 +90,7 @@ static std::string decrypt_ctr(const std::string& key, const std::string& high, 
     counters += high;
     for (int i = 56; i >= 0; i -= 8) counters += char(block >> i);
   }
-  return exclusive_or(data, aes(kCCEncrypt, key, counters));
+  return exclusive_or(data, aes_encrypt(key, counters));
 }
 
 // ---- Containers
@@ -144,11 +136,11 @@ static std::string open_content(std::ifstream& file, const std::map<std::string,
     static const char* const areas[] = {"application", "ocean", "system"};
     const int area = number<uint8_t>(head, 0x207);
     if (area > 2) throw std::runtime_error("unknown key area");
-    content_key = aes(kCCDecrypt, key(keys, std::string("key_area_key_") + areas[area] + "_" + master), part(head, 0x320, 16));
+    content_key = aes_decrypt(key(keys, std::string("key_area_key_") + areas[area] + "_" + master), part(head, 0x320, 16));
   } else {
     const auto ticket = files.find(hex(rights) + ".tik");
     if (ticket == files.end()) throw std::runtime_error("no ticket");
-    content_key = aes(kCCDecrypt, key(keys, "titlekek_" + master), read(file, ticket->second.at + 0x180, 16));
+    content_key = aes_decrypt(key(keys, "titlekek_" + master), read(file, ticket->second.at + 0x180, 16));
   }
   const uint64_t start = uint64_t(number<uint32_t>(head, 0x240)) * 0x200, end = uint64_t(number<uint32_t>(head, 0x244)) * 0x200;
   if (end < start || end > span.size) throw std::runtime_error("wrong section");
@@ -296,8 +288,12 @@ Library find_games(const std::vector<fs::path>& folders, bool french) {
     }
   }
   // Then where the emulators and the tools keep theirs
-  const fs::path home = getenv("HOME") ?: "", data = home / "Library/Application Support";
-  for (const fs::path& usual : {home / ".switch", data / "Ryujinx/system", data / "eden/keys"}) key_files.push_back(usual / "prod.keys");
+  const char* home = getenv("HOME");
+  if (!home) home = getenv("USERPROFILE");
+  for (const char* usual :
+       {".switch", "Library/Application Support/Ryujinx/system", "Library/Application Support/eden/keys", "AppData/Roaming/Ryujinx/system",
+        "AppData/Roaming/eden/keys", ".config/Ryujinx/system", ".local/share/eden/keys"})
+    if (home) key_files.push_back(fs::path(home) / usual / "prod.keys");
 
   Keys keys;
   for (const fs::path& path : key_files)
@@ -311,7 +307,7 @@ Library find_games(const std::vector<fs::path>& folders, bool french) {
       read_package(path, keys, french, found);
     } catch (const std::exception& problem) {
       library.unread++;
-      fprintf(stderr, "%s: %s\n", path.filename().c_str(), problem.what());
+      fprintf(stderr, "%s: %s\n", path.filename().string().c_str(), problem.what());
     }
   }
   for (auto& [id, entry] : found) {

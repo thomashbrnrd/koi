@@ -1,6 +1,6 @@
 // L'interface. Dans l'app, main.cpp répond à send() ; dans un navigateur, les jeux fictifs de demo.js prennent sa place.
 
-const app = window.webkit?.messageHandlers?.koi;
+const app = window.webkit?.messageHandlers?.koi ?? window.chrome?.webview; // macOS et Linux, ou Windows
 const send = (...words) => app.postMessage(words.join(' '));
 const tell = (...words) => app && send('tell', ...words); // au jeu
 const games = app ? [] : demo.games;
@@ -49,6 +49,7 @@ const ready = g => g.prep === undefined;
 const progress = g => (queue.includes(g.id) && queue[0] !== g.id ? t('Waiting') : t('Installing {0}%', Math.floor(g.prep)));
 const problems = {
   11: 'There is not enough space on your computer: it takes the size of the game, plus 3 GB.',
+  12: 'Koï does not run games on this system yet: only on a Mac for now.',
 };
 
 // ---- Sons, faits sur place

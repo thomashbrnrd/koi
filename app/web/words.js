@@ -91,6 +91,8 @@ const words = {
     'Koï is adapting the game to your computer. This is done only once, and you can play something else in the meantime. Leave Koï open.':
       'Koï adapte le jeu à ton ordinateur. C’est à faire une seule fois, et tu peux jouer à autre chose pendant ce temps. Laisse Koï ouvert.',
     'Back to my games': 'Revenir à mes jeux',
+    'Koï does not run games on this system yet: only on a Mac for now.':
+      'Koï ne lance pas encore les jeux sur ce système : seulement sur Mac pour le moment.',
     'There is not enough space on your computer: it takes the size of the game, plus 3 GB.':
       'Il n’y a pas assez de place sur ton ordinateur : il faut la taille du jeu, plus 3 Go.',
     'Koï could not install this game.': 'Koï n’a pas réussi à installer ce jeu.',
