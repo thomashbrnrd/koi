@@ -116,6 +116,7 @@ typedef struct {
     uint32_t nspl, nsdst;
     FrontAudio *stream;
     FILE *wav;
+    bool ended;  // (audio_end) silent from here
     uint32_t wav_bytes;
     pthread_t thread;
     volatile bool quit;  // reboot (audio_reset)
@@ -1261,6 +1262,14 @@ static void wav_header(FILE *f, uint32_t bytes) {
     fseek(f, 0, SEEK_END);
 }
 
+// The process ends: the sound goes down first, or cutting it clicks.
+static volatile bool g_audio_ending;
+void audio_end(void) {
+    g_audio_ending = true;
+    struct timespec ts = {0, 100000000};  // (what is queued, 60 ms, then the device's own)
+    nanosleep(&ts, NULL);
+}
+
 static void *renderer_tick(void *arg) {
     Renderer *r = arg;
     float out[2 * 4096];
@@ -1336,6 +1345,10 @@ static void *renderer_tick(void *arg) {
                 if (dry) LOG("[audren] %llu underruns in 10 s (the queue ran dry: heard as crackles)\n", (unsigned long long)dry);
                 dry = 0;
                 since = now;
+            }
+            if (g_audio_ending) {
+                for (uint32_t i = 0; i < N * 2; i++) out[i] *= r->ended ? 0 : 1 - (float)(i / 2) / N;
+                r->ended = true;
             }
             apply_gain(r->stream);
             front_audio_put(r->stream, out, frame_bytes);

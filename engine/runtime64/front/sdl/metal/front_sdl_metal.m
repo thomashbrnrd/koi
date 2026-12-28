@@ -91,6 +91,8 @@ int front_run(void) {
         while (SDL_WaitEventTimeout(&e, 16)) {
             if (e.type == SDL_EVENT_QUIT) {
                 LOG("window closed\n");
+                extern void audio_end(void);
+                audio_end();
                 exit(0);
             }
             if (input_user_blocked(&e)) continue;
