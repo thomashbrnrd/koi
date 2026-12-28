@@ -200,12 +200,13 @@ static std::string read_names(const std::string& facts) {
   return names;
 }
 
-static Control read_control(const std::string& data) {
+static Control read_control(const std::string& data, bool french) {
   static const char* const languages[] = {"AmericanEnglish", "BritishEnglish",       "Japanese",          "French",
                                           "German",          "LatinAmericanSpanish", "Spanish",           "Italian",
                                           "Dutch",           "CanadianFrench",       "Portuguese",        "Russian",
                                           "Korean",          "TraditionalChinese",   "SimplifiedChinese", "BrazilianPortuguese"};
-  static const int order[] = {3, 9, 0, 1, 2, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15};  // French, then English, then any
+  std::vector<int> order = {0, 1, 3, 9, 2, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15};  // English, then French, then any
+  if (french) std::rotate(order.begin(), order.begin() + 2, order.begin() + 4);
   const auto files = tree_files(data);
   const std::string& facts = files.at("control.nacp");
   const std::string names = read_names(facts);
@@ -228,7 +229,7 @@ struct Found {  // a game, while its files are read
   std::set<uint64_t> extras;
 };
 
-static void read_package(const fs::path& path, const Keys& keys, std::map<uint64_t, Found>& found) {
+static void read_package(const fs::path& path, const Keys& keys, bool french, std::map<uint64_t, Found>& found) {
   std::ifstream file(path, std::ios::binary);
   const auto files = list_files([&](uint64_t at, uint64_t size) { return read(file, at, size); });
   std::set<uint64_t> counted;  // a file with a game and its update counts once
@@ -255,7 +256,7 @@ static void read_package(const fs::path& path, const Keys& keys, std::map<uint64
     const size_t records = 0x20 + number<uint16_t>(meta, 14);
     for (int i = 0; i < number<uint16_t>(meta, 16); i++) {
       if (number<uint8_t>(meta, records + i * 0x38 + 0x36) != 3) continue;  // 3: the one with the name and the icon
-      Control control = read_control(open_content(file, files, hex(part(meta, records + i * 0x38 + 0x20, 16)) + ".nca", keys));
+      Control control = read_control(open_content(file, files, hex(part(meta, records + i * 0x38 + 0x20, 16)) + ".nca", keys), french);
       entry.version = version;
       entry.game.name = control.name, entry.game.publisher = control.publisher, entry.game.version = control.version;
       entry.game.french = control.french;
@@ -278,7 +279,7 @@ static Keys read_keys(const fs::path& path) {
   return header != keys.end() && header->second.size() == 32 ? keys : Keys{};
 }
 
-Library find_games(const std::vector<fs::path>& folders) {
+Library find_games(const std::vector<fs::path>& folders, bool french) {
   Library library;
   std::vector<fs::path> packages, key_files;
   for (const fs::path& folder : folders) {
@@ -307,7 +308,7 @@ Library find_games(const std::vector<fs::path>& folders) {
   std::map<uint64_t, Found> found;
   for (const fs::path& path : packages) {
     try {
-      read_package(path, keys, found);
+      read_package(path, keys, french, found);
     } catch (const std::exception& problem) {
       library.unread++;
       fprintf(stderr, "%s: %s\n", path.filename().c_str(), problem.what());

@@ -15,6 +15,7 @@ namespace fs = std::filesystem;
 static std::map<std::string, std::string> icons;
 static std::map<std::string, Game> games;
 static fs::path keys;
+static bool french;  // Koï's language, and the games' when they have it
 
 static std::string quoted(const std::string& text) {  // for JavaScript
   std::string out = "\"";
@@ -131,15 +132,20 @@ static void play(const std::string& id) {
       {{"NX_LAUNCHER", "1"},
        {"NX_GAME_PACK", home(id) / "pack"},
        {"NX_SAVE_DIR", saves},
-       {"NX_LANGUAGE", games[id].french ? "fr" : "en-US"}},
+       {"NX_LANGUAGE", french && games[id].french ? "fr" : "en-US"}},
       [] { shell::script("koi.opened()"); }, heard, [] { shell::script("koi.ended()"); });
 }
 
-static std::vector<fs::path> lines(const std::string& text) {
-  std::vector<fs::path> all;
+static std::vector<std::string> lines(const std::string& text) {
+  std::vector<std::string> all;
   std::istringstream in(text);
   for (std::string line; std::getline(in, line);) all.push_back(line);
   return all;
+}
+
+static std::vector<fs::path> paths(const std::string& text) {
+  const auto all = lines(text);
+  return {all.begin(), all.end()};
 }
 
 static std::optional<std::string> file(const std::string& address) {
@@ -160,10 +166,15 @@ static void message(const std::string& text) {
   } else if (name == "save") {
     store(kept, rest);
   } else if (name == "choose-folder") {
-    shell::choose_folder([](const std::string& folder) { shell::script("koi.chosen(" + quoted(folder) + ")"); });
+    shell::choose_folder(lines(rest), [](const std::string& folder) { shell::script("koi.chosen(" + quoted(folder) + ")"); });
+  } else if (name == "language") {  // its code, then the words of the system's menu
+    std::vector<std::string> words = lines(rest);
+    french = words[0] == "fr";
+    words.erase(words.begin());
+    shell::name_menu(words);
   } else if (name == "scan") {
-    std::thread([folders = lines(rest)] {
-      Library library = find_games(folders);
+    std::thread([folders = paths(rest), french = french] {
+      Library library = find_games(folders, french);
       std::vector<std::string> missing;
       for (Game& game : library.games) {
         if (auto image = load(cover(game.id)))

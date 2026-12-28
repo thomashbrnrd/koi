@@ -22,7 +22,9 @@ std::vector<std::string> pads();           // the names of the controllers; the 
 void script(const std::string& code);      // runs it in the page
 void on_main(std::function<void()> work);  // the only one to call from another thread
 void set_fullscreen(bool on);
-void choose_folder(std::function<void(const std::string&)> chosen);  // not called if the player gives up
+void name_menu(const std::vector<std::string>& names);  // the system's menu: hide, full screen, quit
+void choose_folder(const std::vector<std::string>& words,
+                   std::function<void(const std::string&)> chosen);  // words: what to do, the button; not called if the player gives up
 std::optional<std::string> download(const std::string& address);     // waits: not on the main thread
 
 // A game: the engine's program, run in `folder`. One at a time. Its picture is under the page, which shows it by being transparent.

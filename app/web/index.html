@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Koï</title>
@@ -25,22 +25,23 @@
     </g>
   </svg>
   <header>
-    <button class="me" data-k="me" data-act="me"><svg viewBox="150 150 724 724" aria-hidden="true"><path fill="#1d5560" d="M100 100h824v824H100Z"/><g transform="translate(585 470) rotate(-38) scale(1.42)"><path fill="#fff" d="M48-46C40-92 8-122-34-132-28-100-18-70 0-52ZM48 46C40 92 8 122-34 132-28 100-18 70 0 52ZM-170 0C-225-22-262-70-318-74-292-40-290-18-262 0-290 18-292 40-318 74-262 70-225 22-170 0Z"/><path fill="#fff" d="M-190 0C-150-62-30-78 60-52 120-36 158-14 166 0 158 14 120 36 60 52-30 78-150 62-190 0Z"/><path fill="#d2371c" d="M166 0C158-14 120-36 60-52 40 -20 60 20 88 43 128 28 160 11 166 0ZM30-59C-10-68-60-66-100-50-70-20-50 10-10 0 20-8 10-40 30-59ZM-60 61C-100 57-150 38-170 18-140 0-110 0-90 14-70 28-70 46-60 61Z"/><circle cx="112" cy="-22" r="8" fill="#17282d"/><circle cx="112" cy="22" r="8" fill="#17282d"/></g></svg><span id="who">Joueur 1</span></button>
-    <div class="state"><time id="clock"></time><svg id="online" class="i" role="img" aria-label="Connecté"><use href="#s-wifi"/></svg></div>
+    <button class="me" data-k="me" data-act="me"><svg viewBox="150 150 724 724" aria-hidden="true"><path fill="#1d5560" d="M100 100h824v824H100Z"/><g transform="translate(585 470) rotate(-38) scale(1.42)"><path fill="#fff" d="M48-46C40-92 8-122-34-132-28-100-18-70 0-52ZM48 46C40 92 8 122-34 132-28 100-18 70 0 52ZM-170 0C-225-22-262-70-318-74-292-40-290-18-262 0-290 18-292 40-318 74-262 70-225 22-170 0Z"/><path fill="#fff" d="M-190 0C-150-62-30-78 60-52 120-36 158-14 166 0 158 14 120 36 60 52-30 78-150 62-190 0Z"/><path fill="#d2371c" d="M166 0C158-14 120-36 60-52 40 -20 60 20 88 43 128 28 160 11 166 0ZM30-59C-10-68-60-66-100-50-70-20-50 10-10 0 20-8 10-40 30-59ZM-60 61C-100 57-150 38-170 18-140 0-110 0-90 14-70 28-70 46-60 61Z"/><circle cx="112" cy="-22" r="8" fill="#17282d"/><circle cx="112" cy="22" r="8" fill="#17282d"/></g></svg><span id="who"></span></button>
+    <div class="state"><time id="clock"></time><svg id="online" class="i" role="img"><use href="#s-wifi"/></svg></div>
   </header>
   <section id="games"><div id="now" aria-live="polite"><h1></h1><p></p></div><div id="row"></div></section>
   <nav>
-    <button data-k="n1" data-act="add"><svg class="i"><use href="#s-add"/></svg><span>Ajouter des jeux</span></button>
-    <button data-k="n2" data-act="pads"><svg class="i"><use href="#s-pad"/></svg><span>Manettes</span></button>
-    <button data-k="n3" data-act="settings"><svg class="i"><use href="#s-gear"/></svg><span>Réglages</span></button>
-    <button data-k="n4" data-act="quit"><svg class="i"><use href="#s-off"/></svg><span>Quitter Koï</span></button>
+    <button data-k="n1" data-act="add"><svg class="i"><use href="#s-add"/></svg><span data-say>Add games</span></button>
+    <button data-k="n2" data-act="pads"><svg class="i"><use href="#s-pad"/></svg><span data-say>Controllers</span></button>
+    <button data-k="n3" data-act="settings"><svg class="i"><use href="#s-gear"/></svg><span data-say>Settings</span></button>
+    <button data-k="n4" data-act="quit"><svg class="i"><use href="#s-off"/></svg><span data-say>Quit Koï</span></button>
   </nav>
-  <footer><button id="pads" tabindex="-1" data-act="pads"></button><small id="note"></small><div class="keys"><button tabindex="-1" data-act="close" hidden><kbd>X</kbd>Fermer</button><button tabindex="-1" data-act="options" class="extra"><kbd>Y</kbd>Options</button><button tabindex="-1" data-act="ok"><kbd>A</kbd><span id="verb">Jouer</span></button></div></footer>
+  <footer><button id="pads" tabindex="-1" data-act="pads"></button><small id="note"></small><div class="keys"><button tabindex="-1" data-act="close" hidden><kbd>X</kbd><span data-say>Close</span></button><button tabindex="-1" data-act="options" class="extra"><kbd>Y</kbd>Options</button><button tabindex="-1" data-act="ok"><kbd>A</kbd><span id="verb"></span></button></div></footer>
 </main>
 <section id="layer" hidden></section>
 <section id="ask" role="dialog" aria-modal="true" hidden></section>
 <section id="play" hidden></section>
 
+<script src="words.js"></script>
 <script src="demo.js"></script>
 <script src="app.js"></script>
 </html>

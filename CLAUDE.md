@@ -1,6 +1,6 @@
 # Koï : lanceur de jeux Switch (macOS, puis Windows)
 
-Échanges et commits en français ; code et nouveaux commentaires en anglais. **Fichier relu à chaque action : le garder court.** Règles et commandes seulement.
+Échanges et commits en français ; code, nouveaux commentaires, README et site en anglais. **Fichier relu à chaque action : le garder court.** Règles et commandes seulement.
 
 ## Objectif
 - Jouer à ses jeux Switch sur la télé, à la manette, sans mot technique : le plus simple possible pour un débutant.
@@ -13,13 +13,14 @@
 - **Versions** : construites et publiées par GitHub Actions, jamais depuis un Mac. **Un push sur `main` qui contient un `feat`, un `fix` ou un `perf` publie une version** :
   ne pousser que ce qui est vérifié ; un essai se pousse sur une autre branche.
 - **Commits** : conventionnels, avec leur [gitmoji](https://gitmoji.dev) : `feat(app): ✨ …`, `fix(app): 🐛 …`, `docs: 📝 …`. Le texte d'un `feat`, d'un `fix` ou d'un
-  `perf` devient la note de version, en français comme l'app et le site : ce que le joueur remarque. Vérifié par `tools/hooks/commit-msg` ; après un nouveau clone : `git config core.hooksPath tools/hooks`.
+  `perf` devient la note de version, en français : ce que le joueur remarque. Vérifié par `tools/hooks/commit-msg` ; après un nouveau clone : `git config core.hooksPath tools/hooks`.
 - **Licences** : l'app est MIT, les programmes du moteur GPL-3.0 : l'app les lance, sans jamais se lier à eux.
 - Ne rien ajouter qui s'oppose à Windows : ce qui dépend du système reste dans `app/shell_*`.
 
 ## Commandes
 - Construire : `app/build.sh` (bibliothèques du moteur dans `engine/build/env`, voir `engine/README.md`), puis `open build/Koi.app`. Lire un dossier sans fenêtre : `build/Koi.app/Contents/MacOS/Koi --list <dossier>`.
+- Textes de l'app : en anglais dans le code (`t('…')`), leur français dans `app/web/words.js`.
 - La page seule : `app/web/index.html` s'ouvre dans un navigateur, avec des jeux fictifs.
 - Avant un commit : `app/check.sh --fix`.
-- Le site (`docs/`, GitHub Pages) : `tools/preview_site.sh`. Son menu est la page de l'app sur `main`, jamais une copie.
+- Le site (`docs/`, GitHub Pages) : `tools/preview_site.sh`. Son accueil est `docs/README.md`, le README du dépôt ; son menu, la page de l'app sur `main`, jamais une copie.
 - Nouveaux jeux dans la liste des pochettes : `app/covers.py`.

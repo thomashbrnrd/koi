@@ -22,4 +22,4 @@ struct Library {
   int unread = 0;  // files that are damaged, or whose key is missing
 };
 
-Library find_games(const std::vector<std::filesystem::path>& folders);
+Library find_games(const std::vector<std::filesystem::path>& folders, bool french = false);  // french: their French names, if any

@@ -124,17 +124,17 @@ const demo = (() => {
       c('#fff', 112, 32, 20),
   };
   const games = [
-    { id: 'kart', name: 'Kart des Cimes', played: 'aujourd’hui', size: '7,2 Go' },
-    { id: 'lantern', name: 'La Forêt aux lanternes', played: 'hier', size: '14,1 Go' },
-    { id: 'deep', name: 'Capitaine Abysse', prep: 62, size: '5,8 Go' },
-    { id: 'garden', name: 'Petit Potager', played: 'il y a 4 jours', size: '1,3 Go' },
-    { id: 'orbit', name: 'Orbite Neuf', played: 'il y a 2 semaines', size: '9,6 Go' },
-    { id: 'light', name: 'Le Dernier Phare', played: 'le mois dernier', size: '3,4 Go' },
-    { id: 'fox', name: 'Le Salon du renard', size: '2,1 Go' },
+    { id: 'kart', name: 'Summit Kart', played: 'today', bytes: 7.2e9 },
+    { id: 'lantern', name: 'Lantern Forest', played: 'yesterday', bytes: 14.1e9 },
+    { id: 'deep', name: 'Captain Abyss', prep: 62, bytes: 5.8e9 },
+    { id: 'garden', name: 'Little Garden', played: '4 days ago', bytes: 1.3e9 },
+    { id: 'orbit', name: 'Orbit Nine', played: '2 weeks ago', bytes: 9.6e9 },
+    { id: 'light', name: 'The Last Lighthouse', played: 'last month', bytes: 3.4e9 },
+    { id: 'fox', name: 'The Fox’s Teahouse', bytes: 2.1e9 },
   ];
   const found = [
-    { id: 'frost', name: 'Hiver à Boréal', prep: 0, size: '4,4 Go' },
-    { id: 'rail', name: 'Express du Ponant', prep: 0, size: '6,7 Go' },
+    { id: 'frost', name: 'Boreal Winter', prep: 0, bytes: 4.4e9 },
+    { id: 'rail', name: 'Sunset Express', prep: 0, bytes: 6.7e9 },
   ];
   return { art, games, found };
 })();

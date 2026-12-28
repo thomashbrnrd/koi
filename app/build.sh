@@ -18,6 +18,8 @@ cat > "$app/Info.plist" <<PLIST
 <dict>
   <key>CFBundleName</key><string>Koï</string>
   <key>CFBundleIdentifier</key><string>local.koi.launcher</string>
+  <key>CFBundleDevelopmentRegion</key><string>en</string>
+  <key>CFBundleLocalizations</key><array><string>en</string><string>fr</string></array>
   <key>CFBundleExecutable</key><string>Koi</string>
   <key>CFBundleIconFile</key><string>Koi</string>
   <key>CFBundlePackageType</key><string>APPL</string>

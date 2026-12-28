@@ -15,11 +15,13 @@ const picture = (g, mode = 'xMidYMid meet') =>
     : `<svg viewBox="0 0 200 200" preserveAspectRatio="${mode}" aria-hidden="true">${demo.art[g.id]}</svg>`;
 
 const settings = [
-  { name: 'Apparence', values: ['Automatique', 'Claire', 'Sombre'], at: 0 },
-  { name: 'Sons du menu', values: ['Activés', 'Coupés'], at: 0 },
-  { name: 'Bouton de validation', values: ['Celui marqué A', 'Celui du bas'], at: 0 },
-  { name: 'Définition des jeux', values: ['1080p, plus fluide', '4K, plus nette'], at: 0 },
+  { name: 'Appearance', values: ['Automatic', 'Light', 'Dark'], at: 0 },
+  { name: 'Menu sounds', values: ['On', 'Off'], at: 0 },
+  { name: 'Confirm button', values: ['The one marked A', 'The bottom one'], at: 0 },
+  { name: 'Game resolution', values: ['1080p, smoother', '4K, sharper'], at: 0 },
+  { name: 'Language', values: ['Same as the system', 'English', 'Français'], at: 0 },
 ];
+let lang = 'en';
 let running = null,
   current = games[0]?.id,
   layer = null,
@@ -44,9 +46,9 @@ const playing = () => !$('#play').hidden;
 const game = id => games.find(g => g.id === id);
 // g.prep : absent, le jeu est prêt ; -1, il reste à le préparer ; sinon, où en est la préparation
 const ready = g => g.prep === undefined;
-const progress = g => (queue.includes(g.id) && queue[0] !== g.id ? 'En attente' : `Installation ${Math.floor(g.prep)} %`);
+const progress = g => (queue.includes(g.id) && queue[0] !== g.id ? t('Waiting') : t('Installing {0}%', Math.floor(g.prep)));
 const problems = {
-  11: 'Il n’y a pas assez de place sur ton Mac : il faut la taille du jeu, plus 3 Go.',
+  11: 'There is not enough space on your computer: it takes the size of the game, plus 3 GB.',
 };
 
 // ---- Sons, faits sur place
@@ -69,37 +71,37 @@ const badge = g =>
   g.prep >= 0
     ? `<div class="bar"><i data-w="${g.id}" style="width:${g.prep}%"></i></div><b data-t="${g.id}">${progress(g)}</b>`
     : running === g.id
-      ? `<b class="run">${opening ? 'Ouverture…' : 'En cours'}</b>`
+      ? `<b class="run">${t(opening ? 'Opening…' : 'Running')}</b>`
       : '';
 const tile = (g, key) =>
   `<button class="tile" data-k="${key}-${g.id}" data-game="${g.id}" data-act="open" aria-label="${esc(g.name)}">${picture(g)}${badge(g)}</button>`;
-const size = g => g.size ?? (g.bytes / 1e9).toLocaleString('fr', { maximumFractionDigits: 1 }) + ' Go';
-const count = (n, one, many = one + 's') => `${n} ${n > 1 ? many : one}`;
-const verb = g => (!ready(g) ? (g.prep < 0 ? 'Installer' : 'Voir') : running === g.id ? 'Reprendre' : 'Jouer');
+const size = g => `${(g.bytes / 1e9).toLocaleString(lang, { maximumFractionDigits: 1 })} ${t('GB')}`;
+const count = (n, one, many = one + 's') => `${n} ${t(n > 1 ? many : one)}`;
+const verb = g => t(!ready(g) ? (g.prep < 0 ? 'Install' : 'View') : running === g.id ? 'Resume' : 'Play');
 const about = g =>
   g.base === false
-    ? 'Il manque le jeu : seule sa mise à jour est là'
+    ? t('The game is missing: only its update is here')
     : !ready(g)
       ? g.prep < 0
-        ? 'À installer avant la première partie'
-        : 'Koï installe ce jeu'
+        ? t('To install before playing for the first time')
+        : t('Koï is installing this game')
       : running === g.id
         ? opening
-          ? 'Le jeu s’ouvre. La première fois, cela peut prendre une minute.'
-          : 'En cours'
+          ? t('The game is opening. The first time, it can take a minute.')
+          : t('Running')
         : app
-          ? `Version ${g.version}` + (g.extras ? `, ${count(g.extras, 'extension')}` : '')
+          ? t('Version {0}', g.version) + (g.extras ? `, ${count(g.extras, 'add-on')}` : '')
           : g.played
-            ? `Dernière partie ${g.played}`
-            : 'Jamais lancé';
+            ? t('Last played {0}', t(g.played))
+            : t('Never played');
 const screens = {
   all: () => [
-    'Tous les jeux',
+    t('All games'),
     `<div class="grid">${[...games]
-      .sort((a, b) => (sort ? a.name.localeCompare(b.name, 'fr') : 0))
+      .sort((a, b) => (sort ? a.name.localeCompare(b.name, lang) : 0))
       .map(g => `<div>${tile(g, 'a')}<p>${esc(g.name)}</p></div>`)
       .join('')}</div>`,
-    [['Y', sort ? 'Ordre de l’accueil' : 'Trier par nom', 'sort']],
+    [['Y', t(sort ? 'Home screen order' : 'Sort by name'), 'sort']],
   ],
   prep() {
     const g = game(current);
@@ -107,11 +109,11 @@ const screens = {
       g.name,
       `<div class="split"><div class="art">${picture(g)}</div><div>${
         g.prep < 0
-          ? `<h3>${g.problem ? 'L’installation s’est arrêtée' : 'À installer une seule fois'}</h3><p class="lead">${esc(g.problem ?? 'Koï adapte le jeu à ton ordinateur. Compte de 5 à 10 minutes ; tu peux jouer à autre chose pendant ce temps.')}</p>
-      <button class="main" data-k="p1" data-act="prepare">${g.problem ? 'Réessayer' : 'Installer le jeu'}</button><button class="main alt" data-k="p2" data-act="back">Plus tard</button>`
-          : `<h3>Bientôt prêt</h3><p class="lead">Koï adapte le jeu à ton ordinateur. C’est à faire une seule fois, et tu peux jouer à autre chose pendant ce temps. Laisse Koï ouvert.</p>
+          ? `<h3>${t(g.problem ? 'The installation stopped' : 'To install only once')}</h3><p class="lead">${t(g.problem ?? 'Koï adapts the game to your computer. It takes 5 to 10 minutes; you can play something else in the meantime.')}</p>
+      <button class="main" data-k="p1" data-act="prepare">${t(g.problem ? 'Try again' : 'Install the game')}</button><button class="main alt" data-k="p2" data-act="back">${t('Later')}</button>`
+          : `<h3>${t('Almost ready')}</h3><p class="lead">${t('Koï is adapting the game to your computer. This is done only once, and you can play something else in the meantime. Leave Koï open.')}</p>
       <p data-t="${g.id}">${progress(g)}</p><div class="progress"><i data-w="${g.id}" style="width:${g.prep}%"></i></div>
-      <button class="main" data-k="p2" data-act="back">Revenir à mes jeux</button>`
+      <button class="main" data-k="p2" data-act="back">${t('Back to my games')}</button>`
       }</div></div>`,
       [],
     ];
@@ -120,34 +122,34 @@ const screens = {
     const g = game(current),
       row = (k, name, value) => `<button class="line" data-k="o-${k}" data-act="${k}">${name}<em>${value}</em></button>`;
     return [
-      'Options du jeu',
+      t('Game options'),
       `<div class="split"><div class="art">${picture(g)}</div><div><h3>${esc(g.name)}</h3><p class="lead">${g.publisher ? esc(g.publisher) + '. ' : ''}${size(g)}. ${esc(about(g))}.</p>
-      ${g.base !== false ? `<button class="main" data-k="o-play" data-act="launch">${verb(g)}</button>` : ''}${running === g.id ? '<button class="main alt" data-k="o-stop" data-act="stop">Fermer le jeu</button>' : ''}
-      ${row('first', 'Mettre en premier sur l’accueil', games[0] === g ? 'C’est fait' : '')}${row('remove', 'Retirer de Koï', '')}</div></div>`,
+      ${g.base !== false ? `<button class="main" data-k="o-play" data-act="launch">${verb(g)}</button>` : ''}${running === g.id ? `<button class="main alt" data-k="o-stop" data-act="stop">${t('Close the game')}</button>` : ''}
+      ${row('first', t('Put first on the home screen'), games[0] === g ? t('Done') : '')}${row('remove', t('Remove from Koï'), '')}</div></div>`,
       [],
     ];
   },
   add() {
     const step = screens.step;
     return [
-      'Ajouter des jeux',
+      t('Add games'),
       `<div class="list">${
         step === 0
-          ? `<h3>Où sont tes jeux ?</h3><p class="lead">Choisis le dossier qui les contient. Koï trouve les jeux, leurs mises à jour et leurs extensions, puis s’occupe du reste.</p><button class="main" data-k="d1" data-act="scan">Choisir un dossier</button><p class="lead">Il te faudra aussi le fichier de clés de ta propre console. Koï le reconnaît s’il est dans le même dossier.</p>`
+          ? `<h3>${t('Where are your games?')}</h3><p class="lead">${t('Choose the folder that contains them. Koï finds the games, their updates and their add-ons, then takes care of the rest.')}</p><button class="main" data-k="d1" data-act="scan">${t('Choose a folder')}</button><p class="lead">${t('You also need the key file of your own console. Koï recognises it if it is in the same folder.')}</p>`
           : step === 1
-            ? '<h3>Recherche des jeux</h3><p class="lead">Koï parcourt le dossier.</p>'
+            ? `<h3>${t('Looking for games')}</h3><p class="lead">${t('Koï is going through the folder.')}</p>`
             : step === 2
-              ? `<h3>${count(found.length, 'nouveau jeu', 'nouveaux jeux')}</h3><p class="lead">Clés de la console trouvées.${unread ? ` ${count(unread, 'fichier illisible', 'fichiers illisibles')} : abîmé, ou plus récent que tes clés.` : ''}</p><div class="grid" style="margin-bottom:3rem">${found.map(g => `<div><div class="tile">${picture(g)}</div><p>${esc(g.name)}<br><span style="color:var(--soft)">${size(g)}</span></p></div>`).join('')}</div><button class="main" data-k="d2" data-act="take">Les ajouter</button>`
-              : `<h3>${keys ? 'Aucun nouveau jeu' : 'Il manque les clés de ta console'}</h3><p class="lead">${keys ? 'Koï lit les fichiers .nsp. Ceux de ce dossier sont déjà sur l’accueil, ou il n’y en a pas.' : 'Copie le fichier prod.keys de ta console dans le dossier de tes jeux, puis choisis-le à nouveau.'}</p><button class="main" data-k="d1" data-act="scan">Choisir un dossier</button><button class="main alt" data-k="d3" data-act="back">Retour à l’accueil</button>`
+              ? `<h3>${count(found.length, 'new game')}</h3><p class="lead">${t('Console keys found.')}${unread ? ` ${count(unread, 'unreadable file')}${lang === 'fr' ? ' :' : ':'} ${t('damaged, or newer than your keys.')}` : ''}</p><div class="grid" style="margin-bottom:3rem">${found.map(g => `<div><div class="tile">${picture(g)}</div><p>${esc(g.name)}<br><span style="color:var(--soft)">${size(g)}</span></p></div>`).join('')}</div><button class="main" data-k="d2" data-act="take">${t('Add them')}</button>`
+              : `<h3>${t(keys ? 'No new games' : 'Your console’s keys are missing')}</h3><p class="lead">${t(keys ? 'Koï reads .nsp files. Those in this folder are already on the home screen, or there are none.' : 'Copy your console’s prod.keys file to the folder of your games, then choose it again.')}</p><button class="main" data-k="d1" data-act="scan">${t('Choose a folder')}</button><button class="main alt" data-k="d3" data-act="back">${t('Back to the home screen')}</button>`
       }</div>`,
       [],
     ];
   },
   pads() {
     return [
-      'Manettes',
-      `<div class="list"><div class="pads">${[0, 1, 2, 3].map(i => `<div class="${i < pads.length ? '' : 'off'}">${icon('pad')}${lights(i)}Joueur ${i + 1}<br><small>${esc(pads[i] ?? 'Libre')}</small></div>`).join('')}</div>
-      <p class="lead">${pads.length ? `${count(pads.length, 'manette connectée', 'manettes connectées')}. Tu peux en connecter jusqu’à 4.` : 'Branche une manette, ou connecte-la en Bluetooth.'}</p><button class="main" data-k="c1" data-act="back">C’est bon</button></div>`,
+      t('Controllers'),
+      `<div class="list"><div class="pads">${[0, 1, 2, 3].map(i => `<div class="${i < pads.length ? '' : 'off'}">${icon('pad')}${lights(i)}${t('Player {0}', i + 1)}<br><small>${esc(pads[i] ?? t('Free'))}</small></div>`).join('')}</div>
+      <p class="lead">${pads.length ? `${count(pads.length, 'controller connected', 'controllers connected')}. ${t('You can connect up to 4.')}` : t('Plug in a controller, or connect it with Bluetooth.')}</p><button class="main" data-k="c1" data-act="back">${t('All set')}</button></div>`,
       [],
     ];
   },
@@ -155,16 +157,16 @@ const screens = {
     const { min, max, names } = seats,
       short = names.length < min && min > 1;
     return [
-      'Qui joue ?',
-      `<div class="list"><p class="lead">${max > 1 ? 'Sur chaque manette, appuie sur L et R en même temps. Le premier est le joueur 1.' : 'Appuie sur L et R en même temps sur la manette qui joue.'}</p>
-      <div class="pads seats">${Array.from({ length: max }, (_, i) => `<div class="${names[i] === undefined ? 'off' : ''}">${icon('pad')}${lights(i)}Joueur ${i + 1}<br><small>${names[i] === undefined ? '<kbd>L</kbd> + <kbd>R</kbd>' : esc(names[i]) || 'Prêt'}</small></div>`).join('')}</div>
-      <button class="main${short ? ' alt' : ''}" data-k="c1" data-act="seated">${short ? `Encore ${count(min - names.length, 'joueur', 'joueurs')}` : 'C’est bon'}</button></div>`,
+      t('Who is playing?'),
+      `<div class="list"><p class="lead">${t(max > 1 ? 'On each controller, press L and R together. The first one is player 1.' : 'Press L and R together on the controller you will play with.')}</p>
+      <div class="pads seats">${Array.from({ length: max }, (_, i) => `<div class="${names[i] === undefined ? 'off' : ''}">${icon('pad')}${lights(i)}${t('Player {0}', i + 1)}<br><small>${names[i] === undefined ? '<kbd>L</kbd> + <kbd>R</kbd>' : esc(names[i]) || t('Ready')}</small></div>`).join('')}</div>
+      <button class="main${short ? ' alt' : ''}" data-k="c1" data-act="seated">${short ? count(min - names.length, 'more player needed', 'more players needed') : t('All set')}</button></div>`,
       [],
     ];
   },
   settings: () => [
-    'Réglages',
-    `<div class="list">${settings.map((s, i) => `<button class="line" data-k="s-${i}" data-act="set" data-i="${i}">${s.name}<em>${s.values[s.at]}</em></button>`).join('')}<button class="line" data-k="s-full" data-act="full">Plein écran<em>${full ? 'Activé' : 'Coupé'}</em></button>${folders.map((f, i) => `<button class="line" data-k="f-${i}" data-act="forget" data-i="${i}">Dossier de jeux<em>${esc(f)}</em></button>`).join('')}</div>`,
+    t('Settings'),
+    `<div class="list">${settings.map((s, i) => `<button class="line" data-k="s-${i}" data-act="set" data-i="${i}">${t(s.name)}<em>${t(s.values[s.at])}</em></button>`).join('')}<button class="line" data-k="s-full" data-act="full">${t('Full screen')}<em>${t(full ? 'Yes' : 'No')}</em></button>${folders.map((f, i) => `<button class="line" data-k="f-${i}" data-act="forget" data-i="${i}">${t('Game folder')}<em>${esc(f)}</em></button>`).join('')}</div>`,
     [],
   ],
   step: 0,
@@ -173,18 +175,19 @@ const screens = {
 const lights = i => `<span class="lights">${[0, 1, 2, 3].map(n => `<i class="${n <= i ? 'lit' : ''}"></i>`).join('')}</span>`;
 function showPads(names) {
   pads = names.slice(0, 4);
-  const text = pads.length ? count(pads.length, 'manette connectée', 'manettes connectées') : 'Aucune manette connectée';
+  const text = pads.length ? count(pads.length, 'controller connected', 'controllers connected') : t('No controller connected');
   $('#pads').innerHTML =
-    pads.map((_, i) => `<span class="pad">${icon('pad')}${lights(i)}</span>`).join('') || `${icon('pad')}<small>Aucune manette</small>`;
+    pads.map((_, i) => `<span class="pad">${icon('pad')}${lights(i)}</span>`).join('') ||
+    `${icon('pad')}<small>${t('No controller')}</small>`;
   $('#pads').ariaLabel = text;
   if (layer === 'pads') draw();
 }
 function draw() {
   const key = document.activeElement?.dataset?.k;
   $('#row').innerHTML = !games.length
-    ? `<button class="tile none" data-k="none" data-act="add">${icon('add')}Ajouter des jeux</button>`
+    ? `<button class="tile none" data-k="none" data-act="add">${icon('add')}${t('Add games')}</button>`
     : games.map(g => tile(g, 'g')).join('') +
-      `<button class="tile all" data-k="all" data-act="all" aria-label="Tous les jeux">${icon('all')}</button>`;
+      `<button class="tile all" data-k="all" data-act="all" aria-label="${t('All games')}">${icon('all')}</button>`;
   $('#layer').hidden = !layer;
   $('#home').inert = !!(layer || answer || playing());
   $('#layer').inert = !!answer;
@@ -192,7 +195,7 @@ function draw() {
     const [title, body, keys] = screens[layer](),
       top = $('#layer .body')?.scrollTop;
     $('#layer').innerHTML =
-      `<h2>${title}</h2><div class="body">${body}</div><footer><small></small><div class="keys">${keys.map(([k, t, a]) => `<button tabindex="-1" data-act="${a}"><kbd>${k}</kbd>${t}</button>`).join('')}<button tabindex="-1" data-act="back"><kbd>B</kbd>Retour</button><button tabindex="-1" data-act="ok" class="extra"><kbd>A</kbd>Valider</button></div></footer>`;
+      `<h2>${title}</h2><div class="body">${body}</div><footer><small></small><div class="keys">${keys.map(([k, t, a]) => `<button tabindex="-1" data-act="${a}"><kbd>${k}</kbd>${t}</button>`).join('')}<button tabindex="-1" data-act="back"><kbd>B</kbd>${t('Back')}</button><button tabindex="-1" data-act="ok" class="extra"><kbd>A</kbd>${t('OK')}</button></div></footer>`;
     $('#layer .body').scrollTop = top ?? 0;
   }
   focusOn(find(key));
@@ -224,21 +227,15 @@ function caption() {
   const g = game(e.dataset.game);
   if (e.closest('#row')) lastTile = e.dataset.k;
   if (g) current = g.id;
-  $('#now h1').textContent = g
-    ? g.name
-    : e.dataset.k === 'all'
-      ? 'Tous les jeux'
-      : e.dataset.k === 'none'
-        ? 'Bienvenue dans Koï'
-        : '\u00a0';
+  $('#now h1').textContent = g ? g.name : e.dataset.k === 'all' ? t('All games') : e.dataset.k === 'none' ? t('Welcome to Koï') : '\u00a0';
   $('#now p').textContent = g
     ? about(g)
     : e.dataset.k === 'all'
-      ? count(games.length, 'jeu', 'jeux')
+      ? count(games.length, 'game')
       : e.dataset.k === 'none'
-        ? 'Choisis le dossier de tes jeux pour commencer'
+        ? t('Choose the folder with your games to start')
         : '';
-  $('#verb').textContent = g ? verb(g) : 'Ouvrir';
+  $('#verb').textContent = g ? verb(g) : t('Open');
   $('[data-act=options]').style.visibility = g ? '' : 'hidden';
   $('[data-act=close]').hidden = !g || running !== g.id;
 }
@@ -272,18 +269,18 @@ function ask(text, yes, act) {
     if (ok) act?.();
   };
   $('#ask').innerHTML =
-    `<div><p>${esc(text)}</p><button class="main" data-k="y" data-act="yes">${yes}</button>${act ? '<button class="main alt" data-k="n" data-act="no">Annuler</button>' : ''}</div>`;
+    `<div><p>${esc(text)}</p><button class="main" data-k="y" data-act="yes">${yes}</button>${act ? `<button class="main alt" data-k="n" data-act="no">${t('Cancel')}</button>` : ''}</div>`;
   $('#ask').hidden = false;
   draw();
 }
 function launch() {
   const g = game(current);
-  if (g.base === false) return ask('Ce dossier ne contient que la mise à jour de ce jeu. Ajoute aussi le jeu lui-même.', 'Compris');
+  if (g.base === false) return ask(t('This folder only contains the update of this game. Add the game itself too.'), t('Got it'));
   if (!ready(g)) return show('prep');
   if (running && running !== g.id)
     return ask(
-      `${game(running).name} est encore ouvert. Le fermer pour lancer ${g.name} ? Ce qui n’est pas sauvegardé sera perdu.`,
-      'Fermer et jouer',
+      t('{0} is still open. Close it to play {1}? Anything not saved will be lost.', game(running).name, g.name),
+      t('Close and play'),
       () => {
         if (app) {
           next = g.id;
@@ -299,7 +296,7 @@ function launch() {
     send('play', g.id);
   }
   running = g.id;
-  g.played = 'aujourd’hui';
+  g.played = 'today';
   games.unshift(...games.splice(games.indexOf(g), 1));
   save();
   layer = null;
@@ -362,7 +359,7 @@ const acts = {
     show('add');
   },
   scan() {
-    if (app) return send('choose-folder');
+    if (app) return send('choose-folder', `${t('Choose the folder that contains your games')}\n${t('Choose')}`);
     screens.step = 1;
     draw();
     setTimeout(() => {
@@ -377,10 +374,10 @@ const acts = {
     save();
     home();
   },
-  me: () => ask('Tu pourras bientôt choisir ici le joueur, avec ses propres sauvegardes.', 'Compris'),
+  me: () => ask(t('Soon, you will choose the player here, each with their own saves.'), t('Got it')),
   quit: () =>
-    ask(queue.length ? 'Quitter Koï ? La préparation en cours sera à relancer.' : 'Quitter Koï ?', 'Quitter', () =>
-      app ? send('quit') : ask('Dans l’app, la fenêtre se fermerait ici.', 'Compris'),
+    ask(t(queue.length ? 'Quit Koï? The installation in progress will have to be started again.' : 'Quit Koï?'), t('Quit'), () =>
+      app ? send('quit') : ask(t('In the app, the window would close here.'), t('Got it')),
     ),
   back() {
     sound(520, 390);
@@ -392,7 +389,7 @@ const acts = {
   seated: () => tell('ok'),
   yes: () => answer(true),
   no: () => answer(false),
-  close: () => running && ask(`Fermer ${game(running).name} ? Ce qui n’est pas sauvegardé sera perdu.`, 'Fermer le jeu', acts.stop),
+  close: () => running && ask(t('Close {0}? Anything not saved will be lost.', game(running).name), t('Close the game'), acts.stop),
   stop() {
     if (app) return send('stop');
     running = null;
@@ -409,7 +406,7 @@ const acts = {
     draw();
   },
   remove: () =>
-    ask(`Retirer ${game(current).name} de Koï ? Le fichier du jeu et tes sauvegardes restent en place.`, 'Retirer', () => {
+    ask(t('Remove {0} from Koï? The game’s file and your saves stay in place.', game(current).name), t('Remove'), () => {
       if (running === current) running = null;
       games.splice(games.indexOf(game(current)), 1);
       hidden.push(current);
@@ -419,15 +416,17 @@ const acts = {
       home();
     }),
   set(e) {
-    const s = settings[e.dataset.i];
+    const s = settings[e.dataset.i],
+      before = lang;
     s.at = (s.at + 1) % s.values.length;
     theme();
+    speak();
+    if (app && lang !== before && folders.length) send('scan', folders.join('\n')); // the games' own names
     define();
     save();
-    draw();
   },
   forget: e =>
-    ask(`Ne plus utiliser le dossier ${folders[e.dataset.i]} ? Rien n’est effacé.`, 'Ne plus l’utiliser', () => {
+    ask(t('Stop using the folder {0}? Nothing is deleted.', folders[e.dataset.i]), t('Stop using it'), () => {
       folders.splice(e.dataset.i, 1);
       save();
       send('scan', folders.join('\n'));
@@ -448,6 +447,22 @@ function theme() {
   document.documentElement.dataset.theme = ['', 'light', 'dark'][settings[0].at];
 }
 
+// The chosen language, else the system's if Koï has it, else English
+function speak() {
+  const system = navigator.language.slice(0, 2);
+  lang = ['', 'en', 'fr'][settings[4].at] || (words[system] ? system : 'en');
+  document.documentElement.lang = lang;
+  for (const e of document.querySelectorAll('[data-say]')) {
+    e.dataset.say ||= e.textContent; // the English, which the first translation replaces
+    e.textContent = t(e.dataset.say);
+  }
+  $('#who').textContent = t('Player {0}', 1);
+  $('#online').ariaLabel = t('Connected');
+  showPads(pads);
+  if (app) send('language', [lang, t('Hide Koï'), t('Full Screen'), t('Quit Koï')].join('\n'));
+  draw();
+}
+
 // 1 : les 1080 lignes de la console ; 0 : celles de la fenêtre, donc 4K sur un écran 4K
 const define = () => running && tell('res', settings[3].at ? 0 : 1);
 
@@ -464,11 +479,12 @@ window.koi = {
   start(kept) {
     try {
       ({ folders = [], hidden = [], order = [], full = false } = JSON.parse(kept));
-      for (const s of settings) s.at = JSON.parse(kept).settings?.[s.name] ?? 0;
+      for (const s of settings) s.at = JSON.parse(kept).settings?.[s.name] ?? JSON.parse(kept).settings?.[words.fr[s.name]] ?? 0;
     } catch {
       /* premier lancement */
     }
     theme();
+    speak();
     if (full) send('fullscreen', 'on');
     if (folders.length) send('scan', folders.join('\n'));
   },
@@ -514,7 +530,7 @@ window.koi = {
     queue.shift();
     if (g && code) {
       g.prep = -1;
-      g.problem = problems[code] ?? 'Koï n’a pas réussi à installer ce jeu.';
+      g.problem = problems[code] ?? 'Koï could not install this game.';
     } else {
       sound(660, 1320, 0.3);
       if (layer === 'prep' && current === id) layer = 'options';
@@ -732,7 +748,7 @@ function readPads(now) {
 requestAnimationFrame(readPads);
 
 function tick() {
-  $('#clock').textContent = new Date().toLocaleTimeString('fr', { hour: '2-digit', minute: '2-digit' });
+  $('#clock').textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   const g = !app && games.find(g => !ready(g)); // une préparation à la fois
   if (!g) return;
   g.prep += 0.8;
@@ -752,8 +768,8 @@ for (const change of ['online', 'offline'])
   addEventListener(change, () => {
     $('#online').style.visibility = navigator.onLine ? '' : 'hidden';
   });
-if (!app) $('#note').textContent = 'Maquette, jeux fictifs';
-draw();
+speak();
+if (!app) $('#note').textContent = t('Mock-up, made-up games');
 tick();
 setInterval(tick, 1000);
 if (app) send('ready');

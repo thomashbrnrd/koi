@@ -15,7 +15,8 @@ static NSWindow* window;
 static WKWebView* web;
 static NSTask* game;
 static std::function<void()> game_opened;
-static NSTask* task;  // what Koï waits for
+static NSTask* task;                 // what Koï waits for
+static NSArray<NSMenuItem*>* named;  // by name_menu; macOS adds others between them
 
 // The game draws in images shared between processes, shown here by their number: the engine's front_sdl_metal.m.
 @interface Stage : NSView
@@ -100,10 +101,11 @@ void shell::run(const Page& the_page) {
                                                   page.pads();
                                                 }];
   NSMenu* menu = [NSMenu new];
-  [menu addItemWithTitle:@"Masquer Koï" action:@selector(hide:) keyEquivalent:@"h"];
-  [menu addItemWithTitle:@"Plein écran" action:@selector(toggleFullScreen:) keyEquivalent:@"f"].keyEquivalentModifierMask =
+  [menu addItemWithTitle:@"Hide Koï" action:@selector(hide:) keyEquivalent:@"h"];
+  [menu addItemWithTitle:@"Full Screen" action:@selector(toggleFullScreen:) keyEquivalent:@"f"].keyEquivalentModifierMask =
       NSEventModifierFlagControl | NSEventModifierFlagCommand;
-  [menu addItemWithTitle:@"Quitter Koï" action:@selector(terminate:) keyEquivalent:@"q"];
+  [menu addItemWithTitle:@"Quit Koï" action:@selector(terminate:) keyEquivalent:@"q"];
+  named = menu.itemArray;
   app.mainMenu = [NSMenu new];
   [app.mainMenu addItemWithTitle:@"Koï" action:nil keyEquivalent:@""].submenu = menu;
 
@@ -167,12 +169,16 @@ void shell::set_fullscreen(bool on) {
   if (bool(window.styleMask & NSWindowStyleMaskFullScreen) != on) [window toggleFullScreen:nil];
 }
 
-void shell::choose_folder(std::function<void(const std::string&)> chosen) {
+void shell::name_menu(const std::vector<std::string>& names) {
+  for (size_t i = 0; i < names.size(); i++) named[i].title = text(names[i]);
+}
+
+void shell::choose_folder(const std::vector<std::string>& words, std::function<void(const std::string&)> chosen) {
   NSOpenPanel* panel = [NSOpenPanel openPanel];
   panel.canChooseFiles = NO;
   panel.canChooseDirectories = YES;
-  panel.message = @"Choisis le dossier qui contient tes jeux";
-  panel.prompt = @"Choisir";
+  panel.message = text(words[0]);
+  panel.prompt = text(words[1]);
   [panel beginSheetModalForWindow:window
                 completionHandler:^(NSModalResponse answer) {
                   if (answer == NSModalResponseOK) chosen(panel.URL.path.UTF8String);
