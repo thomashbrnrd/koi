@@ -17,7 +17,7 @@ uint64_t kernel_heap_size(void);        // bytes from HEAP_BASE set by SetHeapSi
 bool kernel_alias_extent(uint64_t *lo, uint64_t *hi);  // physical memory mapped in the alias region (kernel64.c)
 
 // ---- settings (runtime/settings.h): the video options the backend reads
-enum { RES_MATCH = 0, RES_DYNAMIC = 9, RES_Q75 = 10, RES_Q25 = 11, RES_Q50 = 12 };
+enum { RES_MATCH = 0, RES_DYNAMIC = 9, RES_Q75 = 10, RES_Q25 = 11, RES_Q50 = 12, RES_1440 = 13 };
 enum { UPSCALE_BILINEAR = 0, UPSCALE_METALFX = 1, UPSCALE_FSR1 = 2 };
 #define UPSCALE_SHARP UPSCALE_METALFX
 enum { AA_OFF = 0, AA_SMAA = 1 };
