@@ -943,6 +943,24 @@ static uint32_t level_extent(uint32_t v, uint32_t lv) { v >>= lv; return v ? v :
 // reads the same memory as RGBA8 (the shadow factor in its top byte); as two textures the road is black.
 uint32_t mtl_pixel_size(MTLPixelFormat f);
 int nvn_texture_storage_siblings(NvnTexture *t, NvnTexture **out, int max);
+bool mtl_same_but_srgb(MTLPixelFormat a, MTLPixelFormat b);
+static void copy_through_buffer(TexBackend *s, TexBackend *d, uint32_t bpp) {
+    static id<MTLBuffer> buf;
+    uint32_t row = s->width * bpp, img = row * s->height;
+    if (buf.length < (uint64_t)img * s->depth) {
+        [buf release];  // (the command buffers using it retain it)
+        buf = [g_mtl.dev newBufferWithLength:(uint64_t)img * s->depth options:MTLResourceStorageModePrivate];
+    }
+    id<MTLBlitCommandEncoder> e = mtl_blit();
+    for (uint32_t ly = 0; ly < s->layers && ly < d->layers; ly++)
+        for (uint32_t lv = 0; lv < s->levels && lv < d->levels; lv++) {
+            MTLSize sz = MTLSizeMake(level_extent(s->width, lv), level_extent(s->height, lv), level_extent(s->depth, lv));
+            [e copyFromTexture:s->tex sourceSlice:ly sourceLevel:lv sourceOrigin:MTLOriginMake(0, 0, 0) sourceSize:sz
+                      toBuffer:buf destinationOffset:0 destinationBytesPerRow:row destinationBytesPerImage:img];
+            [e copyFromBuffer:buf sourceOffset:0 sourceBytesPerRow:row sourceBytesPerImage:img sourceSize:sz
+                    toTexture:d->tex destinationSlice:ly destinationLevel:lv destinationOrigin:MTLOriginMake(0, 0, 0)];
+        }
+}
 static bool storage_sync(NvnTexture *t) {  // (true: copied)
     if (!t || !t->shared_storage) return false;
     NvnTexture *sib[8], *src = NULL;
@@ -971,6 +989,11 @@ static bool storage_sync(NvnTexture *t) {  // (true: copied)
     mtl_end_encoders();
     st.rt_dirty = true;
     renderer_mark_gpu_owned(t);
+    if (!(s->tex.usage & MTLTextureUsagePixelFormatView) && s->samples == 1 && !mtl_same_but_srgb(s->format, d->format)) {
+        copy_through_buffer(s, d, bpp);
+        d->wgen++;
+        return true;
+    }
     id<MTLTexture> v = s->format == d->format ? [s->tex retain] : [s->tex newTextureViewWithPixelFormat:d->format];
     id<MTLBlitCommandEncoder> e = mtl_blit();
     [e copyFromTexture:v sourceSlice:0 sourceLevel:0 toTexture:d->tex destinationSlice:0 destinationLevel:0

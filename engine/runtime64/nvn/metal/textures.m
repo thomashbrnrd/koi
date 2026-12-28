@@ -236,6 +236,15 @@ static uint32_t max_levels(uint32_t w, uint32_t h, uint32_t d) {
     return m;
 }
 
+// (NVN swizzle and MTLTextureSwizzle: 0 zero, 1 one, 2..5 red to alpha; all zeroes: never set)
+static bool channels_moved(int r, int g, int b, int a) { return (r > 1 && r != 2) || (g > 1 && g != 3) || (b > 1 && b != 4) || (a > 1 && a != 5); }
+
+// Allowed without MTLTextureUsagePixelFormatView
+bool mtl_same_but_srgb(MTLPixelFormat a, MTLPixelFormat b) {
+    if (a > b) { MTLPixelFormat c = a; a = b; b = c; }
+    return a == b || (b == a + 1 && (a == MTLPixelFormatRGBA8Unorm || a == MTLPixelFormatBGRA8Unorm));
+}
+
 static void create_texture(NvnTexture *t, TexBackend *b) {
     MtlFmt mf = fmt_of(t->format);
     b->sx = b->scalable ? g_rs_x : 1;
@@ -278,6 +287,10 @@ static void create_texture(NvnTexture *t, TexBackend *b) {
     bool compressed = t->layout.fmt && t->layout.fmt->bw > 1;
     d.usage = MTLTextureUsageShaderRead | MTLTextureUsagePixelFormatView;
     if (!compressed) d.usage |= MTLTextureUsageRenderTarget;
+    // Mario Kart 8 Deluxe's screen-sized targets do without: the GPU may then compress them (saturated: 35-46 fps to 50-60).
+    // Not those read with their channels moved: compressed, a small one (the title's text mask) came out white.
+    extern uint64_t g_program_id;
+    if (b->scalable && !compressed && !channels_moved(t->swizzle[0], t->swizzle[1], t->swizzle[2], t->swizzle[3]) && g_program_id == 0x0100152000022000) d.usage &= ~MTLTextureUsagePixelFormatView;
     b->tex = [g_mtl.dev newTextureWithDescriptor:d];
     if (!b->tex) {
         redline("texture creation failed (RGBA8 instead)", "nvn fmt %#x %ux%ux%u target %u", t->format, t->width, t->height, t->depth, t->target);
@@ -663,6 +676,8 @@ static id<MTLTexture> image_view(TexBackend *b, MTLTextureType type, MTLPixelFor
         if (e->b == b && e->k1 == k1 && e->k2 == k2) return e->view;
         if (!e->b) break;
     }
+    if (!(b->tex.usage & MTLTextureUsagePixelFormatView) && (channels_moved(sw.red, sw.green, sw.blue, sw.alpha) || !mtl_same_but_srgb(b->format, fmt)))
+        redline("view of a texture made without them", "fmt %d as %d, channels %d%d%d%d", (int)b->format, (int)fmt, sw.red, sw.green, sw.blue, sw.alpha);
     id<MTLTexture> v = [b->tex newTextureViewWithPixelFormat:fmt textureType:type levels:NSMakeRange(lv0, nlv)
                                                       slices:NSMakeRange(ly0, nly) swizzle:sw];
     if (!v) {
