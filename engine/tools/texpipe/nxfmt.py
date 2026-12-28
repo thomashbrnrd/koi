@@ -36,7 +36,7 @@ def _yaz0_native():
         store = os.environ.get('TEXPIPE_HOME') or os.path.join(os.path.dirname(os.path.dirname(here)), 'build', 'texpipe')
         lib, src = os.path.join(store, 'yaz0.dll'), os.path.join(here, 'yaz0.c')
         try:
-            if not os.path.exists(lib) or os.path.getmtime(lib) < os.path.getmtime(src):
+            if not os.path.exists(lib) or os.path.exists(src) and os.path.getmtime(lib) < os.path.getmtime(src):  # (Koï has the library alone)
                 os.makedirs(store, exist_ok=True)
                 subprocess.run(['clang', '-O2', '-shared', '-o', lib, src], check=True, capture_output=True)
             _yaz0 = ctypes.CDLL(lib).yaz0_unpack

@@ -49,5 +49,5 @@ find "$out" -type f \( -perm +111 -o -name '*.so' -o -name '*.dylib' -o -name '*
 done
 # Both start with nothing but what is in the folder
 (cd / && env -i "$out/build/engine/koi_engine" 2>&1 || true) | grep -q 'NX_GAME_PACK: the folder' || { echo "koi_engine does not start" >&2; exit 1; }
-(cd / && env -i "$out/bin/python" -s -c 'import nsz.nut.Keys, nsz.Fs.Nca, capstone, numpy, zstandard, lz4.frame')
+(cd "$out/tools/texpipe" && env -i "$out/bin/python" -s -c 'import nsz.nut.Keys, nsz.Fs.Nca, capstone, numpy, zstandard, lz4.frame, nxfmt; assert nxfmt._yaz0_native()')
 du -sh "$out" >&2
