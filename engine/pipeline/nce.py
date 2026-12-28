@@ -22,6 +22,7 @@ import hashlib
 import json
 import os
 import runpy
+import select
 import shutil
 import subprocess
 import sys
@@ -245,6 +246,9 @@ def pack(title, quiet=False):
     return out
 
 
+STALLED = 120  # seconds without one more shader: macOS's compilers hang, the installation stops
+
+
 def prepare(title, progress=lambda step, done: None):
     """The game ready to play with koi_engine: its code (pack), every shader in its files as MSL text, then what macOS
     makes of them, kept in its own cache - so a level's first frame doesn't wait (runtime64/nvn/metal/exec.m)."""
@@ -261,12 +265,18 @@ def prepare(title, progress=lambda step, done: None):
         shader_aot.update(g, scan_all=True)
     shaders.install(g)
     total, done = count(shaders.XLATE_MTL), 0
-    n = max(2, min(8, (os.cpu_count() or 4) - 2))
+    n = max(2, min(4, (os.cpu_count() or 4) - 2))  # (at 8, a Mac froze during this step)
     for parts in ([f'{i}/{n}' for i in range(n)], ['1']):  # (the text side by side, then the known pipelines)
         r, w = os.pipe()  # (a dot for each shader made)
         ps = [subprocess.Popen([exe], cwd=g['rundir'], env=dict(env, NX_PREPARE=p), stdout=w) for p in parts]
         os.close(w)
-        while dots := os.read(r, 4096):
+        while True:
+            if len(parts) > 1 and not select.select([r], [], [], STALLED)[0]:  # (the known pipelines print no dot)
+                for p in ps:
+                    p.kill()
+                sys.exit(f'{title}: preparing the graphics stalled')
+            if not (dots := os.read(r, 4096)):
+                break
             done += len(dots)
             progress('compile', done / total)
         os.close(r)

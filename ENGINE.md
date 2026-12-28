@@ -99,7 +99,7 @@ Shown to work on Mario Kart, Zelda and GRID. Nothing is compiled for a game any 
 `nx.py nce <title> prepare` does it all: about 4 minutes for GRID from nothing. Mario Kart took 3 minutes and Zelda 3, with part of the work already done. Two things made it that short:
 
 - **Searching the game's files**: 27 to 44 seconds per game instead of 1 to 14 minutes, with the same result. A small C helper unpacks the files.
-- **Compiling the text**: macOS does it one piece at a time in a process, whatever the threads. Eight processes side by side are 6 times faster (1,167 pieces: 69 s, then 11 s).
+- **Compiling the text**: macOS does it one piece at a time in a process, whatever the threads. Eight processes side by side are 6 times faster (1,167 pieces: 69 s, then 11 s). Koï runs four, at low priority: a Mac froze and restarted while eight were compiling Zelda's 15,568. It gives up after 2 minutes without progress.
 
 Longest frame in Mario Kart this way: 9.0 s before, 0.53 s in a real race right after the preparation, 0.15 s the next times.
 

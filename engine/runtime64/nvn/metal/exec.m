@@ -2899,6 +2899,7 @@ static void ahead_start(void) {
 int renderer_prepare(void) {
     extern bool fcb_replay_init(void);
     if (!fcb_replay_init()) return 1;
+    pthread_set_qos_class_self_np(QOS_CLASS_UTILITY, 0);  // (macOS's compilers take it: what the player does goes first)
     unsigned part, parts;
     if (sscanf(getenv("NX_PREPARE"), "%u/%u", &part, &parts) == 2 && parts) {
         uint32_t n = 0;
@@ -2913,7 +2914,6 @@ int renderer_prepare(void) {
         LOG("[mtl] shader text compiled: %u libraries in %.0f ms\n", n, (SDL_GetTicksNS() - t0) / 1e6);
         return 0;
     }
-    idle_max = 8;
     ahead_start();
     while (atomic_load(&ahead_left) > 0) SDL_Delay(10);
     return 0;
