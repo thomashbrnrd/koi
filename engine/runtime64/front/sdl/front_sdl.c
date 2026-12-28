@@ -15,6 +15,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../../nvn/las_compat.h"
 #include "../../rt64.h"
 #include "../../../hub/nxhost.h"
 
@@ -274,7 +275,7 @@ int front_seats(int min, int max) {
     return seats_result;
 }
 
-// From Koï, a line each: "size <w> <h>", "focus 0" or "focus 1", "key <SDL scancode> <0 or 1>", and the
+// From Koï, a line each: "size <w> <h>", "focus 0" or "focus 1", "res <RES_*>", "key <SDL scancode> <0 or 1>", and the
 // seats' "ok" and "cancel". The end of it: Koï is gone.
 static _Atomic bool koi_away;
 static _Atomic uint64_t koi_size;  // w << 32 | h
@@ -289,6 +290,8 @@ static int listen_koi(void *unused) {
             koi_away = !a;
             e.type = SDL_EVENT_WINDOW_FOCUS_LOST;  // (the keys held are let go)
             if (!a) SDL_PushEvent(&e);
+        } else if (sscanf(line, "res %d", &a) == 1) {
+            g_settings.res_mode = a;
         } else if (sscanf(line, "key %d %d", &a, &b) == 2) {
             e.type = b ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
             e.key.scancode = (SDL_Scancode)a;

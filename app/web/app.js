@@ -18,8 +18,8 @@ const settings = [
   { name: 'Apparence', values: ['Automatique', 'Claire', 'Sombre'], at: 0 },
   { name: 'Sons du menu', values: ['Activés', 'Coupés'], at: 0 },
   { name: 'Bouton de validation', values: ['Celui marqué A', 'Celui du bas'], at: 0 },
+  { name: 'Définition des jeux', values: ['1080p, plus fluide', '4K, plus nette'], at: 0 },
 ];
-const images = ['Automatique', '1080p', '4K'];
 let running = null,
   current = games[0]?.id,
   layer = null,
@@ -123,7 +123,7 @@ const screens = {
       'Options du jeu',
       `<div class="split"><div class="art">${picture(g)}</div><div><h3>${esc(g.name)}</h3><p class="lead">${g.publisher ? esc(g.publisher) + '. ' : ''}${size(g)}. ${esc(about(g))}.</p>
       ${g.base !== false ? `<button class="main" data-k="o-play" data-act="launch">${verb(g)}</button>` : ''}${running === g.id ? '<button class="main alt" data-k="o-stop" data-act="stop">Fermer le jeu</button>' : ''}
-      ${app ? '' : row('image', 'Image', images[g.image ?? 0])}${row('first', 'Mettre en premier sur l’accueil', games[0] === g ? 'C’est fait' : '')}${row('remove', 'Retirer de Koï', '')}</div></div>`,
+      ${row('first', 'Mettre en premier sur l’accueil', games[0] === g ? 'C’est fait' : '')}${row('remove', 'Retirer de Koï', '')}</div></div>`,
       [],
     ];
   },
@@ -402,11 +402,6 @@ const acts = {
     sort = 1 - sort;
     draw();
   },
-  image() {
-    const g = game(current);
-    g.image = ((g.image ?? 0) + 1) % 3;
-    draw();
-  },
   first() {
     const g = game(current);
     games.unshift(...games.splice(games.indexOf(g), 1));
@@ -427,6 +422,7 @@ const acts = {
     const s = settings[e.dataset.i];
     s.at = (s.at + 1) % s.values.length;
     theme();
+    define();
     save();
     draw();
   },
@@ -451,6 +447,9 @@ document.addEventListener('fullscreenchange', () => {
 function theme() {
   document.documentElement.dataset.theme = ['', 'light', 'dark'][settings[0].at];
 }
+
+// 1 : les 1080 lignes de la console ; 0 : celles de la fenêtre, donc 4K sur un écran 4K
+const define = () => running && tell('res', settings[3].at ? 0 : 1);
 
 // ---- L'app : ce qu'elle garde, et ses réponses
 function save() {
@@ -525,6 +524,7 @@ window.koi = {
   },
   opened() {
     opening = false;
+    define();
     if (answer) answer(false);
     layer = null;
     back = [];
