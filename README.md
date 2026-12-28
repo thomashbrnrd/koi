@@ -2,11 +2,11 @@
 
 Un menu pour tes jeux Switch sur Mac, fait pour la télé et la manette. **[Le site](https://thomashbrnrd.github.io/koi/)** le montre, à essayer.
 
-Koï présente tes jeux, les prépare avec [nxnative](https://github.com/seedds/nxnative), puis les lance en plein écran. Ce n'est pas un émulateur : chaque jeu devient une app Mac.
+Koï présente tes jeux, les installe, puis les lance en plein écran avec son propre moteur. Ce n'est pas un émulateur : le code du jeu tourne directement sur ton Mac.
 
 ## Construire depuis les sources
 
-Avec les outils en ligne de commande de Xcode, sur macOS 15 :
+Avec les outils en ligne de commande de Xcode, sur macOS 15, et le moteur (`koi-engine`) dans le dossier voisin, ou à l'adresse donnée par `KOI_ENGINE` :
 
 ```sh
 app/build.sh
@@ -23,4 +23,4 @@ Rien ne doit venir d'un jeu dans le dépôt : ni jeu, ni clé, ni pochette.
 
 ## Mentions
 
-[Licence MIT](LICENSE). Koï ne contient aucun jeu, aucune clé et aucune pochette : il te faut tes propres copies. Les jeux tournent grâce à [nxnative](https://github.com/seedds/nxnative) (licence MIT), que Koï télécharge à la première préparation. Projet sans lien avec Nintendo.
+[Licence MIT](LICENSE). Koï ne contient aucun jeu, aucune clé et aucune pochette : il te faut tes propres copies. Le moteur vient de [nxnative](https://github.com/stonejing/nxnative) (licence MIT, avec une partie sous GPL-3.0). Projet sans lien avec Nintendo.

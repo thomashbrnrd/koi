@@ -13,20 +13,21 @@ struct Page {
   std::function<std::optional<std::string>(const std::string&)> file;  // the bytes at an address of the page
   std::function<void(const std::string&)> message;                     // sent by the page
   std::function<void(bool)> fullscreen;                                // entered or left, whoever asked
+  std::function<void()> pads;                                          // a controller came or went
 };
 
 void run(const Page& page);  // until the player quits
 void quit();
+std::vector<std::string> pads();           // the names of the controllers; the page only knows those that have been used
 void script(const std::string& code);      // runs it in the page
 void on_main(std::function<void()> work);  // the only one to call from another thread
 void set_fullscreen(bool on);
 void choose_folder(std::function<void(const std::string&)> chosen);  // not called if the player gives up
 std::optional<std::string> download(const std::string& address);     // waits: not on the main thread
 
-// The games, each an app made by nxnative. One at a time.
-std::string game_of(const std::string& app);  // the title ID, in lower case; empty for any other app
-void open_game(const std::string& app, const std::map<std::string, std::string>& settings, std::function<void()> opened,
-               std::function<void()> ended);
+// A game: the engine's program, run in `folder`. One at a time; Koï comes back to the front when it ends or says "home".
+void open_game(const std::vector<std::string>& words, const std::string& folder, const std::map<std::string, std::string>& settings,
+               std::function<void()> opened, std::function<void()> ended);
 void show_game();
 void stop_game();
 

@@ -35,17 +35,15 @@ let folders = [],
   full = false,
   built = [],
   queue = [],
+  pads = [],
   next = null,
   opening = false;
 const game = id => games.find(g => g.id === id);
 // g.prep : absent, le jeu est prêt ; -1, il reste à le préparer ; sinon, où en est la préparation
 const ready = g => g.prep === undefined;
-const steps = { tools: 'Installation des outils', engine: 'Téléchargement du moteur', metal: 'Installation des outils d’Apple' };
-const progress = g => (queue.includes(g.id) && queue[0] !== g.id ? 'En attente' : (steps[g.step] ?? `Préparation ${Math.floor(g.prep)} %`));
+const progress = g => (queue.includes(g.id) && queue[0] !== g.id ? 'En attente' : `Installation ${Math.floor(g.prep)} %`);
 const problems = {
-  10: 'Il te faut Xcode 27, gratuit sur l’App Store. Installe-le, ouvre-le une fois, puis réessaie.',
-  11: 'Il n’y a pas assez de place sur ton Mac : il faut deux fois la taille du jeu, plus 10 Go.',
-  12: 'Le téléchargement a échoué. Vérifie ta connexion, puis réessaie.',
+  11: 'Il n’y a pas assez de place sur ton Mac : il faut la taille du jeu, plus 3 Go.',
 };
 
 // ---- Sons, faits sur place
@@ -74,14 +72,14 @@ const tile = (g, key) =>
   `<button class="tile" data-k="${key}-${g.id}" data-game="${g.id}" data-act="open" aria-label="${esc(g.name)}">${picture(g)}${badge(g)}</button>`;
 const size = g => g.size ?? (g.bytes / 1e9).toLocaleString('fr', { maximumFractionDigits: 1 }) + ' Go';
 const count = (n, one, many = one + 's') => `${n} ${n > 1 ? many : one}`;
-const verb = g => (!ready(g) ? (g.prep < 0 ? 'Préparer' : 'Voir') : running === g.id ? 'Reprendre' : 'Jouer');
+const verb = g => (!ready(g) ? (g.prep < 0 ? 'Installer' : 'Voir') : running === g.id ? 'Reprendre' : 'Jouer');
 const about = g =>
   g.base === false
     ? 'Il manque le jeu : seule sa mise à jour est là'
     : !ready(g)
       ? g.prep < 0
-        ? 'À préparer avant la première partie'
-        : 'Koï prépare ce jeu pour ton ordinateur'
+        ? 'À installer avant la première partie'
+        : 'Koï installe ce jeu'
       : running === g.id
         ? opening
           ? 'Le jeu s’ouvre. La première fois, cela peut prendre une minute.'
@@ -106,8 +104,8 @@ const screens = {
       g.name,
       `<div class="split"><div class="art">${picture(g)}</div><div>${
         g.prep < 0
-          ? `<h3>${g.problem ? 'La préparation s’est arrêtée' : 'À préparer une seule fois'}</h3><p class="lead">${esc(g.problem ?? 'Koï adapte le jeu à ton ordinateur. Compte de 5 à 30 minutes, selon le jeu ; tu peux jouer à autre chose pendant ce temps.')}</p>
-      <button class="main" data-k="p1" data-act="prepare">${g.problem ? 'Réessayer' : 'Préparer le jeu'}</button><button class="main alt" data-k="p2" data-act="back">Plus tard</button>`
+          ? `<h3>${g.problem ? 'L’installation s’est arrêtée' : 'À installer une seule fois'}</h3><p class="lead">${esc(g.problem ?? 'Koï adapte le jeu à ton ordinateur. Compte de 5 à 10 minutes ; tu peux jouer à autre chose pendant ce temps.')}</p>
+      <button class="main" data-k="p1" data-act="prepare">${g.problem ? 'Réessayer' : 'Installer le jeu'}</button><button class="main alt" data-k="p2" data-act="back">Plus tard</button>`
           : `<h3>Bientôt prêt</h3><p class="lead">Koï adapte le jeu à ton ordinateur. C’est à faire une seule fois, et tu peux jouer à autre chose pendant ce temps. Laisse Koï ouvert.</p>
       <p data-t="${g.id}">${progress(g)}</p><div class="progress"><i data-w="${g.id}" style="width:${g.prep}%"></i></div>
       <button class="main" data-k="p2" data-act="back">Revenir à mes jeux</button>`
@@ -143,11 +141,10 @@ const screens = {
     ];
   },
   pads() {
-    const real = [...navigator.getGamepads()].filter(Boolean);
     return [
       'Manettes',
-      `<div class="list"><div class="pads">${[0, 1, 2, 3].map(i => `<div class="${real[i] ? '' : 'off'}">${icon('pad')}Joueur ${i + 1}<br><small>${real[i] ? 'Connectée' : 'Libre'}</small></div>`).join('')}</div>
-      <p class="lead">${real.length ? 'Ta manette est reconnue, tu peux déjà t’en servir ici.' : 'Branche une manette ou connecte-la en Bluetooth, puis appuie sur un de ses boutons.'}</p><button class="main" data-k="c1" data-act="back">C’est bon</button></div>`,
+      `<div class="list"><div class="pads">${[0, 1, 2, 3].map(i => `<div class="${i < pads.length ? '' : 'off'}">${icon('pad')}${lights(i)}Joueur ${i + 1}<br><small>${esc(pads[i] ?? 'Libre')}</small></div>`).join('')}</div>
+      <p class="lead">${pads.length ? `${count(pads.length, 'manette connectée', 'manettes connectées')}. Tu peux en connecter jusqu’à 4.` : 'Branche une manette, ou connecte-la en Bluetooth.'}</p><button class="main" data-k="c1" data-act="back">C’est bon</button></div>`,
       [],
     ];
   },
@@ -158,6 +155,16 @@ const screens = {
   ],
   step: 0,
 };
+// Les manettes connectées, chacune avec ses voyants : autant d'allumés que le numéro du joueur
+const lights = i => `<span class="lights">${[0, 1, 2, 3].map(n => `<i class="${n <= i ? 'lit' : ''}"></i>`).join('')}</span>`;
+function showPads(names) {
+  pads = names.slice(0, 4);
+  const text = pads.length ? count(pads.length, 'manette connectée', 'manettes connectées') : 'Aucune manette connectée';
+  $('#pads').innerHTML =
+    pads.map((_, i) => `<span class="pad">${icon('pad')}${lights(i)}</span>`).join('') || `${icon('pad')}<small>Aucune manette</small>`;
+  $('#pads').ariaLabel = text;
+  if (layer === 'pads') draw();
+}
 function draw() {
   const key = document.activeElement?.dataset?.k;
   $('#row').innerHTML = !games.length
@@ -432,6 +439,7 @@ window.koi = {
       i.src = `art/${id}.jpg?hd`;
     });
   },
+  pads: showPads,
   prepared(ids) {
     built = ids;
     for (const g of [...games, ...found]) state(g);
@@ -439,12 +447,9 @@ window.koi = {
   },
   progress(id, line) {
     const g = game(id),
-      { ev, step, msg, k, n, frac } = JSON.parse(line);
+      { frac } = JSON.parse(line);
     if (!g) return;
-    g.step = ev === 'setup' ? step : undefined;
-    if (ev === 'stage') g.stages = n;
-    if (msg?.startsWith('[RED] ')) g.red = msg.slice(6);
-    if (k && g.stages) g.prep = Math.max(g.prep, Math.min(99, ((k - 1 + (frac ?? 0)) / g.stages) * 100));
+    g.prep = Math.min(99, frac * 100);
     advance(g);
   },
   done(id, code) {
@@ -452,7 +457,7 @@ window.koi = {
     queue.shift();
     if (g && code) {
       g.prep = -1;
-      g.problem = problems[code] ?? `Koï n’a pas réussi à préparer ce jeu. ${g.red ?? ''}`;
+      g.problem = problems[code] ?? 'Koï n’a pas réussi à installer ce jeu.';
     } else {
       sound(660, 1320, 0.3);
       if (layer === 'prep' && current === id) layer = 'options';
@@ -595,14 +600,13 @@ document.addEventListener('keydown', event => {
   else if (!event.repeat) press[name]();
 });
 
-let held = {},
-  padCount = 0;
+const held = {};
 function readPads(now) {
   requestAnimationFrame(readPads);
   if (app && !document.hasFocus()) return; // la manette est au jeu
-  const pads = [...navigator.getGamepads()].filter(Boolean),
+  const all = [...navigator.getGamepads()].filter(Boolean),
     on = {};
-  for (const p of pads) {
+  for (const p of all) {
     // La disposition standard va par position : le bouton marqué A est à droite sur une manette Nintendo, en bas sur les autres
     const nintendo = /nintendo|057e|joy-con|switch/i.test(p.id),
       b = i => p.buttons[i]?.pressed,
@@ -630,10 +634,7 @@ function readPads(now) {
       move(...way);
     }
   }
-  if (pads.length !== padCount) {
-    padCount = pads.length;
-    if (layer === 'pads') draw();
-  }
+  if (!app && all.length !== pads.length) showPads(all.map(p => p.id.replace(/ \(.*/, '')));
 }
 requestAnimationFrame(readPads);
 

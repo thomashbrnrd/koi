@@ -6,8 +6,9 @@ version=${KOI_VERSION:-0.0.0-dev}
 app=../build/Koi.app/Contents
 rm -rf "$app"
 mkdir -p "$app/MacOS" "$app/Resources" ../build/Koi.iconset
-clang++ -std=c++20 -O2 -Wall -Wextra -fobjc-arc -mmacosx-version-min=15.0 main.cpp games.cpp shell_mac.mm -framework Cocoa -framework WebKit -lz -o "$app/MacOS/Koi"
+clang++ -std=c++20 -O2 -Wall -Wextra -fobjc-arc -mmacosx-version-min=15.0 main.cpp games.cpp shell_mac.mm -framework Cocoa -framework WebKit -framework GameController -lz -o "$app/MacOS/Koi"
 cp -R web covers.txt prepare.sh "$app/Resources/"
+ln -s "$(cd "${KOI_ENGINE:-../../koi-engine}" && pwd)" "$app/Resources/engine"  # not in the app yet: only on the Mac that built it
 swift icon.swift icon.svg ../build/Koi.iconset
 iconutil -c icns ../build/Koi.iconset -o "$app/Resources/Koi.icns"
 cat > "$app/Info.plist" <<PLIST

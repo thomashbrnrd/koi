@@ -13,7 +13,6 @@ namespace fs = std::filesystem;
 
 // By the game's ID; the main thread's
 static std::map<std::string, std::string> icons;
-static std::map<std::string, fs::path> apps;  // the games that nxnative has prepared
 static std::map<std::string, Game> games;
 static fs::path keys;
 
@@ -77,26 +76,27 @@ static void fetch_covers(const std::vector<std::string>& ids) {
   }
 }
 
-// The apps in the player's folders, then Koï's own.
-static std::map<std::string, fs::path> prepared(std::vector<fs::path> paths) {
-  std::error_code error;
-  for (const auto& entry : fs::directory_iterator(fs::path(shell::data()) / "games", error)) paths.push_back(entry.path());
-  std::map<std::string, fs::path> all;
-  for (const fs::path& path : paths)
-    if (const std::string id = shell::game_of(path); !id.empty()) all[id] = path;
-  return all;
-}
+static fs::path home(const std::string& id) { return fs::path(shell::data()) / "games" / id; }
+
+static bool prepared(const std::string& id) { return fs::exists(home(id) / "pack" / "game.txt"); }
 
 static void tell_prepared() {
   std::string ids;
-  for (const auto& [id, path] : apps) ids += (ids.empty() ? "" : ",") + quoted(id);
+  for (const auto& [id, game] : games)
+    if (prepared(id)) ids += (ids.empty() ? "" : ",") + quoted(id);
   shell::script("koi.prepared([" + ids + "])");
+}
+
+static void tell_pads() {
+  std::string names;
+  for (const std::string& name : shell::pads()) names += (names.empty() ? "" : ",") + quoted(name);
+  shell::script("koi.pads([" + names + "])");
 }
 
 static void prepare(const std::string& id) {
   const auto found = games.find(id);
   if (found == games.end()) return;
-  std::vector<std::string> words = {shell::resources() + "/prepare.sh", shell::data(), id, keys, found->second.french ? "fr" : ""};
+  std::vector<std::string> words = {shell::resources() + "/prepare.sh", shell::resources() + "/engine", shell::data(), id, keys};
   for (const fs::path& path : found->second.files) words.push_back(path);
   shell::start(
       words, [id](const std::string& line) { shell::script("koi.progress(" + quoted(id) + "," + quoted(line) + ")"); },
@@ -104,7 +104,6 @@ static void prepare(const std::string& id) {
         if (code == 0) {
           std::error_code error;
           fs::remove_all(fs::path(shell::data()) / "work" / id, error);
-          apps.merge(prepared({}));
           tell_prepared();
         }
         shell::script("koi.done(" + quoted(id) + "," + std::to_string(code) + ")");
@@ -112,15 +111,17 @@ static void prepare(const std::string& id) {
 }
 
 static void play(const std::string& id) {
-  const auto app = apps.find(id);
-  if (app == apps.end()) return;
-  const std::string name = games.contains(id) ? games[id].name : "le jeu";
+  if (!games.contains(id) || !prepared(id)) return shell::script("koi.ended()");
+  const fs::path saves = fs::path(shell::data()) / "saves" / id;  // apart: they outlive the game's files
+  std::error_code error;
+  fs::create_directories(saves, error);
   shell::open_game(
-      app->second,
-      {{"DM_LAUNCHER", "0"},
-       {"DM_FULLSCREEN", "1"},
-       {"DM_HOME_QUIT_TEXT",
-        "Garde le bouton appuyé pour quitter\nQuitter " + name + " ?\nCe qui n’est pas sauvegardé sera perdu.\nQuitter\nAnnuler"}},
+      {shell::resources() + "/engine/build/engine/koi_engine", home(id) / "files"}, home(id) / "run",
+      {{"NX_LAUNCHER", "1"},
+       {"NX_FULLSCREEN", "1"},
+       {"NX_GAME_PACK", home(id) / "pack"},
+       {"NX_SAVE_DIR", saves},
+       {"NX_LANGUAGE", games[id].french ? "fr" : "en-US"}},
       [] { shell::script("koi.opened()"); }, [] { shell::script("koi.ended()"); });
 }
 
@@ -145,6 +146,7 @@ static void message(const std::string& text) {
   const fs::path kept = fs::path(shell::data()) / "state.json";
   if (name == "ready") {
     shell::script("koi.start(" + quoted(load(kept).value_or("")) + ")");
+    tell_pads();
   } else if (name == "save") {
     store(kept, rest);
   } else if (name == "choose-folder") {
@@ -159,11 +161,10 @@ static void message(const std::string& text) {
         else
           missing.push_back(game.id);
       }
-      auto built = prepared(library.apps);
-      shell::on_main([library = std::move(library), built = std::move(built)] {
-        apps = built, keys = library.keys;
-        tell_prepared();
+      shell::on_main([library = std::move(library)] {
+        keys = library.keys;
         for (const Game& game : library.games) icons[game.id] = game.icon, games[game.id] = game;
+        tell_prepared();
         shell::script("koi.found(" + described(library) + ")");
       });
       if (!missing.empty()) fetch_covers(missing);
@@ -188,5 +189,5 @@ int main(int count, char** words) {
     puts(described(find_games({words[2]})).c_str());
     return 0;
   }
-  shell::run({file, message, [](bool on) { shell::script(on ? "koi.fullscreen(true)" : "koi.fullscreen(false)"); }});
+  shell::run({file, message, [](bool on) { shell::script(on ? "koi.fullscreen(true)" : "koi.fullscreen(false)"); }, tell_pads});
 }

@@ -1,6 +1,6 @@
 # Engine notes
 
-Where Koï's own engine stands. Koï 0.2.0 still uses seedds/nxnative; nothing here is released yet.
+Where Koï's own engine stands. Koï 0.2.0 still uses seedds/nxnative; the `moteur` branch replaces it with this engine. Nothing here is released yet.
 
 *Last updated: 2026-12-28.*
 
@@ -107,6 +107,17 @@ Longest frame in Mario Kart this way: 9.0 s before, 0.53 s in a real race right 
 
 **One cache per game.** What macOS compiles goes into a cache shared by every program of the same kind, and older effects get pushed out: after three games were prepared, Mario Kart had to make its effects again (61 seconds in the background, a frame of 2.3 s). The engine now asks macOS for a folder of its own for each game (`DIRHELPER_USER_DIR_SUFFIX`, not a documented setting). Mario Kart from nothing: 4 min 30 once its files are searched and translated, 469 MB, then read back in 0.1 to 0.8 s over 8 launches. A file of our own (`MTLBinaryArchive`) would not replace it: it does not hold compiled text. An update of macOS will probably empty these folders, so Koï should then prepare again.
 
+### From Koï
+
+`app/prepare.sh` runs `nx.py install <title ID> <packages>` with `NX_HOME` set to a work folder, then moves the result to `games/<title ID>`: `files` (the game's own), `sysdata`, `pack` and `run`. The player's saves are apart, in `saves/<title ID>`. Mario Kart from its two packages: 6 min 30 (unpacking 2, translating 1, compiling 3 and a half), with Xcode and the network blocked by a sandbox. It takes 11.5 GB, and 3 more while it works.
+
+- **No firmware needed.** Mario Kart aborts at start without the console's Mii models. `tools/unpack/blankmii.py` writes blank ones, in the layout found by seedds/nxnative: a Mii then has no head.
+- **Paused behind Koï.** With `NX_LAUNCHER=1`, the game is told it lost the focus when its window does, then its clock is stopped: 10 % of a core instead of 80 %. It goes on at 60 fps when it comes back.
+- **Home** makes the engine print `home`, and Koï comes to the front.
+- **One process.** When its addresses were taken, the engine started itself again as a child: Koï then held the wrong process. It now restarts in place.
+
+Koï finds the engine through a link to `koi-engine` made by `app/build.sh`: it works only on the Mac that built it.
+
 Still needed on the Mac today: Python, for unpacking a game and rewriting its code. The engine also has to carry its libraries (SDL, SPIRV-Cross, codecs), signed with the app.
 
 ## Sound and controller
@@ -122,7 +133,7 @@ Defects found:
 3. **Zelda crackles**: about one small break per second, always where two 5 ms blocks of sound meet. The game's own effect often comes back late, and old sound is played instead. Two short gaps as well in 98 seconds.
 4. **One audio effect missing** in Mario Kart (type 3, the delay).
 5. **Unplugging during a race does not pause it**, and nothing tells the player.
-6. **The Home and Capture buttons take a debug snapshot** instead of going back to Koï.
+6. **Add-ons are not offered to the game**: the Booster Course Pass is unpacked when its keys allow it, then ignored.
 
 ## What we fixed
 
@@ -149,8 +160,8 @@ Defects found:
 ## Next steps
 
 1. Decide on the licence.
-2. Finish one-click preparation: ship the engine, Python, the unpacker and the shader tools inside Koï. None of them needs Xcode on the player's Mac.
+2. Ship the engine, Python, the unpacker and the shader tools inside Koï. None of them needs Xcode on the player's Mac.
 3. Koï's own controller screen, shown when a game asks for the system's: who plays, with which controller.
 4. Fix the sound and controller defects, then compare again with seedds/nxnative on mains power.
-5. Replace seedds/nxnative in Koï, once the condition above is met.
+5. Release Koï with this engine, once the condition above is met.
 6. Windows.

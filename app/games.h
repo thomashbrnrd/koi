@@ -19,8 +19,7 @@ struct Game {
 struct Library {
   std::filesystem::path keys;  // the file with the console's; empty if there is none
   std::vector<Game> games;
-  int unread = 0;                           // files that are damaged, or whose key is missing
-  std::vector<std::filesystem::path> apps;  // some may be nxnative's
+  int unread = 0;  // files that are damaged, or whose key is missing
 };
 
 Library find_games(const std::vector<std::filesystem::path>& folders);

@@ -286,10 +286,7 @@ Library find_games(const std::vector<fs::path>& folders) {
     for (auto at = fs::recursive_directory_iterator(folder, fs::directory_options::skip_permission_denied, error);
          !error && at != fs::recursive_directory_iterator(); at.increment(error)) {
       std::error_code gone;
-      if (at->path().extension() == ".app") {
-        library.apps.push_back(at->path());
-        at.disable_recursion_pending();
-      }
+      if (at->path().extension() == ".app") at.disable_recursion_pending();
       if (!at->is_regular_file(gone) || at->path().filename().string().starts_with("._")) continue;
       std::string end = at->path().extension().string();
       std::transform(end.begin(), end.end(), end.begin(), ::tolower);

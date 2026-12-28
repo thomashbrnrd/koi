@@ -259,6 +259,44 @@ footer {
   min-height: 6rem;
   border-top: 1px solid var(--line);
 }
+#pads {
+  display: flex;
+  align-items: center;
+  gap: 1.8rem;
+  font-size: 2.8rem;
+}
+#pads:not(:has(.pad)) {
+  gap: 0.8rem;
+  color: var(--soft);
+}
+.pad {
+  display: grid;
+  justify-items: center;
+}
+.lights {
+  display: flex;
+  justify-content: center;
+  gap: 0.35rem;
+}
+.lights i {
+  width: 0.5rem;
+  height: 0.5rem;
+  background: var(--line);
+}
+.lights .lit {
+  background: light-dark(#3a9d23, #7ee052);
+}
+.pads .lights {
+  margin-bottom: 1.2rem;
+  gap: 0.6rem;
+}
+.pads .off .lights i {
+  background: var(--line);
+}
+.pads .lights i {
+  width: 0.9rem;
+  height: 0.9rem;
+}
 footer small {
   font-size: 1.4rem;
   color: var(--soft);

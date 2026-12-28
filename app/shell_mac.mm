@@ -1,6 +1,7 @@
 #include "shell.h"
 
 #import <Cocoa/Cocoa.h>
+#import <GameController/GameController.h>
 #import <WebKit/WebKit.h>
 
 #include <thread>
@@ -10,9 +11,9 @@ static NSString* text(const std::string& s) { return [NSString stringWithUTF8Str
 static shell::Page page;
 static NSWindow* window;
 static WKWebView* web;
-static NSString* game;  // the last one opened: its bundle's identifier
+static NSTask* game;
 static std::function<void()> game_opened;
-static NSTask* task;
+static NSTask* task;  // what Koï waits for
 
 static void come_back() {
   [window makeKeyAndOrderFront:nil];
@@ -29,12 +30,13 @@ static void come_back() {
 
 - (void)applicationWillTerminate:(NSNotification*)note {
   [task terminate];
+  [game terminate];
 }
 
-// The game's app starts a second program, the game itself: macOS wants Koï to hand the front over to it.
+// macOS wants Koï to hand the front over to the game.
 - (void)applicationOpened:(NSNotification*)note {
   NSRunningApplication* opened = note.userInfo[NSWorkspaceApplicationKey];
-  if (![opened.bundleIdentifier isEqual:game] || ![opened.executableURL.lastPathComponent isEqual:@"dmhost"]) return;
+  if (!game || opened.processIdentifier != game.processIdentifier) return;
   shell::show_game();
   game_opened();
 }
@@ -75,6 +77,13 @@ void shell::run(const Page& the_page) {
                                                      selector:@selector(applicationOpened:)
                                                          name:NSWorkspaceDidLaunchApplicationNotification
                                                        object:nil];
+  for (NSString* change in @[ GCControllerDidConnectNotification, GCControllerDidDisconnectNotification ])
+    [NSNotificationCenter.defaultCenter addObserverForName:change
+                                                    object:nil
+                                                     queue:NSOperationQueue.mainQueue
+                                                usingBlock:^(NSNotification*) {
+                                                  page.pads();
+                                                }];
   NSMenu* menu = [NSMenu new];
   [menu addItemWithTitle:@"Masquer Koï" action:@selector(hide:) keyEquivalent:@"h"];
   [menu addItemWithTitle:@"Plein écran" action:@selector(toggleFullScreen:) keyEquivalent:@"f"].keyEquivalentModifierMask =
@@ -113,6 +122,16 @@ void shell::run(const Page& the_page) {
 }
 
 void shell::quit() { [NSApp terminate:nil]; }
+
+std::vector<std::string> shell::pads() {
+  std::vector<std::string> names;
+  for (GCController* one in GCController.controllers)
+    if (one.extendedGamepad) {
+      one.playerIndex = GCControllerPlayerIndex(names.size() < 4 ? names.size() : GCControllerPlayerIndexUnset);  // its light
+      names.push_back((one.vendorName ?: @"").UTF8String);
+    }
+  return names;
+}
 
 void shell::script(const std::string& code) { [web evaluateJavaScript:text(code) completionHandler:nil]; }
 
@@ -154,78 +173,75 @@ std::optional<std::string> shell::download(const std::string& address) {
   return bytes;
 }
 
-std::string shell::game_of(const std::string& app) {
-  NSDictionary* facts = [NSDictionary dictionaryWithContentsOfFile:[text(app) stringByAppendingPathComponent:@"Contents/Info.plist"]];
-  NSString* title = facts[@"DMTitleID"];
-  return [title isKindOfClass:NSString.class] ? title.lowercaseString.UTF8String : "";
-}
-
-void shell::open_game(const std::string& app, const std::map<std::string, std::string>& settings, std::function<void()> opened,
-                      std::function<void()> ended) {
-  game_opened = std::move(opened);
-  NSMutableDictionary* environment = [NSMutableDictionary new];
-  for (const auto& [name, value] : settings) environment[text(name)] = text(value);
-  NSWorkspaceOpenConfiguration* setup = [NSWorkspaceOpenConfiguration configuration];
-  setup.environment = environment;
-  game = [NSBundle bundleWithPath:text(app)].bundleIdentifier;
-  [NSWorkspace.sharedWorkspace
-      openApplicationAtURL:[NSURL fileURLWithPath:text(app)]
-             configuration:setup
-         completionHandler:^(NSRunningApplication* launcher, NSError* error) {
-           on_main([=] {
-             if (error) [NSApp presentError:error];
-             if (!launcher) return ended();
-             static dispatch_source_t exit;
-             exit = dispatch_source_create(DISPATCH_SOURCE_TYPE_PROC, launcher.processIdentifier, DISPATCH_PROC_EXIT,
-                                           dispatch_get_main_queue());
-             dispatch_source_set_event_handler(exit, ^{
-               dispatch_source_cancel(exit);
-               come_back();
-               // macOS closes the game's full screen a moment later, and shows the desktop
-               for (const int wait : {1, 2, 3})
-                 dispatch_after(dispatch_time(DISPATCH_TIME_NOW, wait * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
-                   if (!game && !window.onActiveSpace) come_back();
-                 });
-               game = nil;
-               ended();
-             });
-             dispatch_resume(exit);
-           });
-         }];
-}
-
-void shell::show_game() {
-  for (NSRunningApplication* one in [NSRunningApplication runningApplicationsWithBundleIdentifier:game]) {
-    [NSApp yieldActivationToApplication:one];
-    [one activateFromApplication:NSRunningApplication.currentApplication options:0];
-  }
-}
-
-void shell::stop_game() {
-  for (NSRunningApplication* one in [NSRunningApplication runningApplicationsWithBundleIdentifier:game]) [one terminate];
-}
-
-void shell::start(const std::vector<std::string>& words, std::function<void(const std::string&)> line, std::function<void(int)> ended) {
+// `line` for each one it prints, then `ended`; nil if it cannot start.
+static NSTask* launch(const std::vector<std::string>& words, void (^setup)(NSTask*), std::function<void(const std::string&)> line,
+                      std::function<void(int)> ended) {
   NSMutableArray* arguments = [NSMutableArray new];
   for (size_t i = 1; i < words.size(); i++) [arguments addObject:text(words[i])];
-  task = [NSTask new];
-  task.executableURL = [NSURL fileURLWithPath:text(words[0])];
-  task.arguments = arguments;
+  NSTask* mine = [NSTask new];
+  mine.executableURL = [NSURL fileURLWithPath:text(words[0])];
+  mine.arguments = arguments;
   NSPipe* pipe = [NSPipe pipe];
-  task.standardOutput = pipe;
-  NSTask* mine = task;
-  if (![mine launchAndReturnError:nil]) return ended(-1);
+  mine.standardOutput = pipe;
+  if (setup) setup(mine);
+  if (![mine launchAndReturnError:nil]) {
+    ended(-1);
+    return nil;
+  }
   std::thread([mine, pipe, line, ended] {
     FILE* out = fdopen(dup(pipe.fileHandleForReading.fileDescriptor), "r");
     char* text = nullptr;
     size_t room = 0;
     for (ssize_t size; (size = getline(&text, &room, out)) > 0;)
-      on_main([line, words = std::string(text, size - (text[size - 1] == '\n'))] { line(words); });
+      shell::on_main([line, words = std::string(text, size - (text[size - 1] == '\n'))] { line(words); });
     free(text);
     fclose(out);
     [mine waitUntilExit];
-    on_main([mine, ended] { ended(mine.terminationStatus); });
+    shell::on_main([mine, ended] { ended(mine.terminationStatus); });
   }).detach();
+  return mine;
+}
+
+void shell::open_game(const std::vector<std::string>& words, const std::string& folder, const std::map<std::string, std::string>& settings,
+                      std::function<void()> opened, std::function<void()> ended) {
+  game_opened = std::move(opened);
+  game = launch(
+      words,
+      ^(NSTask* mine) {
+        mine.currentDirectoryURL = [NSURL fileURLWithPath:text(folder)];
+        NSMutableDictionary* environment = [NSProcessInfo.processInfo.environment mutableCopy];
+        for (const auto& [name, value] : settings) environment[text(name)] = text(value);
+        mine.environment = environment;
+        NSString* log = text(folder + "/log.txt");
+        [NSFileManager.defaultManager createFileAtPath:log contents:nil attributes:nil];
+        mine.standardError = [NSFileHandle fileHandleForWritingAtPath:log];
+      },
+      [](const std::string& line) {
+        if (line == "home") come_back();
+      },
+      [ended](int) {
+        game = nil;
+        come_back();
+        // macOS closes the game's full screen a moment later, and shows the desktop
+        for (const int wait : {1, 2, 3})
+          dispatch_after(dispatch_time(DISPATCH_TIME_NOW, wait * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+            if (!game && !window.onActiveSpace) come_back();
+          });
+        ended();
+      });
+}
+
+void shell::show_game() {
+  NSRunningApplication* one = [NSRunningApplication runningApplicationWithProcessIdentifier:game.processIdentifier];
+  if (!one) return;
+  [NSApp yieldActivationToApplication:one];
+  [one activateFromApplication:NSRunningApplication.currentApplication options:0];
+}
+
+void shell::stop_game() { [game terminate]; }
+
+void shell::start(const std::vector<std::string>& words, std::function<void(const std::string&)> line, std::function<void(int)> ended) {
+  task = launch(words, nil, line, ended);
 }
 
 std::string shell::resources() { return NSBundle.mainBundle.resourcePath.UTF8String; }
