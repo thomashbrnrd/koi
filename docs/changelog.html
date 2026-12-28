@@ -7,11 +7,8 @@ description: What each version of Koï brings.
 ---
 {% comment %} The notes of the versions published on GitHub, read when the site is built. {% endcomment %}
 <h1>What’s new in Koï</h1>
-<p class="soft">The notes are in French.</p>
 {% for release in site.github.releases %}{% unless release.draft %}
 <h2 id="{{ release.name }}">{{ release.name }}</h2>
 <p class="soft">{{ release.published_at | date: "%-d %B %Y" }}</p>
-<div lang="fr">
-{% assign notes = release.body | split: "**[Comment installer" | first | replace: "## ", "### " %}{{ notes | markdownify }}
-</div>
+{% assign notes = release.body | split: "**[How to install" | first | replace: "## ", "### " %}{{ notes | markdownify }}
 {% endunless %}{% endfor %}

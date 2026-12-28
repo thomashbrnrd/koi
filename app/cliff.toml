@@ -20,8 +20,8 @@ filter_unconventional = true
 commit_preprocessors = [{ pattern = '^([a-z]+(\([^)]*\))?!?: )[^\x00-\x7F]+ +', replace = "${1}" }] # the headings have the emoji
 tag_pattern = "^v[0-9]"
 commit_parsers = [
-  { message = "^feat", group = "<!-- 0 -->✨ Nouveau" },
-  { message = "^fix", group = "<!-- 1 -->🐛 Corrigé" },
-  { message = "^perf", group = "<!-- 2 -->⚡️ Plus rapide" },
+  { message = "^feat", group = "<!-- 0 -->✨ New" },
+  { message = "^fix", group = "<!-- 1 -->🐛 Fixed" },
+  { message = "^perf", group = "<!-- 2 -->⚡️ Faster" },
   { message = ".*", skip = true },
 ]

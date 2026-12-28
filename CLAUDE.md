@@ -1,6 +1,6 @@
 # Koï : lanceur de jeux Switch (macOS, puis Windows)
 
-Échanges et commits en français ; code, nouveaux commentaires, README et site en anglais. **Fichier relu à chaque action : le garder court.** Règles et commandes seulement.
+Échanges en français ; code, nouveaux commentaires, commits, notes de version, README et site en anglais. **Fichier relu à chaque action : le garder court.** Règles et commandes seulement.
 
 ## Objectif
 - Jouer à ses jeux Switch sur la télé, à la manette, sans mot technique : le plus simple possible pour un débutant.
@@ -12,8 +12,9 @@
 - Pas de marque ni de logo Nintendo dans l'interface. Exception : les pochettes des jeux du joueur, et celles que le site montre par un lien.
 - **Versions** : construites et publiées par GitHub Actions, jamais depuis un Mac. **Un push sur `main` qui contient un `feat`, un `fix` ou un `perf` publie une version** :
   ne pousser que ce qui est vérifié ; un essai se pousse sur une autre branche.
+  Chaque version sort pour Mac, Windows et Linux (dès que les trois se construisent).
 - **Commits** : conventionnels, avec leur [gitmoji](https://gitmoji.dev) : `feat(app): ✨ …`, `fix(app): 🐛 …`, `docs: 📝 …`. Le texte d'un `feat`, d'un `fix` ou d'un
-  `perf` devient la note de version, en français : ce que le joueur remarque. Vérifié par `tools/hooks/commit-msg` ; après un nouveau clone : `git config core.hooksPath tools/hooks`.
+  `perf` devient la note de version : ce que le joueur remarque. Vérifié par `tools/hooks/commit-msg` ; après un nouveau clone : `git config core.hooksPath tools/hooks`.
 - **Licences** : l'app est MIT, les programmes du moteur GPL-3.0 : l'app les lance, sans jamais se lier à eux.
 - Ne rien ajouter qui s'oppose à Windows : ce qui dépend du système reste dans `app/shell_*`.
 
