@@ -1,0 +1,15 @@
+# New Super Mario Bros. U Deluxe (title 0100EA80032EA000)
+# Per-game profile: AI agents edit this folder while porting (CLAUDE.md).
+title = "nsmbu"
+name = "New Super Mario Bros. U Deluxe"
+title_id = "0100EA80032EA000"
+save = "save"
+# runtime64/hle marks HLE[<hle_title>] that apply (default: the title itself)
+hle_title = "nsmbu"
+
+[[modules]]
+name = "main"
+base = 0x7000000000
+[[modules]]
+name = "sdk"
+base = 0x7001000000

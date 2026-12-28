@@ -1,0 +1,30 @@
+# Mario Kart 8 Deluxe (title 0100152000022000)
+# Per-game profile: AI agents edit this folder while porting (CLAUDE.md).
+title = "mk8d"
+name = "Mario Kart 8 Deluxe"
+title_id = "0100152000022000"
+save = "save"
+# runtime64/hle marks HLE[<hle_title>] that apply (default: the title itself)
+hle_title = "mk8d"
+
+# Output resolution (runtime64/nvn/output_scale.c): the game renders docked at 1920x1080; 2 is 3840x2160.
+# NX_RENDER_SCALE=<0 | N | -1 match | -2 dynamic> overrides it for a run.
+[video]
+render_scale = 1
+# The 4x textures (tools/texpipe, profile mk8d.yaml): build/game_mk8d/texpack, made from build/game_mk8d/texwork by
+# `texpipe.py extract --adapter nx data/mk8d/romfs.bin` (22485 textures) ... texwork/ai.sh (upscale + encode + pack).
+# Not in git (made from the game's files). NX_TEXTURE_PACK=0 turns it off for a run.
+# texture_pack = "texpack"
+# Render targets narrower than this keep the game's size: its bloom chain (360x204 down to 22x12) steps by the
+# game's texel size and at 2x read each texel as a 2x2 block - blocky glow around bright highlights.
+# scale_min_width = 1000
+
+[[modules]]
+name = "main"
+base = 0x7000000000
+[[modules]]
+name = "subsdk0"
+base = 0x7001400000
+[[modules]]
+name = "sdk"
+base = 0x7001c00000

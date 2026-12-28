@@ -1,0 +1,533 @@
+# Super Smash Bros. Ultimate (title 01006A800016E000)
+# Per-game profile: AI agents edit this folder while porting (CLAUDE.md).
+title = "smash"
+name = "Super Smash Bros. Ultimate"
+title_id = "01006A800016E000"
+save = "save"
+# runtime64/hle marks HLE[<hle_title>] that apply (default: the title itself)
+hle_title = "smash"
+
+# Output resolution (runtime64/nvn/output_scale.c): the game renders docked at 1920x1080; 2 is 3840x2160.
+# NX_RENDER_SCALE=<0 | N | -1 match | -2 dynamic> overrides it for a run.
+[video]
+render_scale = 2
+# The 4x textures (tools/texpipe, profile smash.yaml): build/game_smash/texpack, made from build/game_smash/texwork by
+# `texpipe.py extract --adapter arc data/smash/romfs.bin` (data.arc's NUTEXB / BNTX: 41933 textures) ... `pack`.
+# Not in git (made from the game's files). NX_TEXTURE_PACK=0 turns it off for a run.
+texture_pack = "texpack"
+
+# Read at every launch (nx.py run / play hand [env] to the game; a variable already set in the shell wins): changed
+# here, it applies to the next run without a rebuild. [video] above is compiled into the exe (build/game_smash/gen/
+# modules.c), so it only changes with `nx.py build` - it is what the exe does when started on its own.
+[env]
+# Output resolution: 1 = 1920x1080, 2 = 3840x2160, -1 the window's own size, -2 dynamic
+NX_RENDER_SCALE = "2"
+# The 4x texture pack: "0" off (unset: [video] texture_pack)
+# NX_TEXTURE_PACK = "0"
+# The translation to Vulkan and the presents on a host thread of their own (runtime64/nvn/objects.c): on the game's
+# thread they were ~30% of its boot (the present waiting in the driver), and fence waits still wait for their own work
+NX_ASYNC_SUBMIT = "1"
+# Boot without the 60 fps cap until the opening movie's first frame is decoded (runtime64/nvn/objects.c): the screen is
+# black and the game's boot steps once a frame, so the cap held the movie back ~0.9 s
+NX_UNLOCK_FPS_UNTIL = "movie"
+
+[[modules]]
+name = "main"
+base = 0x7000000000
+[[modules]]
+name = "subsdk0"
+base = 0x7007800000
+[[modules]]
+name = "sdk"
+base = 0x7008000000
+
+# NROs that come out of data.arc (not RomFS paths): ro64.c writes each new one to data/smash/nro/ on first load; add it here and rebuild
+[[modules]]  # nro/Release/lua2cpp_common.nro
+name = "nro_lua2cpp_common"
+base = 0x7060000000
+nro = "13f5177a7e86f0150f1a22aa9e611eac"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_6a467d27"
+base = 0x7060b00000
+nro = "6a467d2797fe8fe85eb4f3b7f99e700a"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_400c4443"
+base = 0x7061a00000
+nro = "400c4443e1f6f86e45c7ec2985c8367b"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_7f97a1c4"
+base = 0x7061e00000
+nro = "7f97a1c4a5fd69ab3bd25d0401c6b115"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_58d21133"
+base = 0x7062200000
+nro = "58d211330107e6d8076ba3bca7c02c0d"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_8cb1c673"
+base = 0x7062600000
+nro = "8cb1c673d82dcb0f2c76b6382e94a578"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_6eaa9757"
+base = 0x7062a00000
+nro = "6eaa975776acac9a29402717c0b1ebee"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_d7f24665"
+base = 0x7062e00000
+nro = "d7f24665d3e7de2ad660465713778705"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_53107ee5"
+base = 0x7063200000
+nro = "53107ee5bdc103b4b704ac58d2d85578"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_53be527e"
+base = 0x7063600000
+nro = "53be527e7df9068351dff73f05fab001"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_945518b6"
+base = 0x7063a00000
+nro = "945518b67bb424038eddeb5cd7ac9698"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_a0e9e0ab"
+base = 0x7063e00000
+nro = "a0e9e0ab1586ce6e5a27031b652e5b6d"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_445d17ac"
+base = 0x7064200000
+nro = "445d17aca1573781f578d649dcca0a4e"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_8590956c"
+base = 0x7064600000
+nro = "8590956c94ddd7235e99ea9c926c1a28"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_2772f7cb"
+base = 0x7064a00000
+nro = "2772f7cb1e84a61e82fb10c4b4327e28"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_c6ab405b"
+base = 0x7064e00000
+nro = "c6ab405bfba271ad33e78da10cde679a"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_78a828e4"
+base = 0x7065200000
+nro = "78a828e45dbd00b3fcc85128ccc8dc98"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_c271a255"
+base = 0x7065600000
+nro = "c271a25571031165e6aec10063f77bed"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_0f551275"
+base = 0x7065a00000
+nro = "0f55127506a1d9600aa6505e9bcc92bf"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_12625e99"
+base = 0x7065e00000
+nro = "12625e99c6895865f1636af826ad49f3"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_14e811d5"
+base = 0x7066300000
+nro = "14e811d58746d64bc3eb2b3ed444cc14"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_15136e41"
+base = 0x7066700000
+nro = "15136e41e15b49de5b5f66a511328a63"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_1625a852"
+base = 0x7066b00000
+nro = "1625a8524b379b82d9ec666ea0e55816"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_16929b75"
+base = 0x7066f00000
+nro = "16929b75d371412a512ce44e6fa66df8"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_1e3eb124"
+base = 0x7067200000
+nro = "1e3eb124f7417445eee9476b374d67be"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_1ec1306d"
+base = 0x7067600000
+nro = "1ec1306db25d4e8a05ec057dcc32882e"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_205b9685"
+base = 0x7067a00000
+nro = "205b968503563e2b1fc07e669b93dd18"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_230f357d"
+base = 0x7067e00000
+nro = "230f357d18cb3cd98dfeed18b5d06788"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_24be8197"
+base = 0x7068200000
+nro = "24be81972dba15259093b5db97d00a54"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_25b7bdc0"
+base = 0x7068600000
+nro = "25b7bdc030bfa74b4c7fd2fd7a39f95e"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_2b5e96e1"
+base = 0x7068a00000
+nro = "2b5e96e10b66da78296cfdf75fcbf8d1"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_33203694"
+base = 0x7068e00000
+nro = "33203694fe6aae5e2398ab4dfe442d15"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_36691450"
+base = 0x7069500000
+nro = "36691450546d301f8ead9993be2e9743"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_36b306a8"
+base = 0x7069900000
+nro = "36b306a89c30ef1e3cb0a5117ff550d5"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_39a46ae8"
+base = 0x7069c00000
+nro = "39a46ae8baee4ee564796b26a4cc97ec"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_3c12fc9c"
+base = 0x706a100000
+nro = "3c12fc9cf247b0981865a0a4b5a300d7"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_3e36480b"
+base = 0x706a500000
+nro = "3e36480bf7bac3297b9a3f138fd6c10f"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_446222e2"
+base = 0x706ac00000
+nro = "446222e2424509acd1c246b351b9d79b"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_44de2222"
+base = 0x706b000000
+nro = "44de22220e04f91b5344f641eac71337"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_488bcf6b"
+base = 0x706b500000
+nro = "488bcf6b24a143895be89aa7e4bb9bd6"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_499060b4"
+base = 0x706b900000
+nro = "499060b452ef1acbf64e6f34d7c3dfd3"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_4e355745"
+base = 0x706c000000
+nro = "4e35574590133a6c3a1eb5ece516cbd8"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_52642dc5"
+base = 0x706c400000
+nro = "52642dc50053ff51d1c929d9874d2f4b"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_58dd995d"
+base = 0x706c900000
+nro = "58dd995d9d0d80abcea3bfa39a8694c1"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_5ab8c1ac"
+base = 0x706cd00000
+nro = "5ab8c1ac0741f27fb3b61227cda801af"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_5cb0ef15"
+base = 0x706d100000
+nro = "5cb0ef15b157e24210f12dafa41134b5"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_5d03b5d6"
+base = 0x706d500000
+nro = "5d03b5d6a77adcd9503a647c5b94b06d"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_60e7e440"
+base = 0x706d900000
+nro = "60e7e44029a578f35fcf13c5053c4b40"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_66cc3317"
+base = 0x706dd00000
+nro = "66cc331726ed430a7c32e7a1606901c8"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_67c6139e"
+base = 0x706e100000
+nro = "67c6139e84405bb15790edc7a3be862a"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_6c06e2d2"
+base = 0x706e500000
+nro = "6c06e2d285ab80b6ebe8afb697a08e48"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_6f8044fb"
+base = 0x706e900000
+nro = "6f8044fb881cea175303ee5ee8a2fe7c"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_70320b41"
+base = 0x706ed00000
+nro = "70320b4124bf2be6ce1fccde538cf701"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_7655031c"
+base = 0x706f000000
+nro = "7655031cb6ae07bdd6e24b3578c4b283"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_8099246a"
+base = 0x706f500000
+nro = "8099246ad39626eabbfc316c03401eae"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_84449bc5"
+base = 0x706f900000
+nro = "84449bc56435c8ce23615e36e91ba19a"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_87c028c2"
+base = 0x706fc00000
+nro = "87c028c2281ba87bde24a4bfc5ff54d1"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_8b32dbd4"
+base = 0x7070300000
+nro = "8b32dbd44751582e5a974bb877076117"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_8cd4b305"
+base = 0x7070700000
+nro = "8cd4b305552297200bcb92e8f0a73eac"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_8d16cf11"
+base = 0x7070b00000
+nro = "8d16cf11fd3d05d62998713ec18deedc"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_903eb86b"
+base = 0x7070f00000
+nro = "903eb86b30df078ad2b8566abdca69b2"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_9a3c628a"
+base = 0x7071300000
+nro = "9a3c628a95e053f4b1ed350568a3cbb5"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_9c3f7575"
+base = 0x7071700000
+nro = "9c3f75756ba27d7c99e2c9b4f69054c3"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_9f903d13"
+base = 0x7071b00000
+nro = "9f903d13005591015cf927862efcc2ce"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_a134b9e2"
+base = 0x7071e00000
+nro = "a134b9e28380d3036b80ec8a8c69398e"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_a552546f"
+base = 0x7072200000
+nro = "a552546fbb286e00c9cc419e29e1eb4a"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_a69272a1"
+base = 0x7072600000
+nro = "a69272a1052d034c21c65e00b5ff5b4a"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_a780fbeb"
+base = 0x7072b00000
+nro = "a780fbeb1e37a009aeb17234bd4fe99c"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_a814751f"
+base = 0x7073200000
+nro = "a814751f043feb85f420817822a81312"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_a94ba5a0"
+base = 0x7073600000
+nro = "a94ba5a0da5ba066b35fd661c94025d1"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_abb0a1c0"
+base = 0x7073a00000
+nro = "abb0a1c0d788a7c0bd2aec20506baa92"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_abd8963b"
+base = 0x7073e00000
+nro = "abd8963b5f2904d957064cc4dc9b0364"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_ac97beb9"
+base = 0x7074200000
+nro = "ac97beb9a02d3c467832afa05c7de894"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_aea75041"
+base = 0x7074900000
+nro = "aea7504157a53eb894db03a1f04e976f"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_af4534eb"
+base = 0x7074d00000
+nro = "af4534eb704f4127b478ae8f453c7eaa"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_b2ea5fd3"
+base = 0x7075100000
+nro = "b2ea5fd3b15ad1f48d0a1997669b030b"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_bac3996f"
+base = 0x7075500000
+nro = "bac3996f0a55d02dae22576657265324"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_bd7ef168"
+base = 0x7075900000
+nro = "bd7ef168b81f0c92588d32a8ff3684b3"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_bdda76b6"
+base = 0x7075d00000
+nro = "bdda76b66ba686bf2f73a5fb4071aacf"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_be8df7b9"
+base = 0x7076100000
+nro = "be8df7b97fba1b3cdbe3bb9c746eab16"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_c06b8688"
+base = 0x7076500000
+nro = "c06b8688d9cc52798a21a1bca97a6364"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_c11b2055"
+base = 0x7076900000
+nro = "c11b2055dbdc0798a26a8f839c5b3434"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_c3cbea08"
+base = 0x7076d00000
+nro = "c3cbea0865b11cffcb1572a1c86880de"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_d21b5e10"
+base = 0x7077100000
+nro = "d21b5e105ef736611a0bfbd8f0262cd4"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_d843a467"
+base = 0x7077900000
+nro = "d843a4675907cd3df531e6cbcf36387c"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_d887450f"
+base = 0x7077d00000
+nro = "d887450fee1a840b2ea5a71e4c942db3"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_d90669e9"
+base = 0x7078100000
+nro = "d90669e90405eaa0f57e07480efe0275"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_d913313d"
+base = 0x7078500000
+nro = "d913313df7d4393e5e180fa9b74ed711"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_dc2dae6e"
+base = 0x7078900000
+nro = "dc2dae6e32420e16d652598582fe51fe"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_dd2ae15f"
+base = 0x7078d00000
+nro = "dd2ae15f5da60ec01be2d24653689513"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_ea0ca506"
+base = 0x7079100000
+nro = "ea0ca506b8071c4eb14d4c16025ba740"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_ea2b1796"
+base = 0x7079500000
+nro = "ea2b17965a09ff35a3d512f365155445"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_eeee91e4"
+base = 0x7079800000
+nro = "eeee91e4d8b78657d1bc5721ca522d16"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_f4c38ee4"
+base = 0x7079d00000
+nro = "f4c38ee410ecf1e5149de987c263cd94"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_f80488ba"
+base = 0x707a100000
+nro = "f80488baa0aea86cfb617d85d7aa49a2"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_faa72369"
+base = 0x707aa00000
+nro = "faa72369df07e7c4750959ffe3235ce7"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_fbc7658f"
+base = 0x707ae00000
+nro = "fbc7658f77a4e14c7af860efabfc302f"
+
+[[modules]]  # found at run time in the game archive
+name = "nro_ff821cc2"
+base = 0x707b400000
+nro = "ff821cc231d1ea3ae44e97994b12d668"

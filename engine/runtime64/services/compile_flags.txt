@@ -1,0 +1,7 @@
+-I..
+-I../../runtime
+-I../../runtime32/compat
+-ID:/Programs/vcpkg/installed/x64-windows/include
+-std=gnu11
+-march=x86-64-v3
+-D_CRT_SECURE_NO_WARNINGS

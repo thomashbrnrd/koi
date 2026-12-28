@@ -1,0 +1,29 @@
+# Super Mario Odyssey v1.4.1 (title 0100000000010000)
+# Per-game profile: AI agents edit this folder while porting (CLAUDE.md).
+title = "smo"
+name = "Super Mario Odyssey"
+title_id = "0100000000010000"
+version = "1.4.1"
+# game files: data/smo (nx.py unpack: base v0 NSP (US) + v1.4.1 update NSP (BKTR, 108 AesCtrEx subsections);
+# main build id b424be150a8e7d78 - stripped (37 exports), unlike 1.0.0's 3ca12dfaaf9c82da)
+save = "save"
+# runtime64/hle marks HLE[<hle_title>] that apply (default: the title itself)
+hle_title = "smo"
+
+# Output resolution (runtime64/nvn/output_scale.c), as Captain Toad's. The game renders docked at 1600x900 (native);
+# render_scale N is 1080 x N lines whatever the window: 2 is 3840x2160, its targets 2.4 times their size (1: 1920x1080,
+# "match": the window's size, "dynamic": that, lowered while the GPU can't hold 60). F11 shows the resolution,
+# Alt+Enter fullscreen. NX_RENDER_SCALE=<0 | N | -1 | -2> overrides for a run (0: the game's own 1600x900).
+[video]
+native = [1600, 900]
+render_scale = 2
+
+[[modules]]
+name = "main"
+base = 0x7000000000
+[[modules]]
+name = "subsdk0"
+base = 0x7001800000
+[[modules]]
+name = "sdk"
+base = 0x7002000000

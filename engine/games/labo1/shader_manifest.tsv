@@ -1,0 +1,10 @@
+# Shader stages this game was seen drawing with (pipeline/shader_aot.py; rows added by misses, kept sorted).
+# code hash <TAB> vs|fs <TAB> kinds (JSON: vertex 32 attributes / fragment 8 targets, 0 float 1 sint 2 uint, only
+# what the stage uses) <TAB> texture types it was drawn with, other than 2D (JSON; Ryujinx asks only for texture
+# queries, buffers and bindless handles) <TAB> where: <file>[/<inner>...]@<blob
+# offset>+<constants offset>+<constants size> (hex), "-" not found in the game files
+02f5039013364c89	vs	[0,0,0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]	{}	romfs:Model/Fsh_M_00.Nin_NX_NVN.szs/Babel_UBER.Nin_NX_NVN.bfsha@69c00+900+0
+3ae0d690cb458fad	vs	[0,0,0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]	{}	romfs:Model/Fsh_M_00.Nin_NX_NVN.szs/Babel_UBER.Nin_NX_NVN.bfsha@6d700+400+0
+458d4112ad25e9fc	vs	[0,0,0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]	{}	romfs:Model/Fsh_M_00.Nin_NX_NVN.szs/Babel_UBER.Nin_NX_NVN.bfsha@67b00+300+0
+9dc7fce441a0495e	vs	[0,0,0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]	{}	romfs:Model/Fsh_M_00.Nin_NX_NVN.szs/Babel_UBER.Nin_NX_NVN.bfsha@65a00+900+0
+c1e3251d6c081b3e	vs	[0,0,0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]	{}	romfs:Model/Mbk_M_00.Nin_NX_NVN.szs/Babel_UBER.Nin_NX_NVN.bfsha@64400+a00+0

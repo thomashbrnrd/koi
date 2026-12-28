@@ -1,0 +1,28 @@
+# Luigi's Mansion 3 (title 0100DCA0064A6000)
+# Per-game profile: AI agents edit this folder while porting (CLAUDE.md).
+title = "lm3"
+name = "Luigi's Mansion 3"
+title_id = "0100DCA0064A6000"
+save = "save"
+# runtime64/hle marks HLE[<hle_title>] that apply (default: the title itself)
+hle_title = "lm3"
+# game files: data/lm3 (nx.py new: one XCI holding base v0 + the v1.4.0 update (v327680, BKTR) + DLC 7001/7002)
+version = "1.4.0"
+
+# the game text language (nx.py run / play pass [env] to the game): zh-Hans = Simplified Chinese (路易吉洋馆 3), zh-Hant,
+# ja, ko, de, fr, es, it, nl, ru, en-US (the default). NX_LANGUAGE in your shell wins over this.
+[env]
+NX_LANGUAGE = "zh-Hans"
+
+[[modules]]
+name = "main"
+base = 0x7000000000
+[[modules]]
+name = "subsdk0"
+base = 0x7002000000
+[[modules]]
+name = "subsdk1"
+base = 0x7003000000
+[[modules]]
+name = "sdk"
+base = 0x7003800000

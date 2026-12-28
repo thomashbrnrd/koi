@@ -1,0 +1,23 @@
+# Chicken Run: Eggstraction (title 01001CD02327C000)
+# Per-game profile: AI agents edit this folder while porting (CLAUDE.md).
+title = "chickenrun"
+name = "Chicken Run: Eggstraction"
+title_id = "01001CD02327C000"
+save = "save"
+# runtime64/hle marks HLE[<hle_title>] that apply (default: the title itself)
+hle_title = "chickenrun"
+
+[[modules]]
+name = "main"
+base = 0x7000000000
+[[modules]]
+name = "subsdk0"
+base = 0x7008c00000
+[[modules]]
+name = "sdk"
+base = 0x7009400000
+
+[[modules]]  # found at run time in the game archive
+name = "nro_121c3174"
+base = 0x7060000000
+nro = "121c3174698ff071bd98558d7154dd92"

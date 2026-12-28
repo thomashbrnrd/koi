@@ -1,0 +1,44 @@
+# Captain Toad: Treasure Tracker v1.4.1 (title 01009BF0072D4000)
+# Per-game profile: AI agents edit this folder while porting (CLAUDE.md).
+title = "toad"
+name = "Captain Toad: Treasure Tracker"
+title_id = "01009BF0072D4000"
+version = "1.4.1"
+# game files: data/toad (nx.py new: base v0 + v1.4.1 update, decompressed from .nsz + DLC 5001/5002;
+# byte-identical to lasrecomp extracted141, checked 2026-10-16)
+save = "save"
+# runtime64/hle marks HLE[<hle_title>] that apply (default: the title itself)
+hle_title = "toad"
+
+# Output resolution (runtime64/nvn/output_scale.c; other games: off). The game renders at 1920x1080: 2 is 3840x2160
+# (~32 fps on a TITAN Xp, 2026-10-17); "dynamic" renders at the window's size, lowered while the GPU can't hold 60.
+# NX_RENDER_SCALE=<0 | N | -1 match | -2 dynamic> overrides it for a run.
+[video]
+# render_scale = "dynamic"
+render_scale = 2
+# The 4x textures (tools/texpipe, profile captain_toad.yaml): build/toad/texpack, made from build/toad/texwork by
+# `texpipe.py pack` (5237 encoded textures - colour, UI, pixel art, normal maps (signed ones as BC5 SNORM) and masks,
+# the game's 1318 one-channel ones as BC4; the 39 under 16 px stay - under 40812 runtime keys, hard links into
+# texwork/dds, each a .dds.zst: 6.5 GB).
+# Not in git (made from the game's files). NX_TEXTURE_PACK=0 turns it off for a run.
+texture_pack = "texpack"
+
+[[modules]]
+name = "main"
+base = 0x7000000000
+[[modules]]
+name = "sdk"
+base = 0x7001400000
+
+# tools/hle/hlekit.py verify: how the game runs while native candidates are checked against their emulated version
+# (env values `@file`: that file of this folder). nav_input.txt goes through the menus into the first level.
+[verify]
+seconds = 150
+env = { NX_INPUT = "@nav_input.txt" }
+
+# nx.py shaders (pipeline/shader_aot.py): the RomFS files whose shader stages are translated ahead of time (NSOs always): the material,
+# agl and post-effect archives, agl's resources (SystemData/AglResource.szs), the effect library (EffectData/*.szs:
+# .ptcl) and the layouts' own ui2d shaders (LayoutData/*.szs: layout.lyarc/bgsh/__ArchiveShader.bnsh). Together they
+# hold every stage the game was seen drawing with (games/toad/NOTES.md, 2026-10-17); `--all` scans all 1.5 GB.
+[shaders]
+aot = ["ShaderData/*", "SystemData/*", "EffectData/*", "common/shaders/*", "LayoutData/*", "LocalizedData/*/LayoutData/*"]

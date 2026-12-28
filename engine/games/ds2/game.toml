@@ -1,0 +1,18 @@
+# Darksiders II Deathinitive Edition (title 010071800BA98000)
+# Per-game profile: AI agents edit this folder while porting (CLAUDE.md).
+title = "ds2"
+name = "Darksiders II Deathinitive Edition"
+title_id = "010071800BA98000"
+save = "save"
+# runtime64/hle marks HLE[<hle_title>] that apply (default: the title itself)
+hle_title = "ds2"
+
+[[modules]]
+name = "main"
+base = 0x7000000000
+[[modules]]
+name = "subsdk0"
+base = 0x7003c00000
+[[modules]]
+name = "sdk"
+base = 0x7004400000

@@ -1,0 +1,18 @@
+# Nintendo Labo Toy-Con 03: Vehicle Kit (title 01001E9003502000)
+# Per-game profile: AI agents edit this folder while porting (CLAUDE.md).
+title = "labo3"
+name = "Nintendo Labo Toy-Con 03: Vehicle Kit"
+title_id = "01001E9003502000"
+save = "save"
+# runtime64/hle marks HLE[<hle_title>] that apply (default: the title itself)
+hle_title = "labo3"
+
+[[modules]]
+name = "main"
+base = 0x7000000000
+[[modules]]
+name = "subsdk0"
+base = 0x7002400000
+[[modules]]
+name = "sdk"
+base = 0x7002c00000

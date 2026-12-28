@@ -15,7 +15,7 @@ concurrency:  # one version at a time; of the pushes that wait, only the last is
 jobs:
   app:
     runs-on: macos-15
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
@@ -28,7 +28,12 @@ jobs:
           printf '\n**[Comment installer Koï](https://thomashbrnrd.github.io/koi/installer.html)**\n' >> notes.md
           echo "KOI_VERSION=${next#v}" >> "$GITHUB_ENV"
           if [ "$GITHUB_REF" = refs/heads/main ] && ! git rev-parse -q --verify "refs/tags/$next"; then echo "publish=yes" >> "$GITHUB_OUTPUT"; fi
-      - run: app/release.sh
+      - uses: mamba-org/setup-micromamba@v3
+        with:
+          environment-file: engine/environment.yml
+          environment-name: engine
+          cache-environment: true
+      - run: NX_PREFIX="$HOME/micromamba/envs/engine" app/release.sh
       - if: steps.next.outputs.publish
         run: |  # the same name each time, for the link of the site
           gh release create "v$KOI_VERSION" build/Koi-Mac.dmg --target "$GITHUB_SHA" --title "$KOI_VERSION" --notes-file notes.md

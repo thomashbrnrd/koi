@@ -6,9 +6,10 @@ Koï présente tes jeux, les installe, puis les lance en plein écran avec son p
 
 ## Construire depuis les sources
 
-Avec les outils en ligne de commande de Xcode, sur macOS 15, et le moteur (`koi-engine`) dans le dossier voisin, ou à l'adresse donnée par `KOI_ENGINE` :
+Avec les outils en ligne de commande de Xcode, CMake, Ninja et [micromamba](https://mamba.readthedocs.io/en/latest/installation/micromamba-installation.html), sur macOS 15 :
 
 ```sh
+micromamba create -y -p engine/build/env -f engine/environment.yml   # une seule fois
 app/build.sh
 open build/Koi.app
 ```
@@ -23,4 +24,4 @@ Rien ne doit venir d'un jeu dans le dépôt : ni jeu, ni clé, ni pochette.
 
 ## Mentions
 
-[Licence MIT](LICENSE). Koï ne contient aucun jeu, aucune clé et aucune pochette : il te faut tes propres copies. Le moteur vient de [nxnative](https://github.com/stonejing/nxnative) (licence MIT, avec une partie sous GPL-3.0). Projet sans lien avec Nintendo.
+[Licence MIT](LICENSE) pour Koï. Son moteur, dans [`engine/`](engine/README.md), est un programme à part : il vient de [nxnative](https://github.com/stonejing/nxnative) (MIT) et contient une partie d'Eden, donc ses programmes sont sous GPL-3.0. Koï ne contient aucun jeu, aucune clé et aucune pochette : il te faut tes propres copies. Projet sans lien avec Nintendo.

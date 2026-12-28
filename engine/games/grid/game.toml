@@ -1,0 +1,21 @@
+# grid (title 0100DC800A602000)
+# Per-game profile: AI agents edit this folder while porting (CLAUDE.md).
+title = "grid"
+name = "grid"
+title_id = "0100DC800A602000"
+save = "save"
+# runtime64/hle marks HLE[<hle_title>] that apply (default: the title itself)
+hle_title = "grid"
+
+[[modules]]
+name = "main"
+base = 0x7000000000
+[[modules]]
+name = "subsdk0"
+base = 0x7003000000
+[[modules]]
+name = "subsdk1"
+base = 0x7003800000
+[[modules]]
+name = "sdk"
+base = 0x7004400000

@@ -1,0 +1,33 @@
+# Fire Emblem: Fortune's Weave (title 04007EF01F8AE000)
+# Per-game profile: AI agents edit this folder while porting (CLAUDE.md).
+title = "fefw"
+name = "Fire Emblem: Fortune's Weave"
+title_id = "04007EF01F8AE000"
+save = "save"
+# runtime64/hle marks HLE[<hle_title>] that apply (default: the title itself)
+hle_title = "fefw"
+
+[[modules]]
+name = "main"
+base = 0x7000000000
+[[modules]]
+name = "subsdk0"
+base = 0x7002400000
+[[modules]]
+name = "subsdk1"
+base = 0x7005000000
+[[modules]]
+name = "subsdk2"
+base = 0x7006800000
+[[modules]]
+name = "sdk"
+base = 0x7006c00000
+
+# Read at every launch (nx.py run / play), no rebuild.
+[env]
+# The console runs this game locked at 30 fps (Digital Foundry), and its logic steps once a frame: faster here is a faster game
+NX_PRESENT_VSYNCS = "2"
+# 1: 960x540 through DLSS to 1080p. 2 is the console's docked mode (1280x720 to 2560x1440), but it fell under 30 fps in play (a slower game) and strains 12 GB of VRAM
+NX_DISPLAY_MAX_RES = "1"
+# (nx.py frame: a replay reads no main.npdm; the Switch 2 GOB layout)
+NX_TEGRA_GOB2 = "1"

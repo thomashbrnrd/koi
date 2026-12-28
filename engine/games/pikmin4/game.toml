@@ -1,0 +1,24 @@
+# Pikmin 4 (title 0100B7C00933A000)
+# Per-game profile: AI agents edit this folder while porting (CLAUDE.md).
+title = "pikmin4"
+name = "Pikmin 4"
+title_id = "0100B7C00933A000"
+save = "save"
+# runtime64/hle marks HLE[<hle_title>] that apply (default: the title itself)
+hle_title = "pikmin4"
+
+# runtime switches for nx.py run / play / repro (the environment overrides them)
+[env]
+# 60 fps instead of the game's 30 (games/pikmin4/patches.py: Unreal's FixedFrameRate and rhi.SyncInterval; the world
+# steps by the real frame time, so a frame that misses 60 doesn't slow the game down). Remove for the console's 30.
+NX_MAX_FPS = "60"
+
+[[modules]]
+name = "main"
+base = 0x7000000000
+[[modules]]
+name = "subsdk0"
+base = 0x700ac00000
+[[modules]]
+name = "sdk"
+base = 0x700b400000

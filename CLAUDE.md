@@ -4,7 +4,7 @@
 
 ## Objectif
 - Jouer à ses jeux Switch sur la télé, à la manette, sans mot technique : le plus simple possible pour un débutant.
-- Koï est séparé de Mako, et a son propre moteur (dépôt local `koi-engine`), qui installe et lance les jeux (`app/prepare.sh`) sans jamais avoir besoin de Xcode.
+- Koï est séparé de Mako, et a son propre moteur (`engine/`, embarqué dans l'app), qui installe et lance les jeux (`app/prepare.sh`) sans jamais avoir besoin de Xcode.
 - L'état du moteur et ses défauts : `ENGINE.md` (en anglais), à tenir à jour.
 
 ## Règles non négociables
@@ -14,10 +14,11 @@
   ne pousser que ce qui est vérifié ; un essai se pousse sur une autre branche.
 - **Commits** : conventionnels, avec leur [gitmoji](https://gitmoji.dev) : `feat(app): ✨ …`, `fix(app): 🐛 …`, `docs: 📝 …`. Le texte d'un `feat`, d'un `fix` ou d'un
   `perf` devient la note de version, en français comme l'app et le site : ce que le joueur remarque. Vérifié par `tools/hooks/commit-msg` ; après un nouveau clone : `git config core.hooksPath tools/hooks`.
+- **Licences** : l'app est MIT, les programmes du moteur GPL-3.0 : l'app les lance, sans jamais se lier à eux.
 - Ne rien ajouter qui s'oppose à Windows : ce qui dépend du système reste dans `app/shell_*`.
 
 ## Commandes
-- Construire : `app/build.sh`, puis `open build/Koi.app`. Lire un dossier sans fenêtre : `build/Koi.app/Contents/MacOS/Koi --list <dossier>`.
+- Construire : `app/build.sh` (bibliothèques du moteur dans `engine/build/env`, voir `engine/README.md`), puis `open build/Koi.app`. Lire un dossier sans fenêtre : `build/Koi.app/Contents/MacOS/Koi --list <dossier>`.
 - La page seule : `app/web/index.html` s'ouvre dans un navigateur, avec des jeux fictifs.
 - Avant un commit : `app/check.sh --fix`.
 - Le site (`docs/`, GitHub Pages) : `tools/preview_site.sh`. Son menu est la page de l'app sur `main`, jamais une copie.

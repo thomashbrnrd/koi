@@ -1,0 +1,109 @@
+# Super Mario Party (title 010036B0034E4000)
+# Per-game profile: AI agents edit this folder while porting (CLAUDE.md).
+title = "smp"
+name = "Super Mario Party"
+title_id = "010036B0034E4000"
+save = "save"
+# runtime64/hle marks HLE[<hle_title>] that apply (default: the title itself)
+hle_title = "smp"
+
+# the game text language (nx.py run / play pass [env] to the game): zh-Hans = Simplified Chinese (the game opens boot.*.zhCN.bea),
+# zh-Hant = Traditional (zhTW), ja, ko, de, fr, es, it, nl, ru, en-US (the default). The old zh-CN / zh-TW spellings fall back to English:
+# the game only knows the Hans / Hant ones. NX_LANGUAGE in your shell wins over this.
+[env]
+NX_LANGUAGE = "zh-Hans"
+
+[[modules]]
+name = "main"
+base = 0x7000000000
+[[modules]]
+name = "subsdk0"
+base = 0x7001c00000
+[[modules]]
+name = "subsdk1"
+base = 0x7002800000
+[[modules]]
+name = "sdk"
+base = 0x7003000000
+
+# The NROs in the RomFS (tools/unpack/nros.py smp --toml): minigames and demos, loaded through nn::ro
+[[modules]]  # nro/NX_Master/demo_credit.nro
+name = "nro_demo_credit"
+base = 0x7010000000
+nro = "a8fad5985be7194d054817dad2fca151"
+[[modules]]  # nro/NX_Master/demo_end.nro
+name = "nro_demo_end"
+base = 0x7010100000
+nro = "d6e56e556649f93ae9236f4e834cc983"
+[[modules]]  # nro/NX_Master/demo_jewel.nro
+name = "nro_demo_jewel"
+base = 0x7010200000
+nro = "d9af6015da235a9d77d772acdc7f8070"
+[[modules]]  # nro/NX_Master/exg001.nro
+name = "nro_exg001"
+base = 0x7010300000
+nro = "00585ce7fe9bc72f5c6c7b35b73cafa4"
+[[modules]]  # nro/NX_Master/exg002.nro
+name = "nro_exg002"
+base = 0x7010400000
+nro = "c13f17f4c5cdd47fda4558b21ac9762c"
+[[modules]]  # nro/NX_Master/exg003.nro
+name = "nro_exg003"
+base = 0x7010500000
+nro = "d69c0aaecd26fcdc80c1cde0b025ccc4"
+[[modules]]  # nro/NX_Master/exg004.nro
+name = "nro_exg004"
+base = 0x7010600000
+nro = "ce9e96061ee63e0ce511248210195e35"
+[[modules]]  # nro/NX_Master/mgx105.nro
+name = "nro_mgx105"
+base = 0x7010700000
+nro = "2e1e7a091d10040d556c63c728a2409b"
+[[modules]]  # nro/NX_Master/mgx106.nro
+name = "nro_mgx106"
+base = 0x7010800000
+nro = "70cf68a951d9326dfcf880ec85faf32b"
+[[modules]]  # nro/NX_Master/mgx107.nro
+name = "nro_mgx107"
+base = 0x7010900000
+nro = "57d025a6e747a4f83c185dfaf625e24e"
+[[modules]]  # nro/NX_Master/mgx607.nro
+name = "nro_mgx607"
+base = 0x7010a00000
+nro = "d3e261dd983c031570f0fa9d193c237d"
+[[modules]]  # nro/NX_Master/mgx610.nro
+name = "nro_mgx610"
+base = 0x7010b00000
+nro = "92290509d09aee61f2d54c1c729dd84c"
+[[modules]]  # nro/NX_Master/mgx701.nro
+name = "nro_mgx701"
+base = 0x7010c00000
+nro = "67c11b39f6095c04a0f7d03de5cdea97"
+[[modules]]  # nro/NX_Master/mgx807.nro
+name = "nro_mgx807"
+base = 0x7010d00000
+nro = "eddc25e59c21e648a1e1541cadea7a22"
+[[modules]]  # nro/NX_Master/mgx809.nro
+name = "nro_mgx809"
+base = 0x7010e00000
+nro = "dcd754379689cccc33e5d2982311a2e8"
+[[modules]]  # nro/NX_Master/mgx810.nro
+name = "nro_mgx810"
+base = 0x7010f00000
+nro = "fb703c31ef038bedd4c32394c6436403"
+[[modules]]  # nro/NX_Master/op.nro
+name = "nro_op"
+base = 0x7011000000
+nro = "7ad1dc74eecce815ebe9b8f0ce88c1aa"
+[[modules]]  # nro/NX_Master/sticker.nro
+name = "nro_sticker"
+base = 0x7011100000
+nro = "2c56db1636fe88f221ba72ff8691cb82"
+[[modules]]  # nro/NX_Master/test_freeplay.nro
+name = "nro_test_freeplay"
+base = 0x7011200000
+nro = "ea4a7e89b5d8ff0921e19062ab6bd2da"
+[[modules]]  # nro/NX_Master/test_hiroba.nro
+name = "nro_test_hiroba"
+base = 0x7011300000
+nro = "ff07fb70b991f8ff4806dbab3ec4cee4"

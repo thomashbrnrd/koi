@@ -11,13 +11,14 @@ description: Installer Koï sur un Mac à puce Apple, et retrouver ses jeux Swit
 
 ## Pour jouer
 
-Koï prépare chaque jeu une fois, avant la première partie : compte de 5 à 30 minutes. Il te faut :
+Koï installe chaque jeu une fois, avant la première partie : compte de 5 à 10 minutes. Il te faut :
 
-- **macOS 26.6** ou plus récent ;
-- **[Xcode](https://apps.apple.com/app/xcode/id497799835) 27** ou plus récent, gratuit sur l’App Store. Ouvre-le une fois pour finir son installation, puis referme-le ;
-- **de la place** : deux fois la taille du jeu, plus 10 Go, pendant la préparation.
+- un Mac à puce Apple, avec **macOS 15** ou plus récent ;
+- **de la place** : environ deux fois la taille du jeu, plus 5 Go.
 
-Pour quitter un jeu, garde le bouton Home de la manette appuyé deux secondes, ou appuie sur Cmd + Q : tu reviens à Koï.
+Le bouton Home de la manette te ramène à Koï, et le jeu t’attend en pause. De là, tu peux le reprendre ou le fermer.
+
+Koï est surtout essayé avec **Mario Kart 8 Deluxe**, seul ou à quatre. Beaucoup d’autres jeux ne marchent pas encore.
 
 ## Un jeu n’apparaît pas
 
@@ -26,4 +27,4 @@ Pour quitter un jeu, garde le bouton Home de la manette appuyé deux secondes, o
 
 ## Tout effacer
 
-Quitte Koï, mets l’app à la corbeille, puis le dossier `Bibliothèque/Application Support/Koi` de ton compte, qui contient aussi les jeux préparés. Tes fichiers de jeux ne sont pas touchés, et tes sauvegardes restent dans `Bibliothèque/Application Support/nxnative`.
+Quitte Koï, mets l’app à la corbeille, puis le dossier `Bibliothèque/Application Support/Koi` de ton compte, qui contient les jeux installés **et tes sauvegardes**. Tes fichiers de jeux ne sont pas touchés.

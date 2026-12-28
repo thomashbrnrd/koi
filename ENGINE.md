@@ -1,6 +1,6 @@
 # Engine notes
 
-Where Koï's own engine stands. Koï 0.2.0 still uses seedds/nxnative; the `moteur` branch replaces it with this engine. Nothing here is released yet.
+Where Koï's own engine stands. It is in [`engine/`](engine/README.md), and inside the app since the version after 0.2.0, which used seedds/nxnative.
 
 *Last updated: 2026-12-28.*
 
@@ -18,11 +18,9 @@ Two different projects are called nxnative:
 | Game code | run directly on ARM64 | run directly on ARM64 (`nce`), or translated through LLVM (`ir`) for PCs |
 | 32-bit games | yes | no |
 | Licence | MIT | MIT, with a GPL-3.0 shader part taken from Eden |
-| Role | what Koï uses today | the base of Koï's engine |
+| Role | what Koï 0.2.0 used | the base of Koï's engine |
 
-Our copy is the `koi` branch of `koi-engine`, a local repository that is not published.
-
-**Koï switches only when the new engine does at least as well on the same games.**
+`engine/` holds only what Koï uses. The whole of nxnative, with its investigation tools and our history, stays in a local repository, `koi-engine` (branch `koi`): a fix made there has to be brought here.
 
 ## Games tried
 
@@ -117,9 +115,7 @@ Longest frame in Mario Kart this way: 9.0 s before, 0.53 s in a real race right 
 - **Who plays.** When a game opens the console's controller screen, the engine prints `seats <min> <max>` and the names seated so far, and Koï shows its own screen. Each player holds L and R to take the next place; A confirms, B cancels. The engine reads the controllers itself, even behind Koï: Koï could not tell which of the engine's controllers is which. It then prints `seated`, and the game comes back. Koï answers `ok` or `cancel` for the mouse and the keyboard.
 - **One process.** When its addresses were taken, the engine started itself again as a child: Koï then held the wrong process. It now restarts in place.
 
-Koï finds the engine through a link to `koi-engine` made by `app/build.sh`: it works only on the Mac that built it.
-
-Still needed on the Mac today: Python, for unpacking a game and rewriting its code. The engine also has to carry its libraries (SDL, SPIRV-Cross, codecs), signed with the app.
+**Inside the app.** `engine/build.sh` puts in `Koi.app/Contents/Resources/engine` all a player's Mac needs, 135 MB: `koi_engine`, the shader translator, Python with its modules, SPIRV-Cross and the libraries, from the versions of `engine/environment.yml`. Paths are relative, Python is compiled beforehand and nothing is written there, so the signature stays valid. Built for macOS 15; played on macOS 27 only.
 
 ## Sound and controller
 
@@ -154,14 +150,11 @@ Defects found:
 
 1. **GRID, name screen**: the name is filled in, but no button works afterwards. Keeping the keyboard open longer, or closing it more slowly, changes nothing.
 2. **32-bit games**: seedds/nxnative translates them ahead of time. Its approach is the one to study; older versions of stonejing/nxnative also had some support.
-3. **Licence**: Koï is MIT. The shader translator, now needed inside the engine, is GPL-3.0. This has consequences for how Koï is distributed, so it needs a decision before any release.
-4. **Not tested**: a physical controller, sound by ear, sessions longer than a few minutes.
-5. **Zelda**: 15 shaders in 15,574 are not translated.
+3. **Not tested**: a physical controller, sound by ear, sessions longer than a few minutes.
+4. **Zelda**: 15 shaders in 15,574 are not translated.
 
 ## Next steps
 
-1. Decide on the licence.
-2. Ship the engine, Python, the unpacker and the shader tools inside Koï. None of them needs Xcode on the player's Mac.
-3. Fix the sound and controller defects, then compare again with seedds/nxnative on mains power.
-4. Release Koï with this engine, once the condition above is met.
-5. Windows.
+1. Fix the sound and controller defects, then compare again with seedds/nxnative on mains power.
+2. More games: GRID's name screen, Zelda from Koï, 32-bit games.
+3. Windows.

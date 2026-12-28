@@ -1,0 +1,22 @@
+# Nintendo Labo Toy-Con 01: Variety Kit (title 0100C4B0034B2000)
+# Per-game profile: AI agents edit this folder while porting (CLAUDE.md).
+title = "labo1"
+name = "Nintendo Labo Toy-Con 01: Variety Kit"
+title_id = "0100C4B0034B2000"
+save = "save"
+# runtime64/hle marks HLE[<hle_title>] that apply (default: the title itself)
+hle_title = "labo1"
+
+# hlekit verify: no input needed; boot reaches the welcome screen and the MAKE tutorial within 60 s
+[verify]
+seconds = 120
+
+[[modules]]
+name = "main"
+base = 0x7000000000
+[[modules]]
+name = "subsdk0"
+base = 0x7002400000
+[[modules]]
+name = "sdk"
+base = 0x7002c00000

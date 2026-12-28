@@ -1,0 +1,18 @@
+# Nintendo Labo Toy-Con 02: Robot Kit (title 01009AB0034E0000)
+# Per-game profile: AI agents edit this folder while porting (CLAUDE.md).
+title = "labo2"
+name = "Nintendo Labo Toy-Con 02: Robot Kit"
+title_id = "01009AB0034E0000"
+save = "save"
+# runtime64/hle marks HLE[<hle_title>] that apply (default: the title itself)
+hle_title = "labo2"
+
+[[modules]]
+name = "main"
+base = 0x7000000000
+[[modules]]
+name = "subsdk0"
+base = 0x7002800000
+[[modules]]
+name = "sdk"
+base = 0x7003000000

@@ -1,0 +1,24 @@
+# Rune Factory 4 Special (title 010009400DD38000)
+# Per-game profile: AI agents edit this folder while porting (CLAUDE.md).
+title = "rf4"
+name = "Rune Factory 4 Special"
+title_id = "010009400DD38000"
+save = "save"
+# runtime64/hle marks HLE[<hle_title>] that apply (default: the title itself)
+hle_title = "rf4"
+
+[[modules]]
+name = "main"
+base = 0x7000000000
+[[modules]]
+name = "subsdk0"
+base = 0x7003c00000
+[[modules]]
+name = "subsdk1"
+base = 0x7004400000
+[[modules]]
+name = "subsdk2"
+base = 0x7005800000
+[[modules]]
+name = "sdk"
+base = 0x7006000000

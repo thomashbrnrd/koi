@@ -1,0 +1,29 @@
+# The Legend of Zelda: Link's Awakening (title 01006BB00C6F0000)
+# Per-game profile: AI agents edit this folder while porting (CLAUDE.md).
+title = "zla"
+name = "The Legend of Zelda: Link's Awakening"
+title_id = "01006BB00C6F0000"
+version = "1.1.0"
+# game files: data/zla (nx.py new: base v0 NSP + the v1.1.0 update (v131072), decompressed from .nsz with `nsz -D`;
+# exefs from the update, romfs BKTR-patched; NACP display version 1.1.0)
+save = "save"
+# runtime64/hle marks HLE[<hle_title>] that apply (default: the title itself)
+hle_title = "zla"
+
+# the game text language (nx.py run / play pass [env] to the game): zh-Hans = Simplified Chinese,
+# zh-Hant = Traditional, ja, ko, de, fr, es, it, nl, ru, en-US (the default). NX_LANGUAGE in your shell wins over this.
+[env]
+NX_LANGUAGE = "zh-Hans"
+
+[[modules]]
+name = "main"
+base = 0x7000000000
+[[modules]]
+name = "subsdk0"
+base = 0x7002000000
+[[modules]]
+name = "subsdk1"
+base = 0x7002c00000
+[[modules]]
+name = "sdk"
+base = 0x7003400000

@@ -1,0 +1,74 @@
+# The Legend of Zelda: Tears of the Kingdom (title 0100F2C0115B6000)
+# Per-game profile: AI agents edit this folder while porting (CLAUDE.md).
+title = "totk"
+name = "The Legend of Zelda: Tears of the Kingdom"
+title_id = "0100F2C0115B6000"
+version = "1.4.3"
+# game files: data/totk (nx.py new on the v1.0.0 NSP [v0] + the v1.4.3 update NSP [0100F2C0115B6800][v720896], BKTR)
+save = "save"
+# runtime64/hle marks HLE[<hle_title>] that apply (default: the title itself)
+hle_title = "totk"
+
+# the game text language (runtime64/services/am64.c): zh-Hans = Simplified Chinese, zh-Hant = Traditional, en-US default
+[env]
+NX_LANGUAGE = "zh-Hans"
+# Not COMPRESSIBLE (nvnTextureGetFlags): the engine marks a compressible transient render target "clear before first
+# use" whenever it makes its descriptor anew (main f_70001c2590, flag bit 3), and that happens now and then between the
+# frame's two lighting passes - the second clear wiped the lit mask the first pass wrote, and the frame was fog and
+# black (one frame in ~10 s: the flicker). We have no compression to set up. games/totk/NOTES.md, 2026-10-23
+NX_TEX_NO_COMPRESSIBLE = "1"
+# The game picks its present interval from its GPU timing counters. vk_pace_frame (made for games that drop from 60 to 30) reports
+# at least 20 ms when frames don't fit 60: here that's "too slow for 30", the game's 20 fps mode, even on a screen with nothing
+# to do - and it only recovers under 13 ms a frame, which this game never is. Off: 30.0 fps. games/totk/NOTES.md, 2026-11-07
+NX_PACE = "0"
+# the NVN API version reported by nvnDeviceGetInteger 0/1 (runtime64/nvn/objects.c): the game wants major 55, minor >= 15
+# (main 0x7000be0434), else it makes no graphics device and crashes in its first frame
+NX_NVN_API = "55.15"
+# In the game (Hyrule Castle's underground, ~1700 draws a frame): 20 fps with the translation on the game's presenting
+# thread (16.4 ms a frame on its emulated core - the game's other threads waited ~53 ms a frame for cores, and it
+# stepped itself down to 20), 30 (its cap) with BotW's set: the translation on a host thread of its own
+# (NX_ASYNC_SUBMIT), its fences counted as reached once translated and the GPU done with the frame before
+# (NX_ASYNC_FENCE=early), Vulkan calls on another thread (NX_VK_RECORDER), sent to the GPU every 2 ms (NX_VK_CHUNK_MS).
+# games/totk/NOTES.md, 2026-10-22
+NX_ASYNC_SUBMIT = "1"
+NX_ASYNC_FENCE = "ahead"
+NX_VK_CHUNK_MS = "2"
+NX_VK_RECORDER = "1"
+# Scale only 16:9 targets: with the square ones scaled too (a 400x400 target among them) the lighting comes out wrong -
+# grey trunks, flat hair, no haze. games/totk/NOTES.md, 2026-11-07
+NX_SCALE_SCREEN_ONLY = "1"
+# Texture pack keys from level 0 alone: the whole storage's hash can't be made from the game's files (textures.c texpack_key)
+NX_TEXPACK_LEVEL0 = "1"
+
+# Output resolution (runtime64/nvn/output_scale.c): the frame the game hands to the screen is 1920x1080, so with native
+# 1920x1080 "match" makes it exactly the window: 1920, 2560, 3840 wide in a 1080p, 2K, 4K window. Not 1600x900, the size of
+# its G-buffer: the final target came out larger than the window (4343 wide in a 3619 one) and was shrunk again.
+# Its 3D targets scale by the same factor, so they stay below the window: 1600 -> 5/6 of it, 1280 (outdoors) -> 2/3.
+# Not "dynamic": it lowers the scale while the GPU can't hold 60, and this game is capped at 30.
+# NX_RENDER_SCALE=<0 | N | -1 match> overrides for a run (0: the game's own size).
+[video]
+native = [1920, 1080]
+render_scale = "match"
+# The 4x textures (tools/texpipe, profile totk.yaml), made from build/game_totk/texwork (ai.sh there). With the game's data,
+# on the fast disk: read while playing. Not in git. NX_TEXTURE_PACK=0 turns it off for a run.
+texture_pack = "../../data/totk/texpack"
+
+# nx.py soak: how a run gets from the title into the game, and how many draws per stats line mean it is there
+[soak]
+enter = "wait 30; press A 6; wait 90; press A 6; wait 60; press A 6"
+world_draws = 100000
+
+[[modules]]
+name = "main"
+base = 0x7000000000
+[[modules]]
+name = "subsdk0"
+base = 0x7003c00000
+[[modules]]
+name = "sdk"
+base = 0x7004400000
+
+# the RomFS files the shader scan reads (pipeline/shader_aot.py; their .zs frames use the game's zstd dictionaries,
+# Pack/ZsDic.pack.zs): the only file kinds with NVN code in a sample of every directory and extension
+[shaders]
+aot = ["Shader/*", "Effect/*", "Lib/*", "UI/*"]

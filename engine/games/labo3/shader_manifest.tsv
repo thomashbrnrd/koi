@@ -1,0 +1,5 @@
+# Shader stages this game was seen drawing with (pipeline/shader_aot.py; rows added by misses, kept sorted).
+# code hash <TAB> vs|fs <TAB> kinds (JSON: vertex 32 attributes / fragment 8 targets, 0 float 1 sint 2 uint, only
+# what the stage uses) <TAB> texture types it was drawn with, other than 2D (JSON; Ryujinx asks only for texture
+# queries, buffers and bindless handles) <TAB> where: <file>[/<inner>...]@<blob
+# offset>+<constants offset>+<constants size> (hex), "-" not found in the game files

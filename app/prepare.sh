@@ -16,7 +16,7 @@ if [ ! -d "$work/data/$id" ]; then  # else a second try, with the files already 
   [ "$free" -gt $((size * 21 / 20 + 3000000)) ] || exit 11
 fi
 
-tools="$engine/build/work/env/bin"
+tools="$engine/bin"
 export NX_HOME="$work" NX_KEYS="$keys" NX_PYTHON="$tools/python" PATH="$tools:/usr/bin:/bin" PYTHONNOUSERSITE=1
 "$tools/python" "$engine/nx.py" install "$id" "$@"
 rm -rf "$data/games/$id"

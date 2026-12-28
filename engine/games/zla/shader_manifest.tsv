@@ -1,0 +1,23 @@
+# Shader stages this game was seen drawing with (pipeline/shader_aot.py; rows added by misses, kept sorted).
+# code hash <TAB> vs|fs <TAB> kinds (JSON: vertex 32 attributes / fragment 8 targets, 0 float 1 sint 2 uint, only
+# what the stage uses) <TAB> texture types it was drawn with, other than 2D (JSON; Ryujinx asks only for texture
+# queries, buffers and bindless handles) <TAB> where: <file>[/<inner>...]@<blob
+# offset>+<constants offset>+<constants size> (hex), "-" not found in the game files
+044cc52eaf126400	vs	[0,0,0,0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]	{}	romfs:region_common/shader/bezel_pbr.bfsha@2d81c00+400+0
+13aa61288be12338	vs	[0,0,0,0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]	{}	romfs:region_common/shader/bezel_pbr.bfsha@3266e00+700+0
+2b1a51bca943d452	vs	[0,0,0,0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]	{}	romfs:region_common/shader/bezel_pbr.bfsha@3554900+800+0
+65445242bdf86485	vs	[0,0,0,0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]	{}	romfs:region_common/shader/shadowmap_pbr.bfsha@103c200+500+0
+6a04d1e063b253dd	vs	[0,0,0,0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]	{}	romfs:region_common/shader/shadowmap_pbr.bfsha@2482e00+600+0
+82ec33c82cb07d1a	vs	[0,0,0,0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]	{}	romfs:region_common/shader/shadowmap_pbr.bfsha@1052100+500+0
+83e8b4b088af2186	vs	[0,0,0,0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]	{}	romfs:region_common/shader/bezel_pbr.bfsha@3fade00+c00+4
+88a327b58a98989c	vs	[0,0,0,0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]	{}	romfs:region_common/shader/bezel_pbr.bfsha@2f47b00+600+0
+9acd820d3b7a6ca5	vs	[0,0,0,0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]	{}	romfs:region_common/shader/bezel_pbr.bfsha@3fa9e00+a00+4
+9ccc49912b85aaae	vs	[0,0,0,0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]	{}	romfs:region_common/shader/bezel_pbr.bfsha@2e70200+700+0
+a3a7461ee2d5af0a	vs	[0,0,0,0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]	{}	romfs:region_common/shader/shadowmap_pbr.bfsha@107fa00+300+0
+b108c8efafece6d2	vs	[0,0,0,0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]	{}	romfs:region_common/shader/bezel_pbr.bfsha@2ed8b00+500+0
+bc932b238e539d47	vs	[0,0,0,0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]	{}	romfs:region_common/shader/shadowmap_pbr.bfsha@1dc6b00+900+4
+c1ce1ae2feb37bb6	vs	[0,0,0,0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]	{}	romfs:region_common/shader/shadowmap_pbr.bfsha@1c93700+b00+4
+c9ab701f4481ce9e	vs	[0,0,0,0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]	{}	romfs:region_common/shader/shadowmap_pbr.bfsha@24d6e00+500+0
+cef040d03177b47d	vs	[0,0,0,0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]	{}	romfs:region_common/shader/shadowmap_pbr.bfsha@1070300+600+0
+d002c154beaef7cd	vs	[0,0,0,0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]	{}	romfs:region_common/shader/shadowmap_pbr.bfsha@2492f00+300+0
+f3e19633da102381	vs	[0,0,0,0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]	{}	romfs:region_common/shader/shadowmap_pbr.bfsha@2465000+700+0
