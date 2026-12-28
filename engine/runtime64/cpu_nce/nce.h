@@ -5,6 +5,8 @@
 
 // A rewritten site that enters the host (tools/nce/patch_nso.py gates.tsv), by its return point's module offset
 enum { NCE_SVC, NCE_CNTPCT, NCE_CNTVCT, NCE_HLE };
+#define NCE_SVC_VBLANKS 0xB07  // not one of the console's: mov w1, w0 with the vsyncs the last frame took (games/botw/patches.py)
+uint32_t rt_frame_vblanks(uint32_t game);
 typedef struct NceGate {
     uint32_t ret, orig;  // module offsets: the block's return point, the original instruction
     uint16_t kind, arg;  // svc: its number; cntpct / cntvct: the destination register; hle: 0

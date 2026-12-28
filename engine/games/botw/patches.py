@@ -45,4 +45,6 @@ def _vfr_ratio_kept(gen, a):
             'a_ = rt_frame_ratio(a_); memcpy(&u_, &a_, 4); c->v[1] = u_; }  /* ldr s1, [x0, #0x30]: the step ratio */')
 
 
+# v1.9.0, the nce build: the same mov w1, w0, as a call to the runtime (cpu_nce/nce.h NCE_SVC_VBLANKS)
+WORDS = {a: (0x2A0003E1, 0xD4000001 | 0xB07 << 5) for a in (0x7000CF9ACC, 0x700128103C)}
 PATCHES = {VFR_INTERVAL_ARG: _vfr_interval, VFR_RATIO_NEW: _vfr_ratio_new, VFR_RATIO_KEPT: _vfr_ratio_kept}

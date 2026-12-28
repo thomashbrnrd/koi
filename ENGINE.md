@@ -29,7 +29,7 @@ On the same Mac, with the new engine. Sound and controller: see [below](#sound-a
 | Game | State | Still open |
 | --- | --- | --- |
 | Mario Kart 8 Deluxe | Playable: a whole race, its results and the start of the next one, 60 fps for most of it | Slower views on battery (44 fps at worst); one kart drawn black once |
-| Zelda: Breath of the Wild 1.9.0 | Starts, in French; Link moves in the first room at about 57 fps on mains power (dips to 26 to 45) | Outdoors not reached; memory grows (2.8 to 3.4 GB in two minutes) |
+| Zelda: Breath of the Wild 1.9.0 | Starts, in French; 60 fps at the right speed in the opening (it ran twice too fast: its 60 fps fix was for 1.6.0 only). Link moves in the first room at about 57 fps on mains power (dips to 26 to 45), measured before that fix | Outdoors not reached; memory grows (2.8 to 3.4 GB in two minutes) |
 | GRID Autosport | Intro movies and menus at about 60 fps, right colours; 18 two-minute sessions without a crash | Stuck on the name screen, so no race yet |
 | New Super Mario Bros. U Deluxe | Does not start: 32-bit game | Needs 32-bit support |
 | Fire Emblem Engage | Cannot be tried: our file holds only the update, not the game | The base game |

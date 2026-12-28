@@ -587,10 +587,12 @@ def main():
     ap.add_argument('--words', default='', help="offset:old:new,... (hex): instructions the game's fixes replace")
     a = ap.parse_args()
     img, segs, build_id = load_nso(a.nso)
-    for w in filter(None, a.words.split(',')):
-        off, old, new = (int(v, 16) for v in w.split(':'))
-        assert struct.unpack_from('<I', img, off)[0] == old, f'{off:#x}: not the instruction expected (another version?)'
-        struct.pack_into('<I', img, off, new)
+    words = [tuple(int(v, 16) for v in w.split(':')) for w in a.words.split(',') if w]
+    if all(struct.unpack_from('<I', img, off)[0] == old for off, old, _ in words):
+        for off, _, new in words:
+            struct.pack_into('<I', img, off, new)
+    else:
+        print(f'{a.name}: another version than the one its fixes are for: played without them')
     hle = []
     if a.hle and os.path.exists(a.hle):
         syms = module_symbols(img)

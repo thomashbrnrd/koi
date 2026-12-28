@@ -22,11 +22,10 @@ NX_NVN_API = "55.15"
 # ~700 a frame, half the GPU time: 20 -> 30 fps. The captured frame replays identically (games/botw/NOTES.md).
 NX_VK_FEEDBACK = "direct"
 # 60 fps (games/botw/NOTES.md, 2026-10-20 afternoon). The game scales its time step by the measured vblanks itself
-# (ksys::VFR): games/botw/patches.py feeds it the frames' real vblank count, NX_PRESENT_INTERVAL=1 presents every
-# vblank. The translation runs on a host thread of its own (NX_ASYNC_SUBMIT), its Vulkan calls on another
+# (ksys::VFR): games/botw/patches.py feeds it the frames' real vblank count, which presents every vblank from then on
+# (a version not patched keeps its 30 fps). The translation runs on a host thread of its own (NX_ASYNC_SUBMIT), its Vulkan calls on another
 # (NX_VK_RECORDER), sent to the GPU every 2 ms of it (NX_VK_CHUNK_MS); the game's per-frame fence counts as reached
 # once its frame is translated and the GPU is done with the one before (NX_ASYNC_FENCE=early).
-NX_PRESENT_INTERVAL = "1"
 NX_ASYNC_SUBMIT = "1"
 NX_ASYNC_FENCE = "early"
 NX_VK_CHUNK_MS = "2"

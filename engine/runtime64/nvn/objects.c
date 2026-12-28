@@ -183,12 +183,14 @@ static volatile uint64_t g_last_deadline;  // (NX_LOG_PACE: event times are logg
 uint64_t nvn_pace_now_rel(void) { return os_now_ns() - g_last_deadline; }  // (as a signed value: now against the last deadline)
 static uint32_t g_frame_vblanks;
 // (generated code: games/botw/patches.py at the game's VFR::updateInterval call) the vsyncs the last frame took, in place
-// of the game's own measure (`game`, which never goes under its 2-vsync minimum), while NX_PRESENT_INTERVAL is set
+// of the game's own measure (`game`, which never goes under its 2-vsync minimum). A game that asks can run at 60 fps:
+// every vsync, unless NX_PRESENT_INTERVAL says otherwise; one that doesn't (a version not patched) keeps its own rate
 static bool g_unlocked;            // (NX_UNLOCK_FPS: no vsync pacing)
 static volatile uint64_t g_frame_ns;  // the time between the last two presents
 uint32_t rt_frame_vblanks(uint32_t game) {
     if (g_unlocked) return 1;  // (the step comes from the frame time: rt_frame_ratio)
-    if (g_forced_interval <= 0 || !g_frame_vblanks) return game;
+    if (!g_forced_interval) g_forced_interval = 1;
+    if (g_forced_interval < 0 || !g_frame_vblanks) return game;
     return g_frame_vblanks < 3 ? g_frame_vblanks : 3;  // (the game's own maximum: 20 fps)
 }
 // (generated code: games/botw/patches.py in VFR::updateInterval) the game's step ratio over its 30 fps base; unlocked,
@@ -1802,8 +1804,7 @@ NVN(nvnQueuePresentTexture) {
         } else {
             // (late: the next vsync after it is ready, as the display does - not the next `interval` boundary: at interval 2,
             // 1 ms late was shown at 66 ms, 15 fps, where the Switch shows it at 50)
-            uint64_t late = now > deadline ? now - deadline : 0;
-            deadline += late ? vsync * (late / vsync + 1) : period;
+            deadline += now <= deadline + period ? period : vsync * ((now - deadline) / vsync + 1);
             g_frame_vblanks = (uint32_t)((deadline - prev + vsync / 2) / vsync);  // (the vsyncs this frame is on screen after the last)
         }
         static int log = -1;  // NX_LOG_PACE=1: each frame against the last deadline - when its submits ran, when it presented

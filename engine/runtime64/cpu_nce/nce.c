@@ -152,7 +152,10 @@ void nce_gate_c(Cpu *c, uint64_t ret) {
     c->sp += 16;
     c->pc = pc;
     switch (g->kind) {
-    case NCE_SVC: rt_svc(c, g->arg, pc); break;
+    case NCE_SVC:
+        if (g->arg == NCE_SVC_VBLANKS) c->x[1] = rt_frame_vblanks((uint32_t)c->x[0]);
+        else rt_svc(c, g->arg, pc);
+        break;
     case NCE_CNTPCT:
     case NCE_CNTVCT:
         if (g->arg != 31) c->x[g->arg] = rt_ticks();
