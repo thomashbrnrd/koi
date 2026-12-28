@@ -25,11 +25,13 @@ void set_fullscreen(bool on);
 void choose_folder(std::function<void(const std::string&)> chosen);  // not called if the player gives up
 std::optional<std::string> download(const std::string& address);     // waits: not on the main thread
 
-// A game: the engine's program, run in `folder`. One at a time; Koï comes back to the front when it ends or says "home".
+// A game: the engine's program, run in `folder`. One at a time; Koï comes back to the front when it ends.
 void open_game(const std::vector<std::string>& words, const std::string& folder, const std::map<std::string, std::string>& settings,
-               std::function<void()> opened, std::function<void()> ended);
+               std::function<void()> opened, std::function<void(const std::string&)> line, std::function<void()> ended);
+void tell_game(const std::string& line);
 void show_game();
 void stop_game();
+void come_back();  // Koï to the front
 
 // A program that Koï waits for, line by line, and stops when the player quits.
 void start(const std::vector<std::string>& words, std::function<void(const std::string&)> line, std::function<void(int)> ended);

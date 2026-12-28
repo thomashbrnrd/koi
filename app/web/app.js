@@ -36,6 +36,7 @@ let folders = [],
   built = [],
   queue = [],
   pads = [],
+  seats = { min: 1, max: 4, names: [] },
   next = null,
   opening = false;
 const game = id => games.find(g => g.id === id);
@@ -148,6 +149,17 @@ const screens = {
       [],
     ];
   },
+  seats() {
+    const { min, max, names } = seats,
+      short = names.length < min && min > 1;
+    return [
+      'Qui joue ?',
+      `<div class="list"><p class="lead">${max > 1 ? 'Sur chaque manette, appuie sur L et R en même temps. Le premier est le joueur 1.' : 'Appuie sur L et R en même temps sur la manette qui joue.'}</p>
+      <div class="pads seats">${Array.from({ length: max }, (_, i) => `<div class="${names[i] === undefined ? 'off' : ''}">${icon('pad')}${lights(i)}Joueur ${i + 1}<br><small>${names[i] === undefined ? '<kbd>L</kbd> + <kbd>R</kbd>' : esc(names[i]) || 'Prêt'}</small></div>`).join('')}</div>
+      <button class="main${short ? ' alt' : ''}" data-k="c1" data-act="seated">${short ? `Encore ${count(min - names.length, 'joueur', 'joueurs')}` : 'C’est bon'}</button></div>`,
+      [],
+    ];
+  },
   settings: () => [
     'Réglages',
     `<div class="list">${settings.map((s, i) => `<button class="line" data-k="s-${i}" data-act="set" data-i="${i}">${s.name}<em>${s.values[s.at]}</em></button>`).join('')}<button class="line" data-k="s-full" data-act="full">Plein écran<em>${full ? 'Activé' : 'Coupé'}</em></button>${folders.map((f, i) => `<button class="line" data-k="f-${i}" data-act="forget" data-i="${i}">Dossier de jeux<em>${esc(f)}</em></button>`).join('')}</div>`,
@@ -232,6 +244,14 @@ function show(name) {
   layer = name;
   $('#layer').innerHTML = '';
   draw();
+}
+function leaveLayer() {
+  const [to, key] = back.pop() ?? [];
+  layer = to ?? null;
+  $('#layer').innerHTML = '';
+  draw();
+  focusOn(find(key));
+  caption();
 }
 function home() {
   layer = null;
@@ -343,13 +363,10 @@ const acts = {
     sound(520, 390);
     if (answer) return answer(false);
     if (!layer) return;
-    const [to, key] = back.pop() ?? [];
-    layer = to ?? null;
-    $('#layer').innerHTML = '';
-    draw();
-    focusOn(find(key));
-    caption();
+    if (layer === 'seats') return send('seats', 'cancel');
+    leaveLayer();
   },
+  seated: () => send('seats', 'ok'),
   yes: () => answer(true),
   no: () => answer(false),
   stop() {
@@ -440,6 +457,21 @@ window.koi = {
     });
   },
   pads: showPads,
+  // Le jeu demande qui joue. Il lit lui-même les manettes, et envoie « seats <min> <max> », puis un nom par joueur
+  seats(line) {
+    const [head, ...names] = line.split('\t'),
+      [, min, max] = head.split(' ').map(Number);
+    if (names.length > (layer === 'seats' ? seats.names.length : 0)) sound(520 + 130 * names.length);
+    seats = { min, max, names };
+    if (answer) answer(false);
+    if (layer === 'seats') draw();
+    else show('seats');
+  },
+  seated() {
+    if (layer !== 'seats') return;
+    sound(660, 1320, 0.2);
+    leaveLayer();
+  },
   prepared(ids) {
     built = ids;
     for (const g of [...games, ...found]) state(g);
@@ -470,6 +502,7 @@ window.koi = {
     draw();
   },
   ended() {
+    if (layer === 'seats') leaveLayer();
     running = null;
     opening = false;
     draw();
@@ -587,6 +620,7 @@ const press = {
   Home() {
     if (!$('#play').hidden) leave();
     else if (answer) answer(false);
+    else if (layer === 'seats') acts.back();
     else home();
   },
 };
@@ -623,6 +657,10 @@ function readPads(now) {
   for (const k of ['A', 'B', 'Y', 'Home', 'l', 'r', 'u', 'd']) {
     if (!on[k]) {
       delete held[k];
+      continue;
+    }
+    if (layer === 'seats') {
+      held[k] = now + 400; // les manettes sont au jeu, qui dit la suite
       continue;
     }
     const way = { l: [-1, 0], r: [1, 0], u: [0, -1], d: [0, 1] }[k];

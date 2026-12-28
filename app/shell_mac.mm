@@ -15,7 +15,7 @@ static NSTask* game;
 static std::function<void()> game_opened;
 static NSTask* task;  // what Koï waits for
 
-static void come_back() {
+void shell::come_back() {
   [window makeKeyAndOrderFront:nil];
   [NSApp activateIgnoringOtherApps:YES];
 }
@@ -203,7 +203,7 @@ static NSTask* launch(const std::vector<std::string>& words, void (^setup)(NSTas
 }
 
 void shell::open_game(const std::vector<std::string>& words, const std::string& folder, const std::map<std::string, std::string>& settings,
-                      std::function<void()> opened, std::function<void()> ended) {
+                      std::function<void()> opened, std::function<void(const std::string&)> line, std::function<void()> ended) {
   game_opened = std::move(opened);
   game = launch(
       words,
@@ -212,13 +212,12 @@ void shell::open_game(const std::vector<std::string>& words, const std::string& 
         NSMutableDictionary* environment = [NSProcessInfo.processInfo.environment mutableCopy];
         for (const auto& [name, value] : settings) environment[text(name)] = text(value);
         mine.environment = environment;
+        mine.standardInput = [NSPipe pipe];
         NSString* log = text(folder + "/log.txt");
         [NSFileManager.defaultManager createFileAtPath:log contents:nil attributes:nil];
         mine.standardError = [NSFileHandle fileHandleForWritingAtPath:log];
       },
-      [](const std::string& line) {
-        if (line == "home") come_back();
-      },
+      line,
       [ended](int) {
         game = nil;
         come_back();
@@ -229,6 +228,11 @@ void shell::open_game(const std::vector<std::string>& words, const std::string& 
           });
         ended();
       });
+}
+
+void shell::tell_game(const std::string& line) {
+  NSString* all = text(line + "\n");
+  [[game.standardInput fileHandleForWriting] writeData:[all dataUsingEncoding:NSUTF8StringEncoding] error:nil];
 }
 
 void shell::show_game() {

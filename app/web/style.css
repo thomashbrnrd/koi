@@ -472,6 +472,34 @@ nav button.on,
   color: var(--soft);
 }
 
+.pads kbd {
+  font: inherit;
+  padding: 0.1rem 0.8rem;
+  border-radius: 0.5rem;
+  background: var(--deep);
+}
+.list:has(.seats) {
+  text-align: center;
+}
+.list:has(.seats) .lead {
+  margin-inline: auto;
+}
+.pads.seats {
+  display: flex;
+  justify-content: center;
+}
+.pads.seats div {
+  flex: 0 1 18rem;
+}
+@keyframes sit {
+  from {
+    transform: scale(0.94);
+  }
+}
+.pads.seats div:not(.off) {
+  animation: sit 0.25s ease-out;
+}
+
 #ask {
   position: absolute;
   inset: 0;

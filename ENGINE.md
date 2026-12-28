@@ -114,6 +114,7 @@ Longest frame in Mario Kart this way: 9.0 s before, 0.53 s in a real race right 
 - **No firmware needed.** Mario Kart aborts at start without the console's Mii models. `tools/unpack/blankmii.py` writes blank ones, in the layout found by seedds/nxnative: a Mii then has no head.
 - **Paused behind Koï.** With `NX_LAUNCHER=1`, the game is told it lost the focus when its window does, then its clock is stopped: 10 % of a core instead of 80 %. It goes on at 60 fps when it comes back.
 - **Home** makes the engine print `home`, and Koï comes to the front.
+- **Who plays.** When a game opens the console's controller screen, the engine prints `seats <min> <max>` and the names seated so far, and Koï shows its own screen. Each player holds L and R to take the next place; A confirms, B cancels. The engine reads the controllers itself, even behind Koï: Koï could not tell which of the engine's controllers is which. It then prints `seated`, and the game comes back. Koï answers `ok` or `cancel` for the mouse and the keyboard.
 - **One process.** When its addresses were taken, the engine started itself again as a child: Koï then held the wrong process. It now restarts in place.
 
 Koï finds the engine through a link to `koi-engine` made by `app/build.sh`: it works only on the Mac that built it.
@@ -128,7 +129,7 @@ What works: every menu and the race itself with the controller; unplugging and p
 
 Defects found:
 
-1. **No vibration**: the game's requests are accepted and dropped.
+1. **Vibration felt by nobody yet**: it now reaches the controllers (simulated ones, four at once), but its strength was not judged in the hand. The console's two frequencies become the low and the high motor.
 2. **No motion control**: games see a controller lying still. Zelda's motion puzzles should not be playable (not reached).
 3. **Zelda crackles**: about one small break per second, always where two 5 ms blocks of sound meet. The game's own effect often comes back late, and old sound is played instead. Two short gaps as well in 98 seconds.
 4. **One audio effect missing** in Mario Kart (type 3, the delay).
@@ -161,7 +162,6 @@ Defects found:
 
 1. Decide on the licence.
 2. Ship the engine, Python, the unpacker and the shader tools inside Koï. None of them needs Xcode on the player's Mac.
-3. Koï's own controller screen, shown when a game asks for the system's: who plays, with which controller.
-4. Fix the sound and controller defects, then compare again with seedds/nxnative on mains power.
-5. Release Koï with this engine, once the condition above is met.
-6. Windows.
+3. Fix the sound and controller defects, then compare again with seedds/nxnative on mains power.
+4. Release Koï with this engine, once the condition above is met.
+5. Windows.
