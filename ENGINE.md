@@ -153,6 +153,22 @@ Defects found:
 3. **Not tested**: a physical controller, sound by ear, sessions longer than a few minutes.
 4. **Zelda**: 15 shaders in 15,574 are not translated.
 
+## Windows
+
+Tried on 2026-12-28, on GitHub's Windows machines (`windows` branch, `.github/workflows/windows.yml`), with Clang 20 and the libraries of `engine/vcpkg.json`:
+
+- **Builds**: the runtime for translated games, its Vulkan graphics and the shader translator, without a change to their code.
+- **Starts**: `koi_engine.exe` reserves the game's memory and starts its kernel, then stops, as no game is in it (`tools/no_game.c`).
+- **Not tried**: a game, a picture, sound, a controller. These machines have no graphics card, and no game may go there: it takes a real PC.
+
+What is left, in order:
+
+1. **Translating a game on the player's PC.** A PC cannot run the game's ARM64 code: it is translated to LLVM's language, then compiled. The translator is in `koi-engine` (`nxgen.py` and what it uses), and Clang has to be shipped. Today it makes one program per game; one library per game, loaded by the same engine, would suit Koï better.
+2. **Preparing the effects** for Vulkan rather than Metal.
+3. **Koï's window** (`app/shell_win`), and `prepare.sh` for Windows.
+
+Its linker: vcpkg's libvpx only goes through Microsoft's, not LLVM's.
+
 ## Next steps
 
 1. Fix the sound and controller defects, then compare again with seedds/nxnative on mains power.

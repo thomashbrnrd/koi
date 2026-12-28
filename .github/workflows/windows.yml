@@ -46,5 +46,6 @@ jobs:
       - name: Start
         run: |
           cd engine && cp build/vcpkg/x64-windows-release/bin/*.dll build/engine/
-          build/hub/nxshader/nxxlate.exe 2>&1 | head -5 || true
-          NX_HEADLESS=1 timeout 60 build/engine/koi_engine.exe nowhere 2>&1 | head -40; echo "exit code ${PIPESTATUS[0]}"
+          # Each one stops by itself, for want of a shader or of a game: these words are what is expected
+          { build/hub/nxshader/nxxlate.exe 2>&1 || true; } | tee /dev/stderr | grep -q '^usage: nxxlate'
+          { NX_HEADLESS=1 timeout 60 build/engine/koi_engine.exe nowhere 2>&1 || true; } | tee /dev/stderr | grep -q 'nn::init::Start not found'
