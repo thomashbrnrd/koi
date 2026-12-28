@@ -1,0 +1,42 @@
+# The engine for Windows, a trial: it builds and starts, with no game. Publishes nothing.
+name: Moteur Windows
+on:
+  push:
+    branches: [windows]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: windows
+  cancel-in-progress: true
+
+jobs:
+  engine:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v5
+        with:
+          path: ~/AppData/Local/vcpkg/archives
+          key: vcpkg-${{ hashFiles('engine/vcpkg.json') }}-${{ github.run_id }}
+          restore-keys: vcpkg-
+      - name: Libraries
+        run: |
+          cd "$(cygpath "$VCPKG_INSTALLATION_ROOT")" && git fetch -q origin "$(jq -r '."builtin-baseline"' "$GITHUB_WORKSPACE/engine/vcpkg.json")"
+          cd "$GITHUB_WORKSPACE/engine" && vcpkg install --triplet x64-windows --x-install-root=build/vcpkg
+      - name: Configure
+        run: |
+          cd engine && clang --version
+          cmake --preset default -B build/hub/cmake -DPython3_EXECUTABLE="$(cygpath -m "$(which python)")" -DNX_GAME= \
+            -DNX_VCPKG_INSTALLED="$(cygpath -m "$PWD")/build/vcpkg/x64-windows"
+      - name: Build
+        run: cd engine && cmake --build build/hub/cmake --target nxshader nxxlate nxrt koi_engine -- -k 0
+      - name: Start
+        run: |
+          cd engine && cp build/vcpkg/x64-windows/bin/*.dll build/engine/
+          build/hub/nxshader/nxxlate.exe 2>&1 | head -5 || true
+          NX_HEADLESS=1 timeout 60 build/engine/koi_engine.exe nowhere 2>&1 | head -40 || true

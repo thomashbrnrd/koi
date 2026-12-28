@@ -237,26 +237,6 @@ if(WIN32 AND EXISTS ${NX_NGX_SDK}/lib/Windows_x86_64/x64/nvsdk_ngx_d.lib)
                                 COMPILE_OPTIONS "-I${NX_NGX_SDK}/include")
 endif()
 
-# ---- nxhub: a card for every built game (build/<title>/manifest.json), to start one (hub/nxhub.c; nx.py hub).
-# Windows (D3D11 shared textures: hub/hosting.c) and Linux (dmabufs: hub/hosting_linux.c); the game's side: host64.c.
-if(WIN32)
-    enable_language(RC)  # (the icon: hub/nxhub.rc)
-    add_executable(nxhub WIN32 hub/nxhub.c hub/hosting.c hub/nxhub.rc)
-    target_include_directories(nxhub PRIVATE ${NX_VCPKG_INSTALLED}/include ${NX_ROOT}/third_party/stb)
-    target_compile_options(nxhub PRIVATE -O2 -std=gnu11 -D_CRT_SECURE_NO_WARNINGS -Wall -Wno-unused-function)
-    target_link_libraries(nxhub PRIVATE ${NX_LIB_SDL3} user32 shell32 d3d11 dxgi dxguid psapi)
-    target_link_options(nxhub PRIVATE -fuse-ld=lld)
-    set_target_properties(nxhub PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${NX_ROOT}/build/hub)
-    add_custom_command(TARGET nxhub POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${NX_VCPKG_INSTALLED}/bin/SDL3.dll ${NX_ROOT}/build/hub VERBATIM)
-elseif(NOT APPLE)  # (Linux: hosted too - the games' frames as dmabufs, through EGL: hub/hosting_linux.c)
-    add_executable(nxhub hub/nxhub.c hub/hosting_linux.c)
-    target_include_directories(nxhub PRIVATE ${NX_VCPKG_INSTALLED}/include ${NX_ROOT}/third_party/stb)
-    target_compile_options(nxhub PRIVATE -O2 -std=gnu11 -Wall -Wno-unused-function)
-    target_link_libraries(nxhub PRIVATE ${NX_LIB_SDL3} m)
-    set_target_properties(nxhub PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${NX_ROOT}/build/hub)
-endif()
-
 # ---- games: each build/<title>/gen/game.cmake calls nx_game() (cmake/nxnative.cmake); the iOS tree builds none
 set(NX_GAME_FILES)
 set(NX_NCE_GAME_FILES)
@@ -284,5 +264,13 @@ if(NX_HAVE_NCE AND NOT NX_IOS AND NOT NX_GAME AND EXISTS ${NX_ROOT}/build/engine
                    $<TARGET_OBJECTS:nxrt_nce>)
     target_link_libraries(koi_engine PRIVATE nxrt_flags ${NX_LIBS})
     target_compile_definitions(koi_engine PRIVATE NX_CPU_NCE)
+    set_target_properties(koi_engine PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${NX_ROOT}/build/engine)
+endif()
+
+# Windows: no game runs yet. The translated games' runtime, linked with a game that holds nothing: shows that all of it builds and starts
+if(WIN32)
+    add_executable(koi_engine EXCLUDE_FROM_ALL ${NX_ROOT}/tools/no_game.c $<TARGET_OBJECTS:nxrt>)
+    target_link_libraries(koi_engine PRIVATE nxrt_flags ${NX_LIBS} ${NX_CLANG_BUILTINS} user32 gdi32 shell32 advapi32 ole32 winmm)
+    target_link_options(koi_engine PRIVATE -fuse-ld=lld)
     set_target_properties(koi_engine PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${NX_ROOT}/build/engine)
 endif()
