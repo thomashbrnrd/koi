@@ -6,6 +6,8 @@ Where Koï's own engine stands. Koï 0.2.0 still uses seedds/nxnative; nothing h
 
 ## Direction
 
+Decided on 2026-12-28: the player never needs Xcode. Mario Kart comes first, with up to four players.
+
 Koï moves to an engine of its own, built in, for the Mac first and Windows soon after. It is native code only: no emulator.
 
 Two different projects are called nxnative:
@@ -103,15 +105,15 @@ Shown to work on Mario Kart, Zelda and GRID. Nothing is compiled for a game any 
 
 Longest frame in Mario Kart this way: 9.0 s before, 0.53 s in a real race right after the preparation, 0.15 s the next times.
 
-**This does not last for sure.** What macOS compiles goes into a cache shared by every game, and it seems to have a size limit. After three games were prepared, Mario Kart had to make its effects again: 61 seconds in the background, and a frame of 2.3 s. Keeping them in a file of our own, per game (`MTLBinaryArchive`), is the lead to try.
+**One cache per game.** What macOS compiles goes into a cache shared by every program of the same kind, and older effects get pushed out: after three games were prepared, Mario Kart had to make its effects again (61 seconds in the background, a frame of 2.3 s). The engine now asks macOS for a folder of its own for each game (`DIRHELPER_USER_DIR_SUFFIX`, not a documented setting). Mario Kart from nothing: 4 min 30 once its files are searched and translated, 469 MB, then read back in 0.1 to 0.8 s over 8 launches. A file of our own (`MTLBinaryArchive`) would not replace it: it does not hold compiled text. An update of macOS will probably empty these folders, so Koï should then prepare again.
 
 Still needed on the Mac today: Python, for unpacking a game and rewriting its code. The engine also has to carry its libraries (SDL, SPIRV-Cross, codecs), signed with the app.
 
 ## Sound and controller
 
-Tested on 2026-12-28 in real play: a Mario Kart race from the title screen, Zelda's first room, GRID's menus. The controller was simulated inside the engine (buttons, sticks, unplugging), as none was connected. The sound was recorded and analysed, not listened to.
+Tested on 2026-12-28 in real play: a Mario Kart race from the title screen, alone and with four players (60 fps on the split screen), Zelda's first room, GRID's menus. The controller was simulated inside the engine (buttons, sticks, unplugging), as none was connected. The sound was recorded and analysed, not listened to.
 
-What works: every menu and the race itself with the controller; unplugging and plugging back in; a second controller is seen; Mario Kart's sound has no gap and no break in 4 minutes.
+What works: every menu and the race itself with the controller; unplugging and plugging back in; four controllers for four players, each keeping their place when one is unplugged; Mario Kart's sound has no gap and no break in 4 minutes.
 
 Defects found:
 
@@ -133,6 +135,7 @@ Defects found:
 - **GRID crashed in its intro movies** (about one two-minute session in four): two mistakes in the game's own movie code, harmless with the console's timing. A sound buffer was too small for what was written into it, and a stream was read before its queue existed. Both are corrected in the game's code as it is prepared (`WORDS` in `games/grid/patches.py`; the translated build has only the first one).
 - **Zelda slowed down minute after minute**: a texture the game closes twice was filed twice, in a list that grew without end and was searched at every draw. It could also lose its picture when used again. The frame rate now stays level. The bug is in stonejing/nxnative too.
 - **Fences inside command lists were never signaled**: the wrong field of the record was read, on Metal and on Vulkan. Mario Kart stayed on its title screen when frames overlapped. The bug is in stonejing/nxnative too.
+- **Mario Kart's multiplayer menus were stuck**: the game waits for the system's controller screen to take the focus and give it back. Our answer came without either. GRID's name screen may be waiting for the same thing.
 - **On-screen keyboard inside a game**: a simple version accepts the suggested name, or "Koi" when there is none.
 
 ## Open problems
@@ -146,7 +149,8 @@ Defects found:
 ## Next steps
 
 1. Decide on the licence.
-2. Finish one-click preparation: keep the compiled effects in our own file, do without Python, gather the libraries.
-3. Fix the sound and controller defects, then compare again with seedds/nxnative on mains power.
-4. Replace seedds/nxnative in Koï, once the condition above is met.
-5. Windows.
+2. Finish one-click preparation: ship the engine, Python, the unpacker and the shader tools inside Koï. None of them needs Xcode on the player's Mac.
+3. Koï's own controller screen, shown when a game asks for the system's: who plays, with which controller.
+4. Fix the sound and controller defects, then compare again with seedds/nxnative on mains power.
+5. Replace seedds/nxnative in Koï, once the condition above is met.
+6. Windows.
