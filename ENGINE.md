@@ -24,7 +24,7 @@ Our copy is the `koi` branch of `koi-engine`, a local repository that is not pub
 
 ## Games tried
 
-On the same Mac, with the new engine. Sound and a real controller have not been tested on any of them.
+On the same Mac, with the new engine. Sound and controller: see [below](#sound-and-controller).
 
 | Game | State | Still open |
 | --- | --- | --- |
@@ -86,9 +86,7 @@ One run per figure for Zelda and GRID. Mario Kart's 6 runs already had the list 
 3. **Every shader translated during preparation**, not only those already seen. What was left of Mario Kart's pause came from shaders translated in the middle of the race. Its files hold 16,397.
 4. **A bug fixed**: one misread shader made the tool treat all of Mario Kart as a Switch 2 game, and 15,245 translations failed.
 
-The price is preparation time: for Mario Kart, 10 minutes to search the game's files (on a single core, two other games being searched at the same time) and 5 to 6 minutes to translate and compile. The shader file grows from 24 to 266 MB. Zelda and GRID have been searched but not fully translated yet.
-
-This was measured with shaders compiled by Xcode's tools. The path without Xcode, below, has not been measured again: macOS compiles shader text one piece at a time there, so it should stay slower. The Vulkan side already had a list of its own, but has no look-ahead.
+The price is preparation time, below. The shader file of Mario Kart grows from 24 to 266 MB. The Vulkan side already had a list of its own, but has no look-ahead.
 
 ## Preparing a game without Xcode
 
@@ -96,11 +94,33 @@ Shown to work on Mario Kart, Zelda and GRID. Nothing is compiled for a game any 
 
 1. **One engine for every game.** `nx.py nce <title> engine` builds `koi_engine` once, with no game in it. `nx.py nce <title> pack` rewrites the game's code into a folder, in about 4 seconds for a module of 20 MB. The engine reads that folder at start (`NX_GAME_PACK`).
 2. **Allowed by macOS.** The game's code goes into `MAP_JIT` memory at its fixed addresses. This works with the hardened runtime and the `allow-jit` entitlement.
-3. **Graphics effects (shaders) are translated during the game**, then compiled by macOS itself. No earlier run is needed to collect them. The result was byte for byte that of the offline tool on the 1,418 shaders of Mario Kart.
+3. **Graphics effects (shaders) are all translated beforehand**, as text that macOS compiles itself. One missed by the search is still translated during the game. The result was byte for byte that of the offline tool on the 1,418 shaders tried.
 
-The cost is one long wait the first time a big scene loads: about 20 to 25 seconds for a Mario Kart race or Zelda's first room. macOS keeps the result, and the next launches pause for 1 to 3 seconds. Drawings whose shader is not ready yet are skipped for a moment.
+`nx.py nce <title> prepare` does it all: about 4 minutes for GRID from nothing. Mario Kart took 3 minutes and Zelda 3, with part of the work already done. Two things made it that short:
+
+- **Searching the game's files**: 27 to 44 seconds per game instead of 1 to 14 minutes, with the same result. A small C helper unpacks the files.
+- **Compiling the text**: macOS does it one piece at a time in a process, whatever the threads. Eight processes side by side are 6 times faster (1,167 pieces: 69 s, then 11 s).
+
+Longest frame in Mario Kart this way: 9.0 s before, 0.53 s in a real race right after the preparation, 0.15 s the next times.
+
+**This does not last for sure.** What macOS compiles goes into a cache shared by every game, and it seems to have a size limit. After three games were prepared, Mario Kart had to make its effects again: 61 seconds in the background, and a frame of 2.3 s. Keeping them in a file of our own, per game (`MTLBinaryArchive`), is the lead to try.
 
 Still needed on the Mac today: Python, for unpacking a game and rewriting its code. The engine also has to carry its libraries (SDL, SPIRV-Cross, codecs), signed with the app.
+
+## Sound and controller
+
+Tested on 2026-12-28 in real play: a Mario Kart race from the title screen, Zelda's first room, GRID's menus. The controller was simulated inside the engine (buttons, sticks, unplugging), as none was connected. The sound was recorded and analysed, not listened to.
+
+What works: every menu and the race itself with the controller; unplugging and plugging back in; a second controller is seen; Mario Kart's sound has no gap and no break in 4 minutes.
+
+Defects found:
+
+1. **No vibration**: the game's requests are accepted and dropped.
+2. **No motion control**: games see a controller lying still. Zelda's motion puzzles should not be playable (not reached).
+3. **Zelda crackles**: about one small break per second, always where two 5 ms blocks of sound meet. The game's own effect often comes back late, and old sound is played instead. Two short gaps as well in 98 seconds.
+4. **One audio effect missing** in Mario Kart (type 3, the delay).
+5. **Unplugging during a race does not pause it**, and nothing tells the player.
+6. **The Home and Capture buttons take a debug snapshot** instead of going back to Koï.
 
 ## What we fixed
 
@@ -108,7 +128,7 @@ Still needed on the Mac today: Python, for unpacking a game and rewriting its co
 - **Zelda at 18 fps**: a texture was copied for every draw. The copy is now reused until the next barrier.
 - **GPU faults**: a texture was freed while the GPU was still reading it. It is now released once the GPU is done. None seen since.
 - **Freeze at start (GRID, 2 starts in 8)**: a thread waiting on the clock held the only core another one could use. It now moves to a free core; 14 starts in 14 were fine afterwards.
-- **Wrong colours**: the BGR texture formats were numbered one too low, and copies into 3D textures ignored the depth plane.
+- **Wrong colours**: the BGR texture formats were numbered one too low, and copies into 3D textures ignored the depth plane. RGB565 pictures had red and blue swapped: Mario Kart's cup icons and countdown were blue instead of yellow. RGBA4 and RGB5A1 may have the same mistake: Mario Kart does not use them, the other games were not checked.
 - **Intro movies**: the picture layout was not filled in for one form of the call, and the end marker was decoded as a picture.
 - **GRID crashed in its intro movies** (about one two-minute session in four): two mistakes in the game's own movie code, harmless with the console's timing. A sound buffer was too small for what was written into it, and a stream was read before its queue existed. Both are corrected in the game's code as it is prepared (`WORDS` in `games/grid/patches.py`; the translated build has only the first one).
 - **Zelda slowed down minute after minute**: a texture the game closes twice was filed twice, in a list that grew without end and was searched at every draw. It could also lose its picture when used again. The frame rate now stays level. The bug is in stonejing/nxnative too.
@@ -120,12 +140,13 @@ Still needed on the Mac today: Python, for unpacking a game and rewriting its co
 1. **GRID, name screen**: the name is filled in, but no button works afterwards. Keeping the keyboard open longer, or closing it more slowly, changes nothing.
 2. **32-bit games**: seedds/nxnative translates them ahead of time. Its approach is the one to study; older versions of stonejing/nxnative also had some support.
 3. **Licence**: Koï is MIT. The shader translator, now needed inside the engine, is GPL-3.0. This has consequences for how Koï is distributed, so it needs a decision before any release.
-4. **Not tested**: sound, a real controller, sessions longer than a few minutes.
+4. **Not tested**: a physical controller, sound by ear, sessions longer than a few minutes.
+5. **Zelda**: 15 shaders in 15,574 are not translated.
 
 ## Next steps
 
 1. Decide on the licence.
-2. Finish one-click preparation: do without Python, search the game's files faster, compile shader text ahead, gather the libraries.
-3. Test sound and a controller, then compare again with seedds/nxnative on mains power.
+2. Finish one-click preparation: keep the compiled effects in our own file, do without Python, gather the libraries.
+3. Fix the sound and controller defects, then compare again with seedds/nxnative on mains power.
 4. Replace seedds/nxnative in Koï, once the condition above is met.
 5. Windows.
