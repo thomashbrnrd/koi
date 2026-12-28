@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,10 +8,18 @@
 <link rel="stylesheet" href="site.css">
 </head>
 <body>
+<header><nav class="wrap">
+  <a class="logo" href="./"><img src="koi.svg" alt="" width="28" height="28">Koï</a>
+  <a href="install.html"{% if page.url == "/install.html" %} aria-current="page"{% endif %}>Install</a>
+  <a href="changelog.html"{% if page.url == "/changelog.html" %} aria-current="page"{% endif %}>What’s new</a>
+  <a href="https://github.com/{{ site.repository }}">GitHub</a>
+</nav></header>
+<main>
 {{ content }}
-<footer class="band"><div>
-  <p>Koï ne contient aucun jeu, aucune clé et aucune pochette. Il te faut tes propres jeux.</p>
-  <p>Projet personnel, sans lien avec Nintendo. Les noms et les pochettes appartiennent à leurs propriétaires. Adresses des pochettes : <a href="https://github.com/blawar/titledb">TitleDB</a>. Icônes : <a href="https://lucide.dev">Lucide</a>.</p>
+</main>
+<footer><div class="wrap">
+  <p>Koï contains no game, key or cover. You need your own copies.</p>
+  <p>Not affiliated with or endorsed by Nintendo. Game names and covers belong to their owners. Cover addresses: <a href="https://github.com/blawar/titledb">TitleDB</a>.</p>
 </div></footer>
 </body>
 </html>

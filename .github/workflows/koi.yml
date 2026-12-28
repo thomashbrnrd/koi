@@ -25,7 +25,7 @@ jobs:
           cliff() { npx --yes git-cliff@2 --config app/cliff.toml "$@"; }
           next=$(cliff --unreleased --bumped-version)
           cliff --unreleased --tag "$next" | tee notes.md
-          printf '\n**[Comment installer Koï](https://thomashbrnrd.github.io/koi/installer.html)**\n' >> notes.md
+          printf '\n**[Comment installer Koï](https://thomashbrnrd.github.io/koi/install.html)**\n' >> notes.md
           echo "KOI_VERSION=${next#v}" >> "$GITHUB_ENV"
           if [ "$GITHUB_REF" = refs/heads/main ] && ! git rev-parse -q --verify "refs/tags/$next"; then echo "publish=yes" >> "$GITHUB_OUTPUT"; fi
       - uses: mamba-org/setup-micromamba@v3
@@ -37,6 +37,6 @@ jobs:
       - if: steps.next.outputs.publish
         run: |  # the same name each time, for the link of the site
           gh release create "v$KOI_VERSION" build/Koi-Mac.dmg --target "$GITHUB_SHA" --title "$KOI_VERSION" --notes-file notes.md
-          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"  # for docs/nouveautes.html
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"  # for docs/changelog.html
         env:
           GH_TOKEN: ${{ github.token }}

@@ -1,13 +1,17 @@
 ---
 layout: page
-title: Nouveautés
-description: Ce que chaque version de Koï apporte.
+title: What’s new in Koï
+permalink: /changelog.html
+redirect_from: /nouveautes.html
+description: What each version of Koï brings.
 ---
 {% comment %} The notes of the versions published on GitHub, read when the site is built. {% endcomment %}
+<h1>What’s new in Koï</h1>
+<p class="soft">The notes are in French.</p>
 {% for release in site.github.releases %}{% unless release.draft %}
 <h2 id="{{ release.name }}">{{ release.name }}</h2>
-<p>{{ release.published_at | date: "%d/%m/%Y" }}</p>
+<p class="soft">{{ release.published_at | date: "%-d %B %Y" }}</p>
+<div lang="fr">
 {% assign notes = release.body | split: "**[Comment installer" | first | replace: "## ", "### " %}{{ notes | markdownify }}
-{% endunless %}{% else %}
-<p>La première version arrive bientôt.</p>
-{% endfor %}
+</div>
+{% endunless %}{% endfor %}

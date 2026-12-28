@@ -1,10 +1,16 @@
+# GitHub Pages turns README.md into the home page, inside _layouts/home.html.
 title: Koï
 description: >-
-  Koï rassemble tes jeux Switch dans un menu fait pour la télé et la manette. Gratuit, pour Mac.
-lang: fr
+  Koï plays your Switch games on an Apple silicon Mac, in a menu made for the TV and a controller. Free and open source.
+lang: en
 url: https://thomashbrnrd.github.io
 baseurl: /koi
 repository: thomashbrnrd/koi
-plugins: [jekyll-seo-tag]
-image: /image.png
+plugins: [jekyll-seo-tag, jekyll-redirect-from]
+include: [README.md]
 web: https://cdn.jsdelivr.net/gh/thomashbrnrd/koi@main/app/web/  # the app's own page, which menu.html shows
+defaults:
+  - scope: {path: ""}
+    values: {image: /image.png}
+  - scope: {path: README.md}
+    values: {layout: home, permalink: /, title: Play your Switch games on your Mac}
