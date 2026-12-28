@@ -1,9 +1,9 @@
 ---
 layout: page
-title: Install Koï on a Mac
+title: Install Koï
 permalink: /install.html
 redirect_from: /installer.html
-description: How to install Koï and play your Switch games on an Apple silicon Mac.
+description: How to install Koï on Mac, Windows and Linux.
 ---
 # Install Koï
 
@@ -19,6 +19,13 @@ You need a Mac with Apple silicon (M1 or later) and macOS 15 or later.
 4. Choose a game, then "Install the game". It takes 5 to 10 minutes, once per game. Then choose "Play".
 
 Installing a game needs free space: about twice the size of the game, plus 5 GB.
+
+## On Windows or Linux
+
+**Games do not run there yet.** Koï opens, finds your games and shows their covers. It is an early version, for those who want to follow along.
+
+- **Windows 10 or 11:** download [Koï for Windows](https://github.com/{{ site.repository }}/releases/latest/download/Koi-Windows.exe) and open it. Windows warns you, because Koï is not signed: choose "More info", then "Run anyway".
+- **Linux, 64-bit PC:** download [Koï for Linux](https://github.com/{{ site.repository }}/releases/latest/download/Koi-Linux.flatpak) and open it with your software store, or run `flatpak install Koi-Linux.flatpak`.
 
 ## Your controller
 

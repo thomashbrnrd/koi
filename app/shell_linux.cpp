@@ -78,6 +78,10 @@ std::vector<std::string> shell::pads() {
   std::error_code error;
   for (const auto& one : fs::directory_iterator("/sys/class/input", error)) {
     if (!one.path().filename().string().starts_with("js")) continue;
+    std::ifstream can(one.path() / "device/capabilities/key");  // words of 64 bits, the highest first
+    std::vector<uint64_t> bits;
+    for (uint64_t word; can >> std::hex >> word;) bits.insert(bits.begin(), word);
+    if (bits.size() < 5 || !(bits[4] >> 48 & 1)) continue;  // no button 304 (BTN_GAMEPAD): a mouse or a sensor
     std::ifstream file(one.path() / "device/name");
     if (std::string name; std::getline(file, name)) names.push_back(name);
   }

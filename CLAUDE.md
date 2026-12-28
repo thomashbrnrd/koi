@@ -1,4 +1,4 @@
-# Koï : lanceur de jeux Switch (macOS, puis Windows)
+# Koï : lanceur de jeux Switch (macOS, Windows, Linux)
 
 Échanges en français ; code, nouveaux commentaires, commits, notes de version, README et site en anglais. **Fichier relu à chaque action : le garder court.** Règles et commandes seulement.
 
@@ -12,14 +12,15 @@
 - Pas de marque ni de logo Nintendo dans l'interface. Exception : les pochettes des jeux du joueur, et celles que le site montre par un lien.
 - **Versions** : construites et publiées par GitHub Actions, jamais depuis un Mac. **Un push sur `main` qui contient un `feat`, un `fix` ou un `perf` publie une version** :
   ne pousser que ce qui est vérifié ; un essai se pousse sur une autre branche.
-  Chaque version sort pour Mac, Windows et Linux (dès que les trois se construisent).
+  Chaque version sort pour Mac, Windows et Linux, ou ne sort pas. Ne pas pousser de changement de `koi.yml` pendant une publication : GitHub la refuse.
 - **Commits** : conventionnels, avec leur [gitmoji](https://gitmoji.dev) : `feat(app): ✨ …`, `fix(app): 🐛 …`, `docs: 📝 …`. Le texte d'un `feat`, d'un `fix` ou d'un
   `perf` devient la note de version : ce que le joueur remarque. Vérifié par `tools/hooks/commit-msg` ; après un nouveau clone : `git config core.hooksPath tools/hooks`.
 - **Licences** : l'app est MIT, les programmes du moteur GPL-3.0 : l'app les lance, sans jamais se lier à eux.
-- Ne rien ajouter qui s'oppose à Windows : ce qui dépend du système reste dans `app/shell_*`.
+- Le plus de code commun possible : ce qui dépend du système reste dans `app/shell_*` et `app/release_*`. Rien qui empêche Android plus tard.
 
 ## Commandes
-- Construire : `app/build.sh` (bibliothèques du moteur dans `engine/build/env`, voir `engine/README.md`), puis `open build/Koi.app`. Lire un dossier sans fenêtre : `build/Koi.app/Contents/MacOS/Koi --list <dossier>`.
+- Essayer les trois systèmes sans publier : pousser une branche, `gh workflow run koi.yml --ref <branche>` ; les captures d'écran sont dans ses artefacts.
+- Construire (Mac) : `app/build.sh` (bibliothèques du moteur dans `engine/build/env`, voir `engine/README.md`), puis `open build/Koi.app`. Lire un dossier sans fenêtre : `build/Koi.app/Contents/MacOS/Koi --list <dossier>`.
 - Textes de l'app : en anglais dans le code (`t('…')`), leur français dans `app/web/words.js`.
 - La page seule : `app/web/index.html` s'ouvre dans un navigateur, avec des jeux fictifs.
 - Avant un commit : `app/check.sh --fix`.

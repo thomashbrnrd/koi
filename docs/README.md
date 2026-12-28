@@ -4,7 +4,7 @@ Koï brings the games you own together in a menu made for the TV and a controlle
 
 **[Download for Mac](https://github.com/thomashbrnrd/koi/releases/latest/download/Koi-Mac.dmg)** **[How to install](https://thomashbrnrd.github.io/koi/install.html)**
 
-*For Mac today: macOS 15 or later, on Apple silicon. A Windows version is in the works. No games included. Koï is at an early stage: Mario Kart 8 Deluxe is playable, [most other games are not yet](#games). The menus are in English or French.*
+*For Mac today: macOS 15 or later, on Apple silicon. On Windows and Linux, Koï opens and shows your games, but does not run them yet. No games included. Koï is at an early stage: Mario Kart 8 Deluxe is playable, [most other games are not yet](#games). The menus are in English or French.*
 
 <picture><source srcset="images/koi-menu-dark.webp" media="(prefers-color-scheme: dark)"><img src="images/koi-menu.webp" alt="Koï's menu, with made-up games"></picture>
 
@@ -55,7 +55,7 @@ Koï is not an emulator: a Switch game is ARM code, which an Apple silicon Mac c
 
 ## What comes next
 
-More games, add-on content, motion controls, the .xci and .nsz formats, and a Windows version.
+More games, add-on content, motion controls, the .xci and .nsz formats, and running games on Windows and Linux.
 
 ## About the project
 
