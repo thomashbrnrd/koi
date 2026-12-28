@@ -2,9 +2,11 @@
 
 #import <Cocoa/Cocoa.h>
 #import <GameController/GameController.h>
+#import <IOSurface/IOSurface.h>
 #import <WebKit/WebKit.h>
 
 #include <thread>
+#include <utility>
 
 static NSString* text(const std::string& s) { return [NSString stringWithUTF8String:s.c_str()] ?: @""; }
 
@@ -15,10 +17,35 @@ static NSTask* game;
 static std::function<void()> game_opened;
 static NSTask* task;  // what Koï waits for
 
-void shell::come_back() {
-  [window makeKeyAndOrderFront:nil];
-  [NSApp activateIgnoringOtherApps:YES];
+// The game draws in images shared between processes, shown here by their number: the engine's front_sdl_metal.m.
+@interface Stage : NSView
+@end
+static Stage* stage;  // the game's place, under the page
+
+@implementation Stage {
+  CALayer* picture;
 }
+- (void)layout {
+  [super layout];
+  if (!picture) {
+    picture = [CALayer new];
+    picture.actions = @{@"contents" : NSNull.null, @"bounds" : NSNull.null, @"position" : NSNull.null};  // no fading
+    [self.layer addSublayer:picture];
+  }
+  picture.frame = self.bounds;
+  const NSSize size = [self convertSizeToBacking:self.bounds.size];
+  shell::tell_game("size " + std::to_string(int(size.width)) + " " + std::to_string(int(size.height)));
+}
+
+- (void)viewDidChangeBackingProperties {
+  [super viewDidChangeBackingProperties];
+  self.needsLayout = YES;
+}
+
+- (void)show:(uint32_t)number {
+  picture.contents = number ? (__bridge_transfer id)IOSurfaceLookup(number) : nil;
+}
+@end
 
 @interface Host : NSObject <NSApplicationDelegate, NSWindowDelegate, WKScriptMessageHandler, WKURLSchemeHandler>
 @end
@@ -31,14 +58,6 @@ void shell::come_back() {
 - (void)applicationWillTerminate:(NSNotification*)note {
   [task terminate];
   [game terminate];
-}
-
-// macOS wants Koï to hand the front over to the game.
-- (void)applicationOpened:(NSNotification*)note {
-  NSRunningApplication* opened = note.userInfo[NSWorkspaceApplicationKey];
-  if (!game || opened.processIdentifier != game.processIdentifier) return;
-  shell::show_game();
-  game_opened();
 }
 
 - (void)windowDidEnterFullScreen:(NSNotification*)note {
@@ -73,10 +92,6 @@ void shell::run(const Page& the_page) {
   app.activationPolicy = NSApplicationActivationPolicyRegular;
   static Host* host = [Host new];
   app.delegate = host;
-  [NSWorkspace.sharedWorkspace.notificationCenter addObserver:host
-                                                     selector:@selector(applicationOpened:)
-                                                         name:NSWorkspaceDidLaunchApplicationNotification
-                                                       object:nil];
   for (NSString* change in @[ GCControllerDidConnectNotification, GCControllerDidDisconnectNotification ])
     [NSNotificationCenter.defaultCenter addObserverForName:change
                                                     object:nil
@@ -110,7 +125,14 @@ void shell::run(const Page& the_page) {
   window.releasedWhenClosed = NO;
   web = [[WKWebView alloc] initWithFrame:window.contentView.bounds configuration:setup];
   [web setValue:@NO forKey:@"drawsBackground"];  // no white flash before the page
-  window.contentView = web;
+  NSView* both = [[NSView alloc] initWithFrame:web.frame];
+  stage = [[Stage alloc] initWithFrame:web.frame];
+  stage.wantsLayer = YES;
+  for (NSView* one in @[ stage, web ]) {
+    one.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+    [both addSubview:one];
+  }
+  window.contentView = both;
   [web loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"koi://app/index.html"]]];
   [window center];
   [window makeKeyAndOrderFront:nil];
@@ -217,29 +239,22 @@ void shell::open_game(const std::vector<std::string>& words, const std::string& 
         [NSFileManager.defaultManager createFileAtPath:log contents:nil attributes:nil];
         mine.standardError = [NSFileHandle fileHandleForWritingAtPath:log];
       },
-      line,
+      [line](const std::string& said) {
+        if (!said.starts_with("frame ")) return line(said);
+        [stage show:uint32_t(std::stoul(said.substr(6)))];
+        if (game_opened) std::exchange(game_opened, nullptr)();
+      },
       [ended](int) {
         game = nil;
-        come_back();
-        // macOS closes the game's full screen a moment later, and shows the desktop
-        for (const int wait : {1, 2, 3})
-          dispatch_after(dispatch_time(DISPATCH_TIME_NOW, wait * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
-            if (!game && !window.onActiveSpace) come_back();
-          });
+        [stage show:0];
         ended();
       });
+  stage.needsLayout = YES;  // the game waits for its size
 }
 
 void shell::tell_game(const std::string& line) {
   NSString* all = text(line + "\n");
   [[game.standardInput fileHandleForWriting] writeData:[all dataUsingEncoding:NSUTF8StringEncoding] error:nil];
-}
-
-void shell::show_game() {
-  NSRunningApplication* one = [NSRunningApplication runningApplicationWithProcessIdentifier:game.processIdentifier];
-  if (!one) return;
-  [NSApp yieldActivationToApplication:one];
-  [one activateFromApplication:NSRunningApplication.currentApplication options:0];
 }
 
 void shell::stop_game() { [game terminate]; }

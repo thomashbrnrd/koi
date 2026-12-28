@@ -111,31 +111,24 @@ static void prepare(const std::string& id) {
 }
 
 // What the game's engine says: the Home button, or a game that asks who plays (its first line opens the page's screen)
-static bool seating;
 static void heard(const std::string& line) {
   if (line == "home") {
-    shell::come_back();
+    shell::script("koi.menu()");
   } else if (line.starts_with("seats ")) {
-    if (!seating) shell::come_back();
-    seating = true;
     shell::script("koi.seats(" + quoted(line) + ")");
   } else if (line == "seated") {
-    seating = false;
     shell::script("koi.seated()");
-    shell::show_game();
   }
 }
 
 static void play(const std::string& id) {
   if (!games.contains(id) || !prepared(id)) return shell::script("koi.ended()");
-  seating = false;
   const fs::path saves = fs::path(shell::data()) / "saves" / id;  // apart: they outlive the game's files
   std::error_code error;
   fs::create_directories(saves, error);
   shell::open_game(
       {shell::resources() + "/engine/build/engine/koi_engine", home(id) / "files"}, home(id) / "run",
       {{"NX_LAUNCHER", "1"},
-       {"NX_FULLSCREEN", "1"},
        {"NX_GAME_PACK", home(id) / "pack"},
        {"NX_SAVE_DIR", saves},
        {"NX_LANGUAGE", games[id].french ? "fr" : "en-US"}},
@@ -190,9 +183,7 @@ static void message(const std::string& text) {
     prepare(rest);
   } else if (name == "play") {
     play(rest);
-  } else if (name == "show") {
-    shell::show_game();
-  } else if (name == "seats") {
+  } else if (name == "tell") {
     shell::tell_game(rest);
   } else if (name == "stop") {
     shell::stop_game();

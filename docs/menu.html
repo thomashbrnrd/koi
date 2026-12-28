@@ -31,7 +31,7 @@ demo.art = Object.fromEntries([...demo.games, ...demo.found].map(g => [g.id, '<i
 `;
 const after = `
 $('#note').textContent = '';
-launch = acts.launch = () => ask('Dans l’app, le jeu s’ouvre ici en plein écran.', 'Compris');
+launch = acts.launch = () => ask('Dans l’app, le jeu s’ouvre ici.', 'Compris');
 parent.document.activeElement.blur();  // the menu takes the focus: the arrow keys must still scroll the page
 `;
 const page = await (await fetch(WEB + 'index.html')).text();

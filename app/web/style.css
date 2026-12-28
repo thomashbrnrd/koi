@@ -543,17 +543,31 @@ nav button.on,
     opacity: 0;
   }
 }
-#play p {
+#play button {
   position: absolute;
-  left: 50%;
-  bottom: 5rem;
-  translate: -50%;
-  width: max-content;
-  max-width: 90%;
+  left: 2rem;
+  bottom: 2rem;
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
   background: #10262cf0;
-  padding: 1.2rem 2.4rem;
+  padding: 1rem 2rem 1rem 1.6rem;
   border-radius: 9rem;
-  text-align: center;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+#play.awake button {
+  opacity: 1;
+}
+#play:not(.awake) {
+  cursor: none;
+}
+body.game,
+.game #play {
+  background: none;
+}
+.game #home {
+  visibility: hidden;
 }
 @media (max-width: 760px) {
   header,

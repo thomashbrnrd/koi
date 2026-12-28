@@ -13,6 +13,9 @@
 void front_init(void);                      // main thread, once: the window and its CAMetalLayer
 void *front_metal_layer(void);              // that CAMetalLayer * (Apple), NULL before front_init
 void front_drawable_size(int *w, int *h);   // its size in pixels (any thread)
+// Started by Koï there is no layer: a texture for the next frame, in an image that Koï shows in its own window
+void *front_shared_image(void *device, int w, int h);  // id<MTLTexture>, NULL: none free
+void front_shared_show(void *texture);                 // (any thread) once it is drawn
 int front_run(void);                        // the platform's event loop; returns a reboot request's code
 void front_set_title(const char *text);     // window title (desktop) / status line (iOS: logged)
 void front_save_image(const char *path, const uint8_t *rgba, uint32_t w, uint32_t h);  // screenshots: BMP

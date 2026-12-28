@@ -2,6 +2,7 @@
 
 const app = window.webkit?.messageHandlers?.koi;
 const send = (...words) => app.postMessage(words.join(' '));
+const tell = (...words) => app && send('tell', ...words); // au jeu
 const games = app ? [] : demo.games;
 const $ = s => document.querySelector(s);
 const icon = name => `<svg class="i" aria-hidden="true"><use href="#s-${name}"/></svg>`;
@@ -39,6 +40,7 @@ let folders = [],
   seats = { min: 1, max: 4, names: [] },
   next = null,
   opening = false;
+const playing = () => !$('#play').hidden;
 const game = id => games.find(g => g.id === id);
 // g.prep : absent, le jeu est prêt ; -1, il reste à le préparer ; sinon, où en est la préparation
 const ready = g => g.prep === undefined;
@@ -184,7 +186,7 @@ function draw() {
     : games.map(g => tile(g, 'g')).join('') +
       `<button class="tile all" data-k="all" data-act="all" aria-label="Tous les jeux">${icon('all')}</button>`;
   $('#layer').hidden = !layer;
-  $('#home').inert = !!(layer || answer || !$('#play').hidden);
+  $('#home').inert = !!(layer || answer || playing());
   $('#layer').inert = !!answer;
   if (layer) {
     const [title, body, keys] = screens[layer](),
@@ -202,7 +204,7 @@ const find = key =>
   targets().find(e => e.dataset.k === key) ??
   (active() === $('#home') ? (targets().find(e => e.dataset.k === lastTile) ?? $('#row').firstElementChild) : targets()[0]);
 function focusOn(e) {
-  if (!e || !$('#play').hidden) return;
+  if (!e || playing()) return;
   e.focus({ preventScroll: true });
   mark();
   caption();
@@ -238,6 +240,7 @@ function caption() {
         : '';
   $('#verb').textContent = g ? verb(g) : 'Ouvrir';
   $('[data-act=options]').style.visibility = g ? '' : 'hidden';
+  $('[data-act=close]').hidden = !g || running !== g.id;
 }
 function show(name) {
   back.push([layer, document.activeElement?.dataset?.k]);
@@ -290,9 +293,10 @@ function launch() {
         launch();
       },
     );
-  if (app) {
-    opening ||= !running;
-    send(running ? 'show' : 'play', g.id);
+  const again = running && !opening;
+  if (app && !running) {
+    opening = true;
+    send('play', g.id);
   }
   running = g.id;
   g.played = 'aujourd’hui';
@@ -302,20 +306,39 @@ function launch() {
   back = [];
   lastTile = 'g-' + g.id;
   sound(330, 990, 0.3);
-  if (app) {
-    draw();
-    $('#row').scrollLeft = 0;
-    return;
-  }
-  $('#play').innerHTML =
-    picture(g, 'xMidYMid slice') + '<p>Ici, le jeu tourne en plein écran. Bouton Home, Échap ou clic pour revenir.</p>';
+  draw();
+  $('#row').scrollLeft = 0;
+  if (!app || again) enter();
+}
+// Le jeu à l'écran : dans l'app, son image est sous la page, qui devient transparente
+function enter() {
+  if (!app) $('#play').innerHTML = picture(game(running), 'xMidYMid slice');
+  $('#play').innerHTML += `<button data-act="menu">${icon('home')}Menu</button>`;
   $('#play').hidden = false;
-  $('#play').className = 'in';
-  $('#home').inert = true;
-  $('#layer').hidden = true;
+  $('#play').className = app ? '' : 'in';
+  document.body.classList.toggle('game', !!app);
+  document.activeElement?.blur();
+  draw();
+  focusGame();
+  wake(5000);
+}
+function hideGame() {
+  $('#play').hidden = true;
+  $('#play').innerHTML = '';
+  document.body.classList.remove('game');
+}
+// Le jeu se repose quand le joueur est ailleurs
+const focusGame = () => tell('focus', playing() && document.hasFocus() ? 1 : 0);
+// Le bouton Menu se montre au début et quand la souris bouge
+let asleep;
+function wake(time = 2500) {
+  $('#play').classList.add('awake');
+  clearTimeout(asleep);
+  asleep = setTimeout(() => $('#play').classList.remove('awake'), time);
 }
 
 const acts = {
+  menu: leave,
   ok: () => (document.activeElement?.closest('[data-k]') ?? find())?.click(),
   open(e) {
     current = e.dataset.game;
@@ -363,12 +386,13 @@ const acts = {
     sound(520, 390);
     if (answer) return answer(false);
     if (!layer) return;
-    if (layer === 'seats') return send('seats', 'cancel');
+    if (layer === 'seats') return tell('cancel');
     leaveLayer();
   },
-  seated: () => send('seats', 'ok'),
+  seated: () => tell('ok'),
   yes: () => answer(true),
   no: () => answer(false),
+  close: () => running && ask(`Fermer ${game(running).name} ? Ce qui n’est pas sauvegardé sera perdu.`, 'Fermer le jeu', acts.stop),
   stop() {
     if (app) return send('stop');
     running = null;
@@ -464,13 +488,15 @@ window.koi = {
     if (names.length > (layer === 'seats' ? seats.names.length : 0)) sound(520 + 130 * names.length);
     seats = { min, max, names };
     if (answer) answer(false);
-    if (layer === 'seats') draw();
-    else show('seats');
+    if (layer === 'seats') return draw();
+    hideGame();
+    show('seats');
   },
   seated() {
     if (layer !== 'seats') return;
     sound(660, 1320, 0.2);
     leaveLayer();
+    enter();
   },
   prepared(ids) {
     built = ids;
@@ -499,9 +525,14 @@ window.koi = {
   },
   opened() {
     opening = false;
-    draw();
+    if (answer) answer(false);
+    layer = null;
+    back = [];
+    enter();
   },
+  menu: () => playing() && leave(),
   ended() {
+    hideGame();
     if (layer === 'seats') leaveLayer();
     running = null;
     opening = false;
@@ -545,15 +576,17 @@ window.koi = {
 };
 
 function leave() {
-  $('#play').hidden = true;
+  hideGame();
+  focusGame();
   sound(660, 330, 0.15);
   draw();
+  focusOn(find(lastTile));
 }
 
 // ---- Souris, clavier, manette : les trois passent par les mêmes actions
 document.addEventListener('click', event => {
-  if (!$('#play').hidden) return leave();
   const e = event.target.closest('[data-act]');
+  if (playing()) return e && leave();
   if (!e) return focusOn(find(document.activeElement?.dataset?.k ?? lastTile));
   if (e.dataset.k) focusOn(e); // WebKit ne le fait pas sur un clic
   if (!['ok', 'back'].includes(e.dataset.act)) sound(740, 1040);
@@ -564,12 +597,14 @@ document.addEventListener('mousedown', event => {
   if (!event.target.closest('[data-k]')) event.preventDefault();
 });
 document.addEventListener('mousemove', event => {
+  if (playing()) return wake();
   const e = event.target.closest?.('[data-k]');
   if (e && e !== document.activeElement && (event.movementX || event.movementY)) {
     e.focus({ preventScroll: true });
   }
 });
 document.addEventListener('contextmenu', event => {
+  if (playing()) return event.preventDefault();
   const e = event.target.closest('[data-game]');
   if (e) {
     event.preventDefault();
@@ -583,7 +618,7 @@ document.addEventListener('focusin', () => {
 });
 
 function move(x, y) {
-  if (!$('#play').hidden) return;
+  if (playing()) return;
   const from = document.activeElement?.closest('[data-k]');
   if (!from || !active().contains(from)) return focusOn(find());
   if (y && from.closest('nav, header') && y < 0 === !!from.closest('nav')) return (sound(560), focusOn(find(lastTile)));
@@ -610,24 +645,43 @@ function move(x, y) {
   }
 }
 const press = {
-  A: () => $('#play').hidden && acts.ok(),
-  B: () => $('#play').hidden && acts.back(),
+  A: () => !playing() && acts.ok(),
+  B: () => !playing() && acts.back(),
   Y() {
-    if (!$('#play').hidden || answer) return;
+    if (playing() || answer) return;
     if (layer === 'all') acts.sort();
     else if (!layer && document.activeElement?.dataset.game) acts.options();
   },
+  X: () => !playing() && !answer && !layer && acts.close(),
   Home() {
-    if (!$('#play').hidden) leave();
+    if (playing()) leave();
     else if (answer) answer(false);
     else if (layer === 'seats') acts.back();
     else home();
   },
 };
+// Les touches du jeu, par leur place sur le clavier : leur numéro USB, celui qu'attend le moteur
+const codes = { Enter: 40, Backspace: 42, ArrowRight: 79, ArrowLeft: 80, ArrowDown: 81, ArrowUp: 82, Numpad0: 98 };
+const usb = code =>
+  codes[code] ??
+  (/^Key[A-Z]$/.test(code)
+    ? code.charCodeAt(3) - 61
+    : /^Digit[1-9]$/.test(code)
+      ? 29 + +code[5]
+      : /^Numpad[1-9]$/.test(code)
+        ? 88 + +code[6]
+        : 0);
+document.addEventListener('keyup', event => app && playing() && usb(event.code) && tell('key', usb(event.code), 0));
+for (const change of ['focus', 'blur']) addEventListener(change, () => playing() && focusGame());
 document.addEventListener('keydown', event => {
   if (event.metaKey || event.ctrlKey || event.altKey) return;
+  if (app && playing() && event.key !== 'Escape') {
+    event.preventDefault();
+    if (usb(event.code) && !event.repeat) tell('key', usb(event.code), 1);
+    return;
+  }
   const arrow = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
-  const name = { Enter: 'A', ' ': 'A', Escape: $('#play').hidden ? 'B' : 'Home', Backspace: 'B', y: 'Y', h: 'Home' }[event.key];
+  const name = { Enter: 'A', ' ': 'A', Escape: playing() ? 'Home' : 'B', Backspace: 'B', y: 'Y', x: 'X', h: 'Home' }[event.key];
   if (!arrow && !name) return;
   event.preventDefault();
   if (arrow) move(...arrow);
@@ -637,7 +691,7 @@ document.addEventListener('keydown', event => {
 const held = {};
 function readPads(now) {
   requestAnimationFrame(readPads);
-  if (app && !document.hasFocus()) return; // la manette est au jeu
+  if (app && (playing() || !document.hasFocus())) return; // la manette est au jeu
   const all = [...navigator.getGamepads()].filter(Boolean),
     on = {};
   for (const p of all) {
@@ -648,13 +702,14 @@ function readPads(now) {
     on.A ||= b(right ? 1 : 0);
     on.B ||= b(right ? 0 : 1);
     on.Y ||= b(nintendo ? 2 : 3);
+    on.X ||= b(nintendo ? 3 : 2);
     on.Home ||= b(16);
     on.l ||= b(14) || p.axes[0] < -0.6;
     on.r ||= b(15) || p.axes[0] > 0.6;
     on.u ||= b(12) || p.axes[1] < -0.6;
     on.d ||= b(13) || p.axes[1] > 0.6;
   }
-  for (const k of ['A', 'B', 'Y', 'Home', 'l', 'r', 'u', 'd']) {
+  for (const k of ['A', 'B', 'X', 'Y', 'Home', 'l', 'r', 'u', 'd']) {
     if (!on[k]) {
       delete held[k];
       continue;
@@ -684,7 +739,7 @@ function tick() {
   if (g.prep >= 100) {
     delete g.prep;
     if (layer === 'prep' && current === g.id) layer = 'options';
-    if ($('#play').hidden) draw();
+    if (!playing()) draw();
     return;
   }
   advance(g);

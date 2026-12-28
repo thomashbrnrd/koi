@@ -110,8 +110,9 @@ Longest frame in Mario Kart this way: 9.0 s before, 0.53 s in a real race right 
 `app/prepare.sh` runs `nx.py install <title ID> <packages>` with `NX_HOME` set to a work folder, then moves the result to `games/<title ID>`: `files` (the game's own), `sysdata`, `pack` and `run`. The player's saves are apart, in `saves/<title ID>`. Mario Kart from its two packages: 6 min 30 (unpacking 2, translating 1, compiling 3 and a half), with Xcode and the network blocked by a sandbox. It takes 11.5 GB, and 3 more while it works.
 
 - **No firmware needed.** Mario Kart aborts at start without the console's Mii models. `tools/unpack/blankmii.py` writes blank ones, in the layout found by seedds/nxnative: a Mii then has no head.
-- **Paused behind Koï.** With `NX_LAUNCHER=1`, the game is told it lost the focus when its window does, then its clock is stopped: 10 % of a core instead of 80 %. It goes on at 60 fps when it comes back.
-- **Home** makes the engine print `home`, and Koï comes to the front.
+- **In Koï's window.** With `NX_LAUNCHER=1` the engine opens no window. It draws in four images shared between processes (IOSurface) and prints `frame <number>` for each; Koï shows them under its page, which turns transparent. 60 fps, no copy. Koï sends `size <w> <h>`, `focus 0` or `1`, and `key <scancode> <0 or 1>`. The shorter way, a layer of ours hosted in Koï's window (`CAContext`), stays empty on macOS 27.
+- **Paused behind Koï's menu**, or when Koï loses the focus: the game is told, then its clock is stopped: 7 % of a core instead of 33 %.
+- **Home** makes the engine print `home`, and Koï opens its menu. There, X closes the game.
 - **Who plays.** When a game opens the console's controller screen, the engine prints `seats <min> <max>` and the names seated so far, and Koï shows its own screen. Each player holds L and R to take the next place; A confirms, B cancels. The engine reads the controllers itself, even behind Koï: Koï could not tell which of the engine's controllers is which. It then prints `seated`, and the game comes back. Koï answers `ok` or `cancel` for the mouse and the keyboard.
 - **One process.** When its addresses were taken, the engine started itself again as a child: Koï then held the wrong process. It now restarts in place.
 

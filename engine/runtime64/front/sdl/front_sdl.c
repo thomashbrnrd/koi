@@ -33,6 +33,7 @@ static uint8_t keys_down[SDL_SCANCODE_COUNT];
 static SDL_Gamepad *pads[4];   // by player
 static SDL_Gamepad *spare[4];  // connected, without a place
 static bool seating;           // (Koï's screen is up: the game gets no button)
+static bool resting;           // (nor behind Koï's menu)
 
 // the mouse in window points -> drawable pixels -> input_touch (paused after F10: feedback_mark, the game gets nothing)
 static void mouse_touch(SDL_WindowID win, float x, float y, bool down, bool click) {
@@ -92,7 +93,7 @@ static void recompute_one(SDL_Gamepad *gp, int source) {
 }
 
 static void recompute_pad(void) {
-    for (int i = 0; i < 4; i++) recompute_one(seating ? NULL : pads[i], i ? NX_SRC_PAD2 + i - 1 : NX_SRC_PAD);
+    for (int i = 0; i < 4; i++) recompute_one(seating || resting ? NULL : pads[i], i ? NX_SRC_PAD2 + i - 1 : NX_SRC_PAD);
 }
 
 // a gamepad plugged in: the first player's without one
@@ -120,13 +121,13 @@ static void open_pad(SDL_JoystickID id) {
 // on a Switch, Capture its screenshot button). macOS may keep Home for itself (Launchpad / Game Center). Hosted by
 // nxhub (host64.c) they are nxhub's (the HOME screen, quick resume): no snapshot (F10 still takes one).
 extern NxHost *g_nxhost;
-static bool launched(void) {
+bool front_launched(void) {
     static int v = -1;
     if (v < 0) v = getenv("NX_LAUNCHER") != NULL;
     return v;
 }
 static bool pad_snapshot_button(const SDL_Event *e) {
-    return !g_nxhost && !launched() && (e->gbutton.button == SDL_GAMEPAD_BUTTON_GUIDE || e->gbutton.button == SDL_GAMEPAD_BUTTON_MISC1);
+    return !g_nxhost && !front_launched() && (e->gbutton.button == SDL_GAMEPAD_BUTTON_GUIDE || e->gbutton.button == SDL_GAMEPAD_BUTTON_MISC1);
 }
 
 static void seats_forget(SDL_Gamepad *gp);  // (below)
@@ -200,8 +201,8 @@ void input_handle_event(const SDL_Event *e) {
         break;
     case SDL_EVENT_GAMEPAD_AXIS_MOTION: case SDL_EVENT_GAMEPAD_BUTTON_DOWN: case SDL_EVENT_GAMEPAD_BUTTON_UP:
         if (e->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && pad_snapshot_button(e)) input_hotkey(NX_HOTKEY_SNAPSHOT);
-        if (launched() && !seating && e->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && e->gbutton.button == SDL_GAMEPAD_BUTTON_GUIDE) {
-            puts("home");  // (Koï comes back to the front)
+        if (front_launched() && !seating && !resting && e->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && e->gbutton.button == SDL_GAMEPAD_BUTTON_GUIDE) {
+            puts("home");  // (Koï opens its menu)
             fflush(stdout);
         }
         recompute_pad();
@@ -265,7 +266,7 @@ static SDL_Gamepad *seats[4];
 static int nseats;
 
 int front_seats(int min, int max) {
-    if (!launched()) return -1;
+    if (!front_launched()) return -1;
     seats_max = max > 4 ? 4 : max;
     seats_min = min < 1 ? 1 : min > seats_max ? seats_max : min;
     seats_state = SEATS_ASKED;
@@ -273,10 +274,37 @@ int front_seats(int min, int max) {
     return seats_result;
 }
 
+// From Koï, a line each: "size <w> <h>", "focus 0" or "focus 1", "key <SDL scancode> <0 or 1>", and the
+// seats' "ok" and "cancel". The end of it: Koï is gone.
+static _Atomic bool koi_away;
+static _Atomic uint64_t koi_size;  // w << 32 | h
 static int listen_koi(void *unused) {
     (void)unused;
-    for (char line[64]; fgets(line, sizeof line, stdin);) seats_word = line[0];
+    for (char line[64]; fgets(line, sizeof line, stdin);) {
+        int a = 0, b = 0;
+        SDL_Event e = {0};
+        if (sscanf(line, "size %d %d", &a, &b) == 2) {
+            if (a > 0 && b > 0) koi_size = (uint64_t)a << 32 | (uint32_t)b;
+        } else if (sscanf(line, "focus %d", &a) == 1) {
+            koi_away = !a;
+            e.type = SDL_EVENT_WINDOW_FOCUS_LOST;  // (the keys held are let go)
+            if (!a) SDL_PushEvent(&e);
+        } else if (sscanf(line, "key %d %d", &a, &b) == 2) {
+            e.type = b ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
+            e.key.scancode = (SDL_Scancode)a;
+            if (a > 0 && a < SDL_SCANCODE_COUNT) SDL_PushEvent(&e);
+        } else {
+            seats_word = line[0];
+        }
+    }
+    SDL_Event quit = {.type = SDL_EVENT_QUIT};
+    SDL_PushEvent(&quit);
     return 0;
+}
+void front_listen(void) { SDL_DetachThread(SDL_CreateThread(listen_koi, "koi", NULL)); }
+void front_koi_size(int *w, int *h) {
+    uint64_t v = koi_size;
+    *w = v >> 32, *h = (int)v;
 }
 
 static void seats_tell(void) {
@@ -300,6 +328,12 @@ static SDL_GamepadButton yes_button(SDL_Gamepad *gp) {
     return SDL_GetGamepadButtonLabel(gp, SDL_GAMEPAD_BUTTON_EAST) == SDL_GAMEPAD_BUTTON_LABEL_A ? SDL_GAMEPAD_BUTTON_EAST : SDL_GAMEPAD_BUTTON_SOUTH;
 }
 
+static bool answering(void) {  // the button that answered Koï's screen is still down
+    bool down = false;
+    for (int i = 0; i < 4; i++) down |= pads[i] && (held(pads[i], SDL_GAMEPAD_BUTTON_EAST) || held(pads[i], SDL_GAMEPAD_BUTTON_SOUTH));
+    return down;
+}
+
 static void seats_take(void) {  // the pads change places: the players', in their order, then the others
     SDL_Gamepad *rest[8];
     int n = 0;
@@ -320,19 +354,12 @@ static void seats_take(void) {  // the pads change places: the players', in thei
 }
 
 // -> the screen is up
-static bool seats_run(bool here) {
-    static bool listening, left;
-    static char *background;
+static bool seats_run(void) {
     static uint64_t since;
     static uint32_t before;  // the buttons A and B held, by pad: one held since the game does not count
     if (seats_state == SEATS_NONE) return false;
     if (seats_state == SEATS_ASKED) {
-        if (!listening) SDL_DetachThread(SDL_CreateThread(listen_koi, "koi", NULL));
-        listening = true;
-        const char *hint = SDL_GetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS);
-        background = hint ? SDL_strdup(hint) : NULL;
-        SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
-        seating = true, left = false, nseats = 0, seats_word = 0, before = ~0u;
+        seating = true, nseats = 0, seats_word = 0, before = ~0u;
         recompute_pad();
         rumble_pads(true);
         seats_state = SEATS_OPEN;
@@ -358,8 +385,6 @@ static bool seats_run(bool here) {
         }
         before = now;
         seats_word = 0;
-        if (here && left) seats_tell();  // (the player came back to the game's window: Koï's screen again)
-        left = !here;
         if (word == 'c' || (word == 'o' && (nseats >= seats_min || (seats_min == 1 && !nseats)))) {
             seats_result = word == 'c' ? -2 : nseats;
             if (word == 'o' && nseats) seats_take();
@@ -369,12 +394,8 @@ static bool seats_run(bool here) {
             since = SDL_GetTicks();
         }
     }
-    if (seats_state == SEATS_LEAVING) {  // until the window is back in front, and the button that ended it is up
-        bool still = !here;
-        for (int i = 0; i < 4; i++) still |= pads[i] && (held(pads[i], SDL_GAMEPAD_BUTTON_EAST) || held(pads[i], SDL_GAMEPAD_BUTTON_SOUTH));
-        if (still && SDL_GetTicks() - since < 2000) return true;
-        SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, background);
-        SDL_free(background);
+    if (seats_state == SEATS_LEAVING) {  // until the button that ended it is up
+        if (answering() && SDL_GetTicks() - since < 2000) return true;
         seating = false;
         recompute_pad();
         LOG("[input] places: %d\n", seats_result);
@@ -383,18 +404,17 @@ static bool seats_run(bool here) {
     return false;
 }
 
-// Started by Koï (NX_LAUNCHER=1): the game rests while the player is elsewhere, as behind a Switch's HOME screen.
+// Started by Koï: the game rests while the player is elsewhere, as behind a Switch's HOME screen.
 extern void am_set_focus(int state);  // (services/am64.c)
 void menu_apply_window_requests(SDL_Window *w) {
-    static bool played, away, frozen;
+    (void)w;
+    static bool away, frozen;
     static uint64_t since;
-    bool here = w && SDL_GetWindowFlags(w) & SDL_WINDOW_INPUT_FOCUS;
-    if (seats_run(here)) return;
-    rumble_pads(launched() && !here);
-    if (!launched() || !w) return;
-    played |= here || SDL_GetTicks() > 20000;  // (opened while the player was elsewhere: rests too, once loaded)
-    if (played && away == here) {
-        away = !here;
+    if (seats_run()) return;
+    rumble_pads(koi_away);
+    if (away != koi_away) {
+        away = !away;
+        if (away) resting = true, recompute_pad();
         since = SDL_GetTicks();
         if (frozen) os_clock_thaw();
         frozen = false;
@@ -404,6 +424,7 @@ void menu_apply_window_requests(SDL_Window *w) {
         os_clock_freeze();
         frozen = true;
     }
+    if (resting && !away && !answering()) resting = false, recompute_pad();
 }
 void rt_window_icon(SDL_Window *w) { (void)w; }
 

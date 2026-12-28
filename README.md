@@ -2,7 +2,7 @@
 
 Un menu pour tes jeux Switch sur Mac, fait pour la télé et la manette. **[Le site](https://thomashbrnrd.github.io/koi/)** le montre, à essayer.
 
-Koï présente tes jeux, les installe, puis les lance en plein écran avec son propre moteur. Ce n'est pas un émulateur : le code du jeu tourne directement sur ton Mac.
+Koï présente tes jeux, les installe, puis les lance dans sa fenêtre avec son propre moteur. Ce n'est pas un émulateur : le code du jeu tourne directement sur ton Mac.
 
 ## Construire depuis les sources
 

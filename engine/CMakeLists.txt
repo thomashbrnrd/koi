@@ -200,7 +200,7 @@ if(NX_IOS)
     list(APPEND NX_LIBS "-framework Metal" "-framework QuartzCore" "-framework Foundation" "-framework UIKit"
          "-framework AudioToolbox" "-framework AVFAudio" "-framework GameController")
 elseif(APPLE)
-    list(APPEND NX_LIBS "-framework Metal" "-framework QuartzCore" "-framework Foundation" "-framework AppKit")
+    list(APPEND NX_LIBS "-framework Metal" "-framework QuartzCore" "-framework Foundation" "-framework AppKit" "-framework IOSurface")
 endif()
 # ---- nxshader: the shader translator (tools/nxshader: eden's shader_recompiler and nxnative's front end; the library
 # and nxxlate, the offline tool). Built once, in the shared tools' tree (build/hub/cmake: pipeline/build.py tools()),

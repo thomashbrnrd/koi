@@ -312,7 +312,8 @@ void backend_present(NvnTexture *t) {
         if (pw > 0 && ph > 0 && (g_mtl.layer.drawableSize.width != pw || g_mtl.layer.drawableSize.height != ph))
             g_mtl.layer.drawableSize = CGSizeMake(pw, ph);
         id<CAMetalDrawable> drawable = pw > 0 && ph > 0 ? [g_mtl.layer nextDrawable] : nil;
-        if (drawable) {
+        id<MTLTexture> image = g_mtl.layer ? drawable.texture : (id<MTLTexture>)front_shared_image(g_mtl.dev, pw, ph);
+        if (image) {
             double dw = pw, dh = ph;
             // render scale + placement in the window (nvn/output_scale.c); no GPU timer here (-1): dynamic resolution
             // goes by the frame time
@@ -326,15 +327,16 @@ void backend_present(NvnTexture *t) {
             g_present_rect[2] = (float)os.vw; g_present_rect[3] = (float)os.vh;
             memcpy(g_present_crop, crop, sizeof crop);
             MTLRenderPassDescriptor *rp = [MTLRenderPassDescriptor renderPassDescriptor];
-            rp.colorAttachments[0].texture = drawable.texture;
+            rp.colorAttachments[0].texture = image;
             rp.colorAttachments[0].loadAction = MTLLoadActionClear;
             rp.colorAttachments[0].clearColor = MTLClearColorMake(0, 0, 0, 1);
             rp.colorAttachments[0].storeAction = MTLStoreActionStore;
             id<MTLRenderCommandEncoder> e = [mtl_cmd() renderCommandEncoderWithDescriptor:rp];
             float p[8] = {renderer_origin_lower_left() ? 1.0f : 0.0f, 0, 0, 0, crop[0], crop[1], crop[2], crop[3]};
-            draw_image(e, b, g_mtl.layer.pixelFormat, (float)os.vx, (float)os.vy, (float)os.vw, (float)os.vh, p);
-            draw_flash(e, g_mtl.layer.pixelFormat, (float)os.vx, (float)os.vy, (float)os.vw, (float)os.vh, pw, ph);
+            draw_image(e, b, image.pixelFormat, (float)os.vx, (float)os.vy, (float)os.vw, (float)os.vh, p);
+            draw_flash(e, image.pixelFormat, (float)os.vx, (float)os.vy, (float)os.vw, (float)os.vh, pw, ph);
             [e endEncoding];
+            if (!drawable) [mtl_cmd() addCompletedHandler:^(id<MTLCommandBuffer> done) { front_shared_show(image); }];
             mtl_frame_present(drawable);
         } else {
             mtl_submit();
