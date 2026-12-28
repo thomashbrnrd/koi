@@ -28,11 +28,11 @@ On the same Mac, with the new engine. Sound and a real controller have not been 
 
 | Game | State | Still open |
 | --- | --- | --- |
-| Mario Kart 8 Deluxe | Playable: 59.9 fps over most of a race | End of race and results not seen; one kart drawn black once |
-| Zelda: Breath of the Wild 1.9.0 | Starts, in French; Link moves in the first room, 33 to 60 fps | Outdoors not reached; frame rate |
-| GRID Autosport | Intro movies and menus at about 60 fps, right colours | Stuck on the name screen; crashes on some starts, see below |
+| Mario Kart 8 Deluxe | Playable: a whole race, its results and the start of the next one, 60 fps for most of it | Slower views on battery (44 fps at worst); one kart drawn black once |
+| Zelda: Breath of the Wild 1.9.0 | Starts, in French; Link moves in the first room, 37 to 60 fps on mains power | Outdoors not reached; frame rate; memory grows (2.8 to 3.4 GB in two minutes) |
+| GRID Autosport | Intro movies and menus at about 60 fps, right colours; 18 two-minute sessions without a crash | Stuck on the name screen, so no race yet |
 | New Super Mario Bros. U Deluxe | Does not start: 32-bit game | Needs 32-bit support |
-| Fire Emblem Engage | Not tried | |
+| Fire Emblem Engage | Cannot be tried: our file holds only the update, not the game | The base game |
 
 Mario Kart 8 Deluxe, measured before the latest graphics and thread changes:
 
@@ -42,7 +42,19 @@ Mario Kart 8 Deluxe, measured before the latest graphics and thread changes:
 | New engine, direct | 59.9 fps | 66 % | 2.6 GB |
 | New engine, translated (the way PCs need) | 60.0 fps | 82 % | 2.7 GB |
 
-**To do before trusting these tables:** run Mario Kart and Zelda again with the current engine. The thread, texture copy and colour format changes made for GRID have only been run with GRID.
+All three games that start were run again on 2026-12-28 with the engine as it is now. The Mac was on battery in low power mode for these runs, which makes both the processor and the graphics about 1.7 times slower: compare frame rates only between runs made in the same conditions.
+
+## Preparing a game without Xcode
+
+Shown to work on Mario Kart, Zelda and GRID. Nothing is compiled for a game any more:
+
+1. **One engine for every game.** `nx.py nce <title> engine` builds `koi_engine` once, with no game in it. `nx.py nce <title> pack` rewrites the game's code into a folder, in about 4 seconds for a module of 20 MB. The engine reads that folder at start (`NX_GAME_PACK`).
+2. **Allowed by macOS.** The game's code goes into `MAP_JIT` memory at its fixed addresses. This works with the hardened runtime and the `allow-jit` entitlement.
+3. **Graphics effects (shaders) are translated during the game**, then compiled by macOS itself. No earlier run is needed to collect them. The result was byte for byte that of the offline tool on the 1,418 shaders of Mario Kart.
+
+The cost is one long wait the first time a big scene loads: about 20 to 25 seconds for a Mario Kart race or Zelda's first room. macOS keeps the result, and the next launches pause for 1 to 3 seconds. Drawings whose shader is not ready yet are skipped for a moment.
+
+Still needed on the Mac today: Python, for unpacking a game and rewriting its code. The engine also has to carry its libraries (SDL, SPIRV-Cross, codecs), signed with the app.
 
 ## What we fixed
 
@@ -52,18 +64,21 @@ Mario Kart 8 Deluxe, measured before the latest graphics and thread changes:
 - **Freeze at start (GRID, 2 starts in 8)**: a thread waiting on the clock held the only core another one could use. It now moves to a free core; 14 starts in 14 were fine afterwards.
 - **Wrong colours**: the BGR texture formats were numbered one too low, and copies into 3D textures ignored the depth plane.
 - **Intro movies**: the picture layout was not filled in for one form of the call, and the end marker was decoded as a picture.
+- **GRID crashed in its intro movies** (about one two-minute session in four): two mistakes in the game's own movie code, harmless with the console's timing. A sound buffer was too small for what was written into it, and a stream was read before its queue existed. Both are corrected in the game's code as it is prepared (`WORDS` in `games/grid/patches.py`; the translated build has only the first one).
+- **Zelda slowed down minute after minute**: a texture the game closes twice was filed twice, in a list that grew without end and was searched at every draw. It could also lose its picture when used again. The frame rate now stays level. The bug is in stonejing/nxnative too.
 - **On-screen keyboard inside a game**: a simple version accepts the suggested name, or "Koi" when there is none.
 
 ## Open problems
 
-1. **GRID, memory fault near the end of the intro movies** (about frame 575). It has stopped several starts, and the end-of-movie fix did not cure it: six short starts were fine, then the next one crashed. Cause unknown.
-2. **GRID, name screen**: the name is filled in, but no button works afterwards.
-3. **32-bit games**: seedds/nxnative translates them ahead of time. Its approach is the one to study; older versions of stonejing/nxnative also had some support.
-4. **Licence**: Koï is MIT. Shipping the GPL-3.0 shader part has consequences for how Koï is distributed, so this needs a decision before any release.
+1. **GRID, name screen**: the name is filled in, but no button works afterwards. Keeping the keyboard open longer, or closing it more slowly, changes nothing.
+2. **32-bit games**: seedds/nxnative translates them ahead of time. Its approach is the one to study; older versions of stonejing/nxnative also had some support.
+3. **Licence**: Koï is MIT. The shader translator, now needed inside the engine, is GPL-3.0. This has consequences for how Koï is distributed, so it needs a decision before any release.
+4. **Not tested**: sound, a real controller, sessions longer than a few minutes.
 
 ## Next steps
 
-1. Fix GRID's memory fault, then run every game again.
-2. Prepare a game in one click, without Xcode or any other tool to install.
-3. Replace seedds/nxnative in Koï, once the condition above is met.
-4. Windows.
+1. Decide on the licence.
+2. Finish one-click preparation: do without Python, compile shaders ahead during preparation, gather the libraries.
+3. Test sound and a controller, then compare again with seedds/nxnative on mains power.
+4. Replace seedds/nxnative in Koï, once the condition above is met.
+5. Windows.
