@@ -29,7 +29,7 @@ On the same Mac, with the new engine. Sound and a real controller have not been 
 | Game | State | Still open |
 | --- | --- | --- |
 | Mario Kart 8 Deluxe | Playable: a whole race, its results and the start of the next one, 60 fps for most of it | Slower views on battery (44 fps at worst); one kart drawn black once |
-| Zelda: Breath of the Wild 1.9.0 | Starts, in French; Link moves in the first room, 37 to 60 fps on mains power | Outdoors not reached; frame rate; memory grows (2.8 to 3.4 GB in two minutes) |
+| Zelda: Breath of the Wild 1.9.0 | Starts, in French; Link moves in the first room at about 57 fps on mains power (dips to 26 to 45) | Outdoors not reached; memory grows (2.8 to 3.4 GB in two minutes) |
 | GRID Autosport | Intro movies and menus at about 60 fps, right colours; 18 two-minute sessions without a crash | Stuck on the name screen, so no race yet |
 | New Super Mario Bros. U Deluxe | Does not start: 32-bit game | Needs 32-bit support |
 | Fire Emblem Engage | Cannot be tried: our file holds only the update, not the game | The base game |
@@ -43,6 +43,31 @@ Mario Kart 8 Deluxe, measured before the latest graphics and thread changes:
 | New engine, translated (the way PCs need) | 60.0 fps | 82 % | 2.7 GB |
 
 All three games that start were run again on 2026-12-28 with the engine as it is now. The Mac was on battery in low power mode for these runs, which makes both the processor and the graphics about 1.7 times slower: compare frame rates only between runs made in the same conditions.
+
+### Against the emulators
+
+Mario Kart 8 Deluxe 3.0.4, the title's demo race, one run each (the circuit is random, so this gives an order of magnitude):
+
+| | Frame rate | CPU (one core = 100 %) | Memory | Before the first race |
+| --- | --- | --- | --- | --- |
+| New engine | 60 fps | 52 % | 2.7 GB | one pause of 3 to 4 seconds |
+| Ryujinx 1.4.0 | 60 fps | 132 % | 7.9 GB | 6 min 30 of shader preparation |
+| Eden v0.2.1, almost empty cache | 1 to 60 fps | 200 to 300 % | 2.1 GB | freezes of 30 to 40 seconds, then a crash |
+
+## Overlapping the frames
+
+With `NX_ASYNC_SUBMIT=1` and `NX_ASYNC_FENCE=early`, the game prepares a frame while the graphics chip draws the one before. Zelda's `game.toml` asks for it; earlier measurements started the engine without that file, so without it.
+
+| Zelda, first room, about 3,380 draws a frame | Runs | Median |
+| --- | --- | --- |
+| Without overlap | 47.6, 52.6, 54.0 fps | 52.6 fps |
+| With overlap | 51.5, 57.0, 57.5, 58.5 fps | 57.3 fps |
+
+- **The mode was not safe on the Mac.** The Vulkan side copies what a draw reads; the Metal side lets the chip read the game's memory in place, and the game was already writing the next frame there. In Zelda, 6 % of the constants and 27 % of the storage buffers changed before they were read. The more aggressive `ahead` mode lost the fog this way.
+- **Now** data is copied until its pages have stayed unwritten for 4 frames; meshes are then read in place, and so is what the chip itself is writing. A trial check found nothing overwritten in 519,213 reads of Zelda and 126,989 of a Mario Kart race. One case remains possible: data still for a long time, then rewritten, can be wrong for one frame.
+- **Constant buffers**: the shader translator now records how much of each buffer a shader reads, so only that is copied. 93 % of Zelda's are known. One Zelda buffer of 64 KB is indexed by a vertex value and is still copied whole, about 15 MB a frame.
+- `ahead` gives the right picture now, but is no faster than `early`.
+- Mario Kart and GRID already hold 60 fps without overlap, so it stays off for them. Both were checked with it on: 60 fps, right picture (only the title screen for GRID).
 
 ## Preparing a game without Xcode
 
@@ -66,6 +91,7 @@ Still needed on the Mac today: Python, for unpacking a game and rewriting its co
 - **Intro movies**: the picture layout was not filled in for one form of the call, and the end marker was decoded as a picture.
 - **GRID crashed in its intro movies** (about one two-minute session in four): two mistakes in the game's own movie code, harmless with the console's timing. A sound buffer was too small for what was written into it, and a stream was read before its queue existed. Both are corrected in the game's code as it is prepared (`WORDS` in `games/grid/patches.py`; the translated build has only the first one).
 - **Zelda slowed down minute after minute**: a texture the game closes twice was filed twice, in a list that grew without end and was searched at every draw. It could also lose its picture when used again. The frame rate now stays level. The bug is in stonejing/nxnative too.
+- **Fences inside command lists were never signaled**: the wrong field of the record was read, on Metal and on Vulkan. Mario Kart stayed on its title screen when frames overlapped. The bug is in stonejing/nxnative too.
 - **On-screen keyboard inside a game**: a simple version accepts the suggested name, or "Koi" when there is none.
 
 ## Open problems
