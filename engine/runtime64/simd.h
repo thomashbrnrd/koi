@@ -224,6 +224,18 @@ SI int simd_fe_mode(uint64_t fpcr) {
 }
 SO float simd_d2s_slow(Cpu *c, double x);  // (simd_fp_slow.h)
 
+// A PC's processor flushes denormals by itself (MXCSR FTZ | DAZ): at a thread's first operation with FZ set, this turns it
+// on and hides FZ from the game's code, whose fast path then does the rest. Zelda sets FZ on every thread: each of its FP
+// instructions was a call here. (Results that only round up to the smallest normal are kept, where ARM flushes them)
+#if defined(SIMD_SLOW_DEFINE) && defined(__x86_64__)
+#define SIMD_HOST_FZ
+SI int simd_host_fz(Cpu *c) {
+    __builtin_ia32_ldmxcsr(__builtin_ia32_stmxcsr() | 0x8040u);
+    c->fpcr &= ~(uint64_t)FPCR_FZ;
+    return 1;
+}
+#endif
+
 #define F s
 #define T float
 #define U uint32_t

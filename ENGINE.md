@@ -189,6 +189,8 @@ Since then, Zelda's drawing thread, the one that sets the pace on a PC, went fro
 
 The hitches came from elsewhere: one of the game's threads gives up its turn up to 1,900 times a frame, and each time a less important thread was woken, only to be stopped again. As on the console, a turn is now given up only to threads as important (`kernel64.c`). On the same walk (30 s runs: four before, two after), 2 or 3 images in 1,690 come late instead of 6 to 10, P95 goes from 20.4 to 18.6 ms, and P99 from about 26.5 to 22-25 ms. What is left is that thread's own work, 14 to 26 ms in one go now and then.
 
+**Tiny numbers are now rounded to zero by the processor itself.** Zelda asks for it on every thread, and each of its floating-point calculations was a call into the engine to do it by hand. The first one now turns on the processor's own mode (`simd_host_fz` in `simd.h`), and the game's fast code does the rest, with nothing to install again. The game's main thread works 20 % less (46.8 to 37.6 % of a core, one profile of 18 s each). The hitches that remain have not clearly changed.
+
 Zelda draws its scenes at 1600x900, so its 4K is a scene of 3200x1800 shown at 3840x2160. Every image sent reached the screen.
 
 How it works:

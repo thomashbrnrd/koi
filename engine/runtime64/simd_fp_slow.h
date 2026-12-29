@@ -104,6 +104,9 @@ SO T FN(simd_slow)(Cpu *c, int op, T a, T b, T d) {
 // Out of line: inlined into every FP instruction it doubled the build of vector-heavy code.
 SO T FN(simd_fzop)(Cpu *c, int op, T a, T b, T d) {
     if (c->fpcr & FPCR_RM) return FN(simd_slow)(c, op, a, b, d);
+#ifdef SIMD_HOST_FZ
+    if (simd_host_fz(c)) return FN(op)(c, op, a, b, d);
+#endif
     a = FN(flush)(a), b = FN(flush)(b), d = FN(flush)(d);
     if (FMINMAX(op)) return FN(minmax)(c, op, a, b);
     T r = FCALC(op, a, b, d, K);
@@ -126,6 +129,9 @@ SO VT FN(simd_vslow)(Cpu *c, int op, VT a, VT b, VT d) {
 // the lanes through the scalar path
 SO VT FN(simd_vfzop)(Cpu *c, int op, VT a, VT b, VT d) {
     if (c->fpcr & FPCR_RM) return FN(simd_vslow)(c, op, a, b, d);
+#ifdef SIMD_HOST_FZ
+    if (simd_host_fz(c)) return FN(vop)(c, op, a, b, d);
+#endif
     a = FN(vflush)(a), b = FN(vflush)(b), d = FN(vflush)(d);
     VT r;
     if (FMINMAX(op)) {
