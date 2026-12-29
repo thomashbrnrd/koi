@@ -64,9 +64,6 @@ def compile_all(jobs, progress):
 def library(title, progress=lambda done: None):
     g = build.load_game(title)
     os.makedirs(g['gen'], exist_ok=True)
-    known = os.path.join(g['dir'], 'entries.txt')  # (functions only reached through a pointer, found by playing)
-    if os.path.exists(known) and not os.path.exists(os.path.join(g['gen'], 'entries.txt')):
-        shutil.copyfile(known, os.path.join(g['gen'], 'entries.txt'))
     build.gen(title)
     progress(0.1)
     obj = os.path.join(g['out'], 'obj')

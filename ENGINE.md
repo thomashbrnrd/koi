@@ -165,13 +165,13 @@ Tried on 2026-12-29 on one PC: Ryzen 5 5600, 16 GB, GeForce RTX 4060, Windows 11
 
 | | 1080p | 4K | First visit |
 | --- | --- | --- | --- |
-| Mario Kart 8 Deluxe, a race | 60 fps, 6.5 ms of work a frame | 60 fps | one stop of 0.5 s when a race loads |
+| Mario Kart 8 Deluxe, a race | 60 fps, 6.5 ms of work a frame | 60 fps | one stop of 0.3 to 0.9 s when a race loads |
 | Zelda 1.9.0, a walk on the Great Plateau | 51 to 60 fps, 13 to 16 ms | 57 to 60 fps, 14 ms (seen before) | stops of up to 0.3 s now and then |
 
 How it works:
 
 - **The game's code** cannot run on a PC as it is: `pipeline/ir.py` translates it to LLVM's language and compiles it, with the clang that comes with Koï, into one library per game, `game.dll`. `koi_engine.exe` is the same for every game. About 10 minutes on this PC, and up to 7 GB while it lasts; a try that stopped resumes where it was.
-- **Code only reached through a pointer** can escape the translator. A run writes what it missed in `missing_entries.txt`; what is known goes in `games/<title>/entries.txt`.
+- **Code only reached through a pointer** can escape the translator. The game then stops, and its address is in `run/missing_entries.txt`: `tools/gen.py` has to learn how to find it.
 - **The picture**: the engine draws in textures shared with Koï (`hub/nxhost.h`), which shows them under its page (`app/shell_win.cpp`).
 - **The effects** are built by the graphics driver, which takes time. The list of those a game needs, noted by playing on the Mac (`mtl_pipelines.bin`), is built as the game starts: 2,353 in 6 s for Mario Kart, during its title screen. Before, its first race started with 5 seconds at 3 fps.
 

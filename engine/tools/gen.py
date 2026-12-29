@@ -382,7 +382,8 @@ class Module:
         n, b = self.nso, self.base
         starts = set(self.fde_starts())
         for name, info, shndx, value, size in n.syms:
-            if shndx and (info & 0xF) == 2:
+            # (type 0: hand-written assembly names its functions without a type; at 0 is the module's header)
+            if shndx and value and (info & 0xF) in (0, 2):
                 starts.add(b + value)
         for off, typ, sym, add in n.relocs:
             if typ == R_AARCH64_RELATIVE:
