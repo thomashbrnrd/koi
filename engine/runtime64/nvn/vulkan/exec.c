@@ -2097,6 +2097,14 @@ static Prog *warm_prog(const WarmRec *r) {  // a program from its stages' keys, 
     return p;
 }
 
+static void warm_give(Prog *p) {
+    pthread_mutex_lock(&warm_lock);
+    uint32_t s = (uint32_t)(p->key ^ (p->key >> 29) ^ p->uses_tint) & (WARM_TAB - 1);
+    for (uint32_t k = 0; k < WARM_TAB && warm_tab[s].h; k++) s = (s + 1) & (WARM_TAB - 1);
+    if (!warm_tab[s].h) warm_tab[s].h = p->key, warm_tab[s].p = p;
+    pthread_mutex_unlock(&warm_lock);
+}
+
 static void known_pipelines(void);
 
 static void warm_thread(void *arg) {
@@ -2114,11 +2122,7 @@ static void warm_thread(void *arg) {
         if (!p) continue;
         compile_program(p);
         if (atomic_load(&p->state) != 1) continue;
-        pthread_mutex_lock(&warm_lock);
-        uint32_t s = (uint32_t)(p->key ^ (p->key >> 29) ^ p->uses_tint) & (WARM_TAB - 1);
-        for (uint32_t k = 0; k < WARM_TAB && warm_tab[s].h; k++) s = (s + 1) & (WARM_TAB - 1);
-        if (!warm_tab[s].h) warm_tab[s].h = p->key, warm_tab[s].p = p, made++;
-        pthread_mutex_unlock(&warm_lock);
+        warm_give(p), made++;
     }
     free(recs);
     LOG("[vk] programs made ahead: %d of %zu in %.0f ms\n", made, n, (SDL_GetTicksNS() - t0) / 1e6);
@@ -2519,7 +2523,7 @@ typedef struct {
 
 // state: 0 building, 1 ready, 2 failed. cache_only: build_pipeline only takes it from the pipeline cache (on the
 // translating thread, at the draw that first needs it) - else it stays 0 and goes to the background builders
-typedef struct { PipeKey k; uint64_t hash; VkPipeline pipe; _Atomic int state; bool cache_only; } Pipe;
+typedef struct { PipeKey k; uint64_t hash; VkPipeline pipe; _Atomic int state; bool cache_only; _Atomic bool taken; } Pipe;
 #define PIPE_TAB 8192
 static struct { uint64_t key; Pipe *pipe; } pipe_tab[PIPE_TAB];
 
@@ -2530,6 +2534,11 @@ static uint64_t hash_words(uint64_t h, const void *p, size_t n) {
     for (; n >= 8; n -= 8, b += 8) { uint64_t w; memcpy(&w, b, 8); h = (h ^ w) * 0x9E3779B97F4A7C15ull; h ^= h >> 29; }
     for (; n; n--, b++) { h = (h ^ *b) * 0x100000001B3ull; }
     return h ^ (h >> 32);
+}
+
+static uint64_t pipe_hash(const PipeKey *k) {
+    uint64_t h = hash_words(0xcbf29ce484222325ull, k, sizeof *k);
+    return h ? h : 1;
 }
 
 static uint64_t hmix(uint64_t h, const void *p, size_t n) {
@@ -2671,8 +2680,8 @@ static void build_pipeline(void *arg) {
 }
 
 // ---- known pipelines (mtl_pipelines.bin, which comes with a game): what earlier runs drew with, noted by the Metal back
-// end (metal/exec.m AheadRec: the same state but for its formats). Built once in the background, into the pipeline
-// cache: a first visit no longer stops for them. NX_VK_NO_KNOWN=1: off.
+// end (metal/exec.m AheadRec: the same state but for its formats). Built in the background as the game starts, and
+// handed to the draws: a first visit no longer stops for them. NX_VK_NO_KNOWN=1: off.
 typedef struct {
     uint64_t vk, fk, cs, prog, color[8], depth, stencil;
     uint32_t ncolor, samples, attr_fmt[32], attr_off[32], attr_bind[32], attr_mask, stride[17], divisor[17], used_streams;
@@ -2685,6 +2694,14 @@ static Pipe *known;
 static _Atomic size_t known_next, known_left;
 static size_t known_n;
 static uint64_t known_t0;
+static struct { uint64_t key; Pipe *pipe; } known_tab[PIPE_TAB];  // (by key, as pipe_tab; read once known_left is set)
+
+static Pipe *known_take(uint64_t ph) {
+    if (!atomic_load(&known_left)) return NULL;
+    for (uint32_t s = (uint32_t)(ph ^ (ph >> 29)) & (PIPE_TAB - 1); known_tab[s].key; s = (s + 1) & (PIPE_TAB - 1))
+        if (known_tab[s].key == ph) return known_tab[s].pipe;
+    return NULL;
+}
 
 static VkFormat known_format(uint64_t mtl) {
     switch (mtl) {
@@ -2743,15 +2760,14 @@ static void known_builder(void *arg) {
     os_thread_set_name("vk known pipelines");
     for (size_t i; (i = atomic_fetch_add(&known_next, 1)) < known_n;) {
         Pipe *p = &known[i];
-        p->cache_only = g_vk.cache_control;  // (there from an earlier run: no more to do, and not a new one to save)
-        build_pipeline(p);
-        p->cache_only = false;
-        if (atomic_load(&p->state) == 0) build_pipeline(p);
-        if (p->pipe) vkDestroyPipeline(g_vk.dev, p->pipe, NULL);  // (the draws take it from the cache)
-        if (atomic_fetch_sub(&known_left, 1) == 1) {
-            LOG("[vk] known pipelines: %zu in %.0f ms\n", known_n, (SDL_GetTicksNS() - known_t0) / 1e6);
-            free(known);
+        if (!atomic_exchange(&p->taken, true)) {  // (else a draw came first)
+            p->cache_only = g_vk.cache_control;  // (there from an earlier run: not a new one to save)
+            build_pipeline(p);
+            p->cache_only = false;
+            if (atomic_load(&p->state) == 0) build_pipeline(p);
         }
+        if (atomic_fetch_sub(&known_left, 1) == 2)  // (never 0 again: known_take)
+            LOG("[vk] known pipelines: %zu in %.0f ms\n", known_n, (SDL_GetTicksNS() - known_t0) / 1e6);
     }
 }
 
@@ -2773,7 +2789,12 @@ static void known_pipelines(void) {  // (the warm-up's thread)
             if (!progs[s].h) {
                 progs[s].h = h;
                 progs[s].p = warm_prog(&(WarmRec){.h = h, .vk = r.vk, .fk = r.fk});
-                if (progs[s].p) compile_program(progs[s].p);
+                if (progs[s].p) {
+                    int kind = r.color[0] == 113 || r.color[0] == 123;  // (whole numbers)
+                    progs[s].p->uses_tint = progs[s].p->fi && (progs[s].p->fi->out_mask & 7) && r.ncolor && r.color[0] && !kind;
+                    compile_program(progs[s].p);
+                    if (atomic_load(&progs[s].p->state) == 1) warm_give(progs[s].p);
+                }
             }
             if (!progs[s].p || atomic_load(&progs[s].p->state) != 1) continue;
             k.prog = progs[s].p;
@@ -2783,7 +2804,13 @@ static void known_pipelines(void) {  // (the warm-up's thread)
         }
     fclose(f);
     if (!known_n) return;
-    atomic_store(&known_left, known_n);
+    for (size_t i = 0; i < known_n && i < PIPE_TAB / 2; i++) {
+        uint64_t ph = pipe_hash(&known[i].k);
+        uint32_t s = (uint32_t)(ph ^ (ph >> 29)) & (PIPE_TAB - 1);
+        while (known_tab[s].key && known_tab[s].key != ph) s = (s + 1) & (PIPE_TAB - 1);
+        known_tab[s].key = ph, known_tab[s].pipe = &known[i];
+    }
+    atomic_store(&known_left, known_n + 1);
     int n = SDL_GetNumLogicalCPUCores() / 2;
     for (int i = 0; i < (n < 2 ? 2 : n); i++) os_thread_create(known_builder, NULL, 1 << 20);
 }
@@ -6705,7 +6732,7 @@ static void draw_(CmdRec *r, bool indexed) {
     memset(&k, 0, sizeof k);
     k.prog = pr;
     k.ncolor = pass_ncolor;
-    memcpy(k.color, pass_color, sizeof k.color);
+    memcpy(k.color, pass_color, k.ncolor * sizeof *k.color);  // (those past it: an earlier pass's)
     k.depth = pass_depth;
     k.stencil = pass_stencil;
     k.samples = pass_samples;
@@ -6752,26 +6779,26 @@ static void draw_(CmdRec *r, bool indexed) {
         LOG("[draw]   pipeline: samples %u a2c %d write mask %x out mask %x poly %02x %02x %02x %02x ms %02x %02x %02x %02x\n",
             k.samples, k.a2c, k.write_mask[0], pr->fi ? pr->fi->out_mask : 0, st.poly[0], st.poly[1], st.poly[2], st.poly[3],
             st.ms[0], st.ms[4], st.ms[8], st.ms[0xC]);
-    uint64_t ph = hash_words(0xcbf29ce484222325ull, &k, sizeof k);
-    if (!ph) ph = 1;
+    uint64_t ph = pipe_hash(&k);
     uint32_t pslot = (uint32_t)(ph ^ (ph >> 29)) & (PIPE_TAB - 1);
     while (pipe_tab[pslot].key && pipe_tab[pslot].key != ph) pslot = (pslot + 1) & (PIPE_TAB - 1);
     Pipe *pp = pipe_tab[pslot].pipe;
     if (!pp) {
-        pp = calloc(1, sizeof *pp);
-        pp->k = k;
+        pp = known_take(ph);
+        bool mine = !pp || !atomic_exchange(&pp->taken, true);  // (else built, or being built)
+        if (!pp) pp = calloc(1, sizeof *pp), pp->k = k;
         pipe_tab[pslot].key = ph;
         pipe_tab[pslot].pipe = pp;
         // From the pipeline cache at once where it is there (the driver answers in a fraction of a millisecond, or says
         // it would have to compile): such a pipeline went to the background builders like any other, and its draws were
         // skipped (or waited) meanwhile - totk entering the game: 741 draws skipped, 100 waited, a 243 ms frame, every
         // run, for pipelines the cache already held. Only what really compiles goes to the background now.
-        if (g_vk.cache_control && !sync_shaders() && atomic_load(&pr->state) == 1) {
+        if (mine && g_vk.cache_control && !sync_shaders() && atomic_load(&pr->state) == 1) {
             pp->cache_only = true;
             build_pipeline(pp);
             pp->cache_only = false;
         }
-        if (atomic_load(&pp->state) == 0) run_job(build_pipeline, pp);
+        if (mine && atomic_load(&pp->state) == 0) run_job(build_pipeline, pp);
     }
     if (must_wait) await_job(&pp->state, build_pipeline, pp);
     fc_cur_key = k;
