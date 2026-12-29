@@ -409,6 +409,7 @@ static bool seats_run(void) {
 
 // Started by Koï: the game rests while the player is elsewhere, as behind a Switch's HOME screen.
 extern void am_set_focus(int state);  // (services/am64.c)
+static _Atomic bool audio_rests;
 void menu_apply_window_requests(SDL_Window *w) {
     (void)w;
     static bool away, frozen;
@@ -420,12 +421,12 @@ void menu_apply_window_requests(SDL_Window *w) {
         if (away) resting = true, recompute_pad();
         since = SDL_GetTicks();
         if (frozen) os_clock_thaw();
-        frozen = false;
+        frozen = audio_rests = false;
         am_set_focus(away ? 3 : 1);
     }
     if (away && !frozen && SDL_GetTicks() - since > 300) {  // (time for the game to pause itself)
         os_clock_freeze();
-        frozen = true;
+        frozen = audio_rests = true;
     }
     if (resting && !away && !answering()) resting = false, recompute_pad();
 }
@@ -444,7 +445,7 @@ void front_save_image(const char *path, const uint8_t *rgba, uint32_t w, uint32_
 }
 
 // ---- audio: an SDL audio stream each
-struct FrontAudio { SDL_AudioStream *st; };
+struct FrontAudio { SDL_AudioStream *st; bool rests; };
 
 FrontAudio *front_audio_open(int rate, int channels, bool f32) {
     if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) {
@@ -470,7 +471,13 @@ bool front_audio_device(FrontAudio *a, int *rate, int *period_frames) {
     return true;
 }
 void front_audio_put(FrontAudio *a, const void *data, int bytes) { SDL_PutAudioStreamData(a->st, data, bytes); }
-int front_audio_queued(FrontAudio *a) { return SDL_GetAudioStreamQueued(a->st); }
+int front_audio_queued(FrontAudio *a) {
+    if (a->rests != audio_rests) {  // (here: the sound's own thread asks all the time, and waits while nothing is played)
+        a->rests = !a->rests;
+        a->rests ? SDL_PauseAudioStreamDevice(a->st) : SDL_ResumeAudioStreamDevice(a->st);
+    }
+    return SDL_GetAudioStreamQueued(a->st);
+}
 void front_audio_set_gain(FrontAudio *a, float g) { SDL_SetAudioStreamGain(a->st, g); }
 float front_audio_gain(FrontAudio *a) { return SDL_GetAudioStreamGain(a->st); }
 void front_audio_close(FrontAudio *a) {
