@@ -1,0 +1,23 @@
+{
+  "name": "koi-engine",
+  "version-string": "0",
+  "builtin-baseline": "9eec002df1cd109f8f104cd966a763daf9751489",
+  "dependencies": [
+    "sdl3",
+    "vulkan-loader",
+    "vulkan-headers",
+    "vulkan-memory-allocator",
+    "shaderc",
+    "spirv-headers",
+    "boost-container",
+    "boost-intrusive",
+    "boost-unordered",
+    "fmt",
+    "libvorbis",
+    "libogg",
+    "libvpx",
+    "zstd",
+    "openh264",
+    "faad2"
+  ]
+}

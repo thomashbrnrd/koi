@@ -1,0 +1,54 @@
+# The engine for Windows, a trial: it builds and starts, with no game. Publishes nothing.
+name: Moteur Windows
+on:
+  push:
+    branches: [windows]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: windows
+  cancel-in-progress: true
+
+jobs:
+  engine:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache/restore@v5
+        id: libraries
+        with:
+          path: ~/AppData/Local/vcpkg/archives
+          key: vcpkg-${{ hashFiles('engine/vcpkg.json') }}
+          restore-keys: vcpkg-
+      - name: Libraries
+        run: |
+          cd "$(cygpath "$VCPKG_INSTALLATION_ROOT")" && git fetch -q origin "$(jq -r '."builtin-baseline"' "$GITHUB_WORKSPACE/engine/vcpkg.json")"
+          cd "$GITHUB_WORKSPACE/engine" && vcpkg install --triplet x64-windows-release --x-install-root=build/vcpkg
+      - uses: actions/cache/save@v5  # here, not at the end: a build that fails keeps them too
+        if: steps.libraries.outputs.cache-hit != 'true'
+        with:
+          path: ~/AppData/Local/vcpkg/archives
+          key: vcpkg-${{ hashFiles('engine/vcpkg.json') }}
+      - name: Configure
+        run: |
+          cd engine && clang --version
+          cmake --preset default -B build/hub/cmake -DPython3_EXECUTABLE="$(cygpath -m "$(which python)")" -DNX_GAME= \
+            -DNX_VCPKG_INSTALLED="$(cygpath -m "$PWD")/build/vcpkg/x64-windows-release"
+      - name: Build
+        run: |
+          PATH="$(dirname "$(ls -d "/c/Program Files (x86)/Windows Kits/10/bin/"*/x64/rc.exe | tail -1)"):$PATH"  # Microsoft's linker calls it
+          cd engine && cmake --build build/hub/cmake --target nxshader nxxlate nxrt koi_engine -- -k 0
+      - name: Start
+        run: |
+          cd engine && cp build/vcpkg/x64-windows-release/bin/*.dll build/engine/
+          # Each one stops by itself, for want of a shader or of a game: these words are what is expected
+          build/hub/nxshader/nxxlate.exe > said.txt 2>&1 || true
+          NX_HEADLESS=1 timeout 60 build/engine/koi_engine.exe nowhere >> said.txt 2>&1 || true
+          cat said.txt
+          grep -q '^usage: nxxlate' said.txt
+          grep -q 'nn::init::Start not found' said.txt
