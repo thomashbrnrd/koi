@@ -128,7 +128,8 @@ static void prepare(const std::string& id) {
   const auto found = games.find(id);
   if (found == games.end()) return;
   if (!fs::exists(shell::resources() + "/engine")) return shell::script("koi.done(" + quoted(id) + ",12)");
-  std::vector<std::string> words = {shell::resources() + "/prepare.sh", shell::resources() + "/engine", shell::data(), id, keys.string()};
+  const std::string engine = shell::resources() + "/engine";
+  std::vector<std::string> words = {engine + "/bin/python", shell::resources() + "/prepare.py", engine, shell::data(), id, keys.string()};
   for (const fs::path& path : found->second.files) words.push_back(path.string());
   shell::start(
       words, [id](const std::string& line) { shell::script("koi.progress(" + quoted(id) + "," + quoted(line) + ")"); },

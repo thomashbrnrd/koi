@@ -7,7 +7,7 @@ app=../build/Koi.app/Contents
 rm -rf "$app"
 mkdir -p "$app/MacOS" "$app/Resources" ../build/Koi.iconset
 clang++ -std=c++20 -O2 -Wall -Wextra -fobjc-arc -mmacosx-version-min=15.0 main.cpp games.cpp aes.cpp shell_mac.mm -framework Cocoa -framework WebKit -framework GameController -framework IOSurface -framework QuartzCore -lz -o "$app/MacOS/Koi"
-cp -R web covers.txt prepare.sh "$app/Resources/"
+cp -R web covers.txt prepare.py "$app/Resources/"
 ../engine/build.sh "$PWD/$app/Resources/engine"
 swift icon.swift icon.svg ../build/Koi.iconset
 iconutil -c icns ../build/Koi.iconset -o "$app/Resources/Koi.icns"

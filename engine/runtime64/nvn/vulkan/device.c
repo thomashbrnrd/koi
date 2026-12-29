@@ -1074,6 +1074,7 @@ void ui_window_init(void) {
     // (the Vulkan thread after SDL's video: started before it, the two loaded their DLLs side by side - under the
     // loader lock, one after the other - and the instance took 400+ ms instead of 100: the game waited longer)
     if (!SDL_Init(SDL_INIT_VIDEO)) FATAL("SDL_Init: %s\n", SDL_GetError());
+    if (front_launched()) front_listen();
     if (!SDL_Vulkan_LoadLibrary(NULL)) FATAL("SDL_Vulkan_LoadLibrary: %s\n", SDL_GetError());  // (the instance extensions)
     OsThread vk_thread = os_thread_create(vk_device_thread, NULL, 1 << 20);
     boot_step("SDL_Init (video) + the Vulkan loader");

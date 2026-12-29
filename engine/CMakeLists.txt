@@ -267,10 +267,11 @@ if(NX_HAVE_NCE AND NOT NX_IOS AND NOT NX_GAME AND EXISTS ${NX_ROOT}/build/engine
     set_target_properties(koi_engine PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${NX_ROOT}/build/engine)
 endif()
 
-# Windows: no game runs yet. The translated games' runtime, linked with a game that holds nothing: shows that all of it builds and starts
-if(WIN32)
-    add_executable(koi_engine EXCLUDE_FROM_ALL ${NX_ROOT}/tools/no_game.c $<TARGET_OBJECTS:nxrt>)
+# Windows: the same, for games translated to its processor (pipeline/ir.py): exports.def is what their code calls
+if(WIN32 AND EXISTS ${NX_ROOT}/build/engine/exports.def)
+    add_executable(koi_engine EXCLUDE_FROM_ALL ${NX_ROOT}/runtime64/cpu_nce/pack/pack.c ${NX_ROOT}/build/engine/exports.def $<TARGET_OBJECTS:nxrt>)
     target_link_libraries(koi_engine PRIVATE nxrt_flags ${NX_LIBS} ${NX_CLANG_BUILTINS} user32 gdi32 shell32 advapi32 ole32 winmm)
     # (LINKER_TYPE: CMake takes lld with clang, and vcpkg's libvpx is made for Microsoft's linker alone)
-    set_target_properties(koi_engine PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${NX_ROOT}/build/engine LINKER_TYPE MSVC)
+    set_target_properties(koi_engine PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${NX_ROOT}/build/engine ARCHIVE_OUTPUT_DIRECTORY ${NX_ROOT}/build/engine
+                                                ENABLE_EXPORTS ON LINKER_TYPE MSVC)
 endif()

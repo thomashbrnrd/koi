@@ -408,7 +408,7 @@ def gen(title, force=False, quiet=False, trial=()):
             write_if_changed(stamp, was)
             return None
         cmd = [config.PYTHON, '-E', '-s', os.path.join(config.ROOT, 'pipeline', 'nxgen.py'), name,
-               module_path(g, name), hex(base), mdir, '--hle', hle_list, '--hle-check', '--entries', entries,
+               module_path(g, name), hex(base), mdir, '--hle', hle_list, '--entries', entries,
                '--c-functions', os.path.join(g['dir'], 'c_functions.txt'),
                '--abi-generic', os.path.join(g['dir'], 'abi_generic.txt')]
         if p_now:

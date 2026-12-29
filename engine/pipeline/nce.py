@@ -213,6 +213,18 @@ def engine():
     return os.path.join(out, 'koi_engine')
 
 
+def describe(g, fn_hashes):
+    """game.txt's lines on the game itself (its code: pack, ir.pack)"""
+    video = g.get('video', {})
+    scale = video.get('render_scale', 0)
+    textures = video.get('texture_pack', '')
+    text = [f'title {g.get("name", g["title"])}', f'root {g["root"]}', f'save {g.get("save", "save")}', f'version {build.display_version(g)}',
+            f'scale {({"match": -1, "dynamic": -2}.get(scale, scale))}', 'native {} {}'.format(*video.get('native', [1920, 1080])),
+            f'min_width {int(video.get("scale_min_width", 0))}', 'textures ' + (os.path.normpath(os.path.join(g['out'], textures)) if textures else '')]
+    text += [f'env {k} {v}' for k, v in (g.get('env') or {}).items() if k != 'NX_LANGUAGE']
+    return text + [f'hash {n} {h}' for n, h in sorted(fn_hashes.items())]
+
+
 def pack(title, quiet=False):
     g = build.load_game(title)
     os.makedirs(g['rundir'], exist_ok=True)
@@ -220,15 +232,9 @@ def pack(title, quiet=False):
     hle, _, _, fn_hashes = build.hle_select(g, mods)
     layouts = patch_modules(g, mods, hle, quiet)
     check_bases(mods, layouts)
-    src, out, video = nce_dir(g), os.path.join(g['out'], 'pack'), g.get('video', {})
+    src, out = nce_dir(g), os.path.join(g['out'], 'pack')
     os.makedirs(out, exist_ok=True)
-    scale = video.get('render_scale', 0)
-    textures = video.get('texture_pack', '')
-    text = [f'title {g.get("name", title)}', f'root {g["root"]}', f'save {g.get("save", "save")}', f'version {build.display_version(g)}',
-            f'scale {({"match": -1, "dynamic": -2}.get(scale, scale))}', 'native {} {}'.format(*video.get('native', [1920, 1080])),
-            f'min_width {int(video.get("scale_min_width", 0))}', 'textures ' + (os.path.normpath(os.path.join(g['out'], textures)) if textures else '')]
-    text += [f'env {k} {v}' for k, v in (g.get('env') or {}).items() if k != 'NX_LANGUAGE']
-    text += [f'hash {n} {h}' for n, h in sorted(fn_hashes.items())]
+    text = describe(g, fn_hashes)
     for name, base in mods:
         L = layouts[name]
         w_off = (L['text_end'] + PAGE - 1) & ~(PAGE - 1)
@@ -305,8 +311,10 @@ def watch(progress, step, share):
         t.join()
 
 
-# When each step of an installation starts and ends, of the whole (Mario Kart 8 Deluxe on an M-series Mac)
+# When each step of an installation starts and ends, of the whole (Mario Kart 8 Deluxe on an M-series Mac, on a 6-core PC)
 STEPS = {'unpack': (0, 0.35), 'translate': (0.35, 0.52), 'compile': (0.52, 1)}
+if os.name == 'nt':
+    STEPS = {'unpack': (0, 0.1), 'translate': (0.1, 0.2), 'compile': (0.2, 1)}
 
 
 def install(title_id, packages, new):
@@ -332,7 +340,11 @@ def install(title_id, packages, new):
     size = sum(os.path.getsize(p) for p in packages)
     with watch(progress, 'unpack', lambda: os.path.getsize(os.path.join(files + '.part', 'romfs.bin')) / size):
         new(title, packages)
-    prepare(title, progress)
+    if os.name == 'nt':
+        import ir
+        ir.prepare(title, progress)
+    else:
+        prepare(title, progress)
     g, game = build.load_game(title), os.path.join(config.HOME, 'game')
     shutil.rmtree(game, ignore_errors=True)
     os.makedirs(game)
