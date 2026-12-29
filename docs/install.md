@@ -37,6 +37,8 @@ On a 64-bit PC, download [Koï for Linux](https://github.com/{{ site.repository 
 
 Plug in your controller, or pair it in the Bluetooth settings of your computer. The bottom of the menu shows the controllers connected, up to four.
 
+**No controller yet?** We suggest the [8BitDo Pro 2](https://www.8bitdo.com/pro2), with grips, more comfortable for long games, or the [8BitDo SN30 Pro](https://www.8bitdo.com/sn30-pro-g-classic-or-sn30-pro-sn), small and easy to take along. Their buttons are placed as on the console, and both have a Home button.
+
 - **Who plays:** when a game asks, each player presses L and R together. The first one is player 1.
 - **Pause:** the Home button brings you back to Koï, and the game waits. From there, A resumes it and X closes it. Save in the game before you close it.
 
