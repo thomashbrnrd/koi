@@ -110,7 +110,7 @@ static int g_fstex_passes, g_fstex_draws;  // (the pass has every layer of its t
 static uint64_t g_pass_seq = 1, g_all_written;  // (passes begun, each after a full barrier; NX_VK_FEEDBACK=direct)
 static uint64_t g_last_submit_ns;  // (NX_VK_CHUNK_MS)
 static void occ_cmd_begin(VkCommandBuffer cb);   // (occlusion counters / conditional rendering, below)
-static void occ_pass_end(VkCommandBuffer cb);
+static void occ_pass_end(void);
 static bool occ_pass_records(void), occ_flush_records(void);  // (they would record something)
 static void occ_flush(VkCommandBuffer cb);
 
@@ -435,7 +435,7 @@ void vk_full_barrier(VkCommandBuffer cb) {
 // the queue to empty, so the order stays the one the translation chose.
 enum { RQ_CB, RQ_WRAP, RQ_BEGIN_RENDERING, RQ_END_RENDERING, RQ_BARRIER, RQ_PIPE, RQ_DT, RQ_DW, RQ_DOP, RQ_STEN, RQ_SFACE,
        RQ_BC, RQ_CULL, RQ_FF, RQ_TOPO, RQ_PRE, RQ_DBE, RQ_DB, RQ_VP, RQ_SC, RQ_SETS, RQ_PUSH, RQ_IB, RQ_VB2, RQ_VB, RQ_DRAW,
-       RQ_DRAWI, RQ_DRAWIND, RQ_DRAWMESH };
+       RQ_DRAWI, RQ_DRAWIND, RQ_DRAWMESH, RQ_CLEAR, RQ_QBEGIN, RQ_QEND };
 typedef struct { uint32_t op, size; } RqHdr;
 #define RQ_SIZE (64u << 20)
 static uint8_t *rq_buf;
@@ -500,6 +500,8 @@ typedef struct { VkBuffer b; VkDeviceSize o; VkIndexType t; } RqIb;
 typedef struct { uint32_t s; VkBuffer b; VkDeviceSize o, sz; } RqVb;
 typedef struct { uint32_t a, b, c, d; int32_t e; } RqDraw;
 typedef struct { VkCommandBuffer cb; } RqCb;
+typedef struct { VkClearAttachment a[2]; VkClearRect r; uint32_t n; } RqClear;
+typedef struct { VkQueryPool pool; uint32_t idx; } RqQuery;
 typedef struct { VkRenderingInfo ri; VkRenderingAttachmentInfo ca[8], da, sa; bool has_d, has_s; } RqBegin;
 
 static void rq_record(RqHdr *e);
@@ -618,6 +620,15 @@ static void rc_drawind(const RqInd *r) {
     if (!rq_on()) rq_drawind(vk_cmd(), r);
     else { RqInd *e = rq_push(RQ_DRAWIND, sizeof *e); *e = *r; rq_commit(); }
 }
+static void rc_clear(const RqClear *c) {
+    if (!rq_on()) vkCmdClearAttachments(vk_cmd(), c->n, c->a, 1, &c->r);
+    else { RqClear *e = rq_push(RQ_CLEAR, sizeof *e); *e = *c; rq_commit(); }
+}
+static void rq_qbegin(VkCommandBuffer cb, const RqQuery *q) {
+    vkCmdBeginQuery(cb, q->pool, q->idx, g_vk.occl_precise ? VK_QUERY_CONTROL_PRECISE_BIT : 0);
+}
+static void rc_qbegin(VkQueryPool p, uint32_t i) { if (!rq_on()) rq_qbegin(vk_cmd(), &(RqQuery){p, i}); else RQ_PUT(RQ_QBEGIN, RqQuery, p, i); }
+static void rc_qend(VkQueryPool p, uint32_t i) { if (!rq_on()) vkCmdEndQuery(vk_cmd(), p, i); else RQ_PUT(RQ_QEND, RqQuery, p, i); }
 static void rc_barrier(void) { if (!rq_on()) vk_full_barrier(vk_cmd()); else { rq_push(RQ_BARRIER, 0); rq_commit(); } }
 static void rc_end_rendering(void) { if (!rq_on()) vkCmdEndRendering(vk_cmd()); else { rq_push(RQ_END_RENDERING, 0); rq_commit(); } }
 static void rc_begin_rendering(const VkRenderingInfo *ri) {
@@ -714,6 +725,9 @@ static void rq_record(RqHdr *e) {  // (recorder)
     case RQ_DRAWI: { RqDraw *r = d; vkCmdDrawIndexed(cb, r->a, r->b, r->c, r->e, r->d); break; }
     case RQ_DRAWIND: rq_drawind(cb, d); break;
     case RQ_DRAWMESH: g_vk.draw_mesh(cb, ((RqDraw *)d)->a, 1, 1); break;
+    case RQ_CLEAR: { RqClear *c = d; vkCmdClearAttachments(cb, c->n, c->a, 1, &c->r); break; }
+    case RQ_QBEGIN: rq_qbegin(cb, d); break;
+    case RQ_QEND: vkCmdEndQuery(cb, ((RqQuery *)d)->pool, ((RqQuery *)d)->idx); break;
     }
 }
 static void rq_new_cb(VkCommandBuffer cb) { RQ_PUT(RQ_CB, RqCb, cb); }  // (the recorder records into it from now on)
@@ -1441,7 +1455,7 @@ static void vk_end_pass_at(int line) {
     if (gdraw_mapped_line) gdraw_mapped_line = line ? line : -1;
     if (!in_pass) { gdraw_flush(); return; }  // (a draw's placed storage buffers whose pass never began)
     if (prof && line < 4096) prof_end_line[line]++;
-    if (occ_pass_records()) occ_pass_end(vk_cmd());
+    if (occ_pass_records()) occ_pass_end();
     rc_end_rendering();
     in_pass = false;
     if (occ_flush_records()) occ_flush(vk_cmd());
@@ -1865,7 +1879,7 @@ static VkPipeline clear_pipeline(int index, int kind, uint32_t mask, bool depth,
 }
 
 static bool render_disabled, cond_cpu_off;  // (occlusion counters and conditional rendering, below)
-static void occ_cond_apply(VkCommandBuffer cb);
+static void occ_cond_apply(void);
 // A clear is rendering: SetRenderEnable(false) and a conditional apply to it as to draws (vkCmdClearAttachments and the
 // clear pipeline's draw are both subject to conditional rendering once it is begun). Luigi's Mansion 3 clears a shadow
 // map and draws its static geometry again only when the frame's flag says its cache is stale, else copies the cache in:
@@ -1875,15 +1889,16 @@ static void clear(int index, int kind, const void *color, uint32_t mask, bool de
                   uint32_t smask) {
     if (render_disabled || cond_cpu_off) return;
     begin_pass();
-    VkCommandBuffer cb = vk_cmd();
-    occ_cond_apply(cb);
+    (void)rq_cb();
+    occ_cond_apply();
     vp_sx = pass_sx; vp_sy = pass_sy; vp_ox = 0; vp_oy = 0;
     VkRect2D rect = scissor_rect();
     if (!rect.extent.width || !rect.extent.height) return;
     if (index >= 0 && (index >= (int)pass_ncolor || pass_color[index] == VK_FORMAT_UNDEFINED)) return;
     bool simple = (index < 0 || (mask & 0xF) == 0xF) && (!stencil || (smask & 0xFF) == 0xFF);
     if (simple) {
-        VkClearAttachment a[2];
+        RqClear c = {.r = {rect, 0, 1}};
+        VkClearAttachment *a = c.a;
         uint32_t n = 0;
         if (index >= 0) {
             a[n] = (VkClearAttachment){.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .colorAttachment = (uint32_t)index};
@@ -1892,12 +1907,13 @@ static void clear(int index, int kind, const void *color, uint32_t mask, bool de
         }
         VkImageAspectFlags dsa = (depth && pass_depth ? VK_IMAGE_ASPECT_DEPTH_BIT : 0) | (stencil && pass_stencil ? VK_IMAGE_ASPECT_STENCIL_BIT : 0);
         if (dsa) a[n++] = (VkClearAttachment){.aspectMask = dsa, .clearValue.depthStencil = {dval, sval}};
-        VkClearRect cr = {rect, 0, 1};
-        if (n) vkCmdClearAttachments(cb, n, a, 1, &cr);
+        c.n = n;
+        if (n) rc_clear(&c);
         return;
     }
     VkPipeline p = clear_pipeline(index, kind, mask, depth, stencil);
     if (!p) return;
+    VkCommandBuffer cb = vk_cmd();
     vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, p);
     ss_forget();  // (its own pipeline and state: the next draw sets everything again)
     dyn_defaults(cb);
@@ -3614,7 +3630,7 @@ static uint32_t cbuf_word(Cbufs *c, int k, uint32_t off) {  // the 32-bit word a
     return *(const uint32_t *)GP(r.addr + off);
 }
 
-static VkDescriptorBufferInfo cbuf_info(Cbufs *c, int k) {
+static VkDescriptorBufferInfo cbuf_info(Cbufs *c, int k, uint32_t read) {  // (read: the stage reads nothing past it)
     static const uint8_t zeros[256];
     int stage = c->stage;
     if (k == 0)
@@ -3633,7 +3649,7 @@ static VkDescriptorBufferInfo cbuf_info(Cbufs *c, int k) {
     if (k == 17 && !r.addr && st.program && st.program->stages[stage].native)
         return ubo_span(vk_transient_copy(st.push[stage == 5], PUSH_SIZE, 256), PUSH_SIZE);
     if (!r.addr) return ubo_span(vk_transient_copy(zeros, 256, 256), 256);
-    uint64_t size = r.size > 0x10000 ? 0x10000 : r.size;
+    uint64_t size = r.size > read ? read : r.size;
     if (size < 256) return ubo_span(UPK(UPK_UBO, guest_copy_pad(r.addr, size, 256)), 256);
     // snapshot: later CPU writes must not leak in. Shared by the draws of one submission binding the same range:
     // within a command list nothing writes guest memory (no inline UpdateUniformBuffer: that writes through below
@@ -4707,10 +4723,10 @@ static void occ_flush(VkCommandBuffer cb) {  // (outside a pass) the reports' va
     vk_full_barrier(cb);  // (before conditional draws and anything reading the reports)
 }
 
-static void occ_pass_end(VkCommandBuffer cb) {  // (inside the pass, just before it ends)
-    if (cond_have.on) { g_vk.end_cond(cb); cond_have.on = false; }
+static void occ_pass_end(void) {  // (inside the pass, just before it ends)
+    if (cond_have.on) { g_vk.end_cond(vk_cmd()); cond_have.on = false; }
     if (occ.active) {  // (the counter goes on past this pass: its value won't be whole)
-        vkCmdEndQuery(cb, oq[cur_sub].pool, occ.idx);
+        rc_qend(oq[cur_sub].pool, occ.idx);
         occ.active = false;
         occ.spanned = true;
     }
@@ -4724,19 +4740,20 @@ static bool occ_draw_records(void) {  // (occ_before_draw would record something
     return !(cond_have.on == cond_want.on && (!cond_want.on || (cond_have.buf == cond_want.buf && cond_have.off == cond_want.off &&
                                                                  cond_have.inv == cond_want.inv)));
 }
-static void occ_before_draw(VkCommandBuffer cb) {  // (inside the draw's pass)
+static void occ_before_draw(void) {  // (inside the draw's pass)
     OccQ *q = &oq[cur_sub];
     if (occ.pending && !occ.active && !occ.spanned && q->pool && q->n < OQ_MAX) {
         occ.idx = q->n++;
-        vkCmdBeginQuery(cb, q->pool, occ.idx, g_vk.occl_precise ? VK_QUERY_CONTROL_PRECISE_BIT : 0);
+        rc_qbegin(q->pool, occ.idx);
         occ.active = true;
     }
-    occ_cond_apply(cb);
+    occ_cond_apply();
 }
-static void occ_cond_apply(VkCommandBuffer cb) {  // (inside the pass) the conditional wanted, begun - for draws and clears
+static void occ_cond_apply(void) {  // (inside the pass) the conditional wanted, begun - for draws and clears
     bool same = cond_have.on == cond_want.on && (!cond_want.on || (cond_have.buf == cond_want.buf &&
                                                                     cond_have.off == cond_want.off && cond_have.inv == cond_want.inv));
     if (same) return;
+    VkCommandBuffer cb = vk_cmd();
     if (cond_have.on) { g_vk.end_cond(cb); cond_have.on = false; }
     if (cond_want.on) {
         VkConditionalRenderingBeginInfoEXT bi = {.sType = VK_STRUCTURE_TYPE_CONDITIONAL_RENDERING_BEGIN_INFO_EXT,
@@ -4749,7 +4766,7 @@ static void occ_cond_apply(VkCommandBuffer cb) {  // (inside the pass) the condi
 
 static void occ_reset(uint32_t type) {
     if (type != 1) return;  // (SAMPLES_PASSED; the others report what they did before)
-    if (occ.active) { vkCmdEndQuery(vk_cmd(), oq[cur_sub].pool, occ.idx); occ.active = false; }  // (its value unused)
+    if (occ.active) { rc_qend(oq[cur_sub].pool, occ.idx); occ.active = false; }  // (its value unused)
     occ.pending = true;
     occ.spanned = false;
 }
@@ -4757,12 +4774,12 @@ static void occ_reset(uint32_t type) {
 static uint32_t orep_slot(uint64_t addr) { return (uint32_t)((addr >> 4) * 0x9E3779B97F4A7C15ull >> 54) & (OREP - 1); }
 
 static void occ_report(uint64_t addr, uint64_t *out) {  // ReportCounter(SAMPLES_PASSED, addr)
-    VkCommandBuffer cb = vk_cmd();  // (first: may begin the buffer, which resets the pool)
+    (void)rq_cb();  // (first: may begin the buffer, which resets the pool)
     OccQ *q = &oq[cur_sub];
     if (!q->pool || q->n >= OQ_MAX || occ_ncopies >= OQ_MAX) return;
     OccCopy k = {.addr = addr, .fill = -1};
     if (occ.active) {
-        vkCmdEndQuery(cb, q->pool, occ.idx);
+        rc_qend(q->pool, occ.idx);
         occ.active = false;
         k.idx = occ.idx;
     } else {  // no draws since the reset: 0; spanning passes, or no reset seen: "visible"
@@ -4781,7 +4798,7 @@ static void occ_report(uint64_t addr, uint64_t *out) {  // ReportCounter(SAMPLES
     orep[h].seq = subs[cur_sub].seq;
     orep[h].idx = k.idx;
     orep[h].sub = cur_sub;
-    if (!in_pass) occ_flush(cb);
+    if (!in_pass) occ_flush(vk_cmd());
 }
 
 static bool orep_live(uint64_t addr, uint32_t *idx, int *sb) {  // a report made here to addr, its predicate still there
@@ -5401,7 +5418,7 @@ static VkDescriptorSet stage_set(Prog *p, uint32_t set, const NxStage *si, Cbufs
         n++;
     }
     for (int i = 0; si && i < si->ncbuf && n < MAX_BIND; i++, n++) {
-        bi[n] = cbuf_info(c, si->cbuf[i].slot);
+        bi[n] = cbuf_info(c, si->cbuf[i].slot, si->cbuf[i].size);
         w[n] = (VkWriteDescriptorSet){.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstSet = ds, .dstBinding = si->cbuf[i].binding,
                                       .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, .pBufferInfo = &bi[n]};
     }
@@ -7123,7 +7140,7 @@ static void draw_(CmdRec *r, bool indexed) {
     }
 
     if (prof) prof_vtx += SDL_GetTicksNS() - prof_t2_;
-    if (occ_draw_records()) occ_before_draw(vk_cmd());  // (a counter's query begins, a conditional applies)
+    if (occ_draw_records()) occ_before_draw();  // (a counter's query begins, a conditional applies)
     // ---- draw
     // Instanced draws with item spots among their instances (bushsanity: bushes are drawn in batches, each instance's
     // model matrix in vertex storage buffer 0, indexed by instance id): drawn as runs of instances, gold runs tinted

@@ -166,7 +166,7 @@ Tried on 2026-12-29 on one PC: Ryzen 5 5600, 16 GB, GeForce RTX 4060, Windows 11
 | | 1080p | 4K | First visit |
 | --- | --- | --- | --- |
 | Mario Kart 8 Deluxe, a race | 60 fps, 6.5 ms of work a frame | 60 fps | one stop of 0.3 to 0.9 s when a race loads |
-| Zelda 1.9.0, a walk on the Great Plateau | 51 to 60 fps, 13 to 16 ms | 57 to 60 fps, 14 ms (seen before) | stops of up to 0.3 s now and then |
+| Zelda 1.9.0, a walk on the Great Plateau | 58 to 60 fps, 12 to 15 ms | 57 to 60 fps, 14 ms (an earlier build) | stops of up to 0.3 s now and then |
 
 How it works:
 
