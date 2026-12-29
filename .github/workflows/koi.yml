@@ -101,6 +101,8 @@ jobs:
     needs: version
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    env:
+      KOI_VERSION: ${{ needs.version.outputs.number }}
     steps:
       - uses: actions/checkout@v7
       - run: |

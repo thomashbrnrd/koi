@@ -195,20 +195,61 @@ void shell::choose_folder(const std::vector<std::string>& words, std::function<v
                 }];
 }
 
-std::optional<std::string> shell::download(const std::string& address) {
+std::optional<std::string> shell::download(const std::string& address, const std::function<bool(double)>& told) {
   NSMutableURLRequest* request = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:text(address)]];
   request.timeoutInterval = 20;
   [request setValue:@"Mozilla/5.0" forHTTPHeaderField:@"User-Agent"];  // the default one names the app
   __block std::optional<std::string> bytes;
   dispatch_semaphore_t done = dispatch_semaphore_create(0);
-  [[NSURLSession.sharedSession dataTaskWithRequest:request
-                                 completionHandler:^(NSData* data, NSURLResponse* answer, NSError* error) {
-                                   if (!error && ((NSHTTPURLResponse*)answer).statusCode == 200)
-                                     bytes = std::string(static_cast<const char*>(data.bytes), data.length);
-                                   dispatch_semaphore_signal(done);
-                                 }] resume];
-  dispatch_semaphore_wait(done, DISPATCH_TIME_FOREVER);
+  NSURLSessionDataTask* get = [NSURLSession.sharedSession dataTaskWithRequest:request
+                                                            completionHandler:^(NSData* data, NSURLResponse* answer, NSError* error) {
+                                                              if (!error && ((NSHTTPURLResponse*)answer).statusCode == 200)
+                                                                bytes = std::string(static_cast<const char*>(data.bytes), data.length);
+                                                              dispatch_semaphore_signal(done);
+                                                            }];
+  [get resume];
+  while (dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 200 * NSEC_PER_MSEC)))
+    if (told && !told(std::max(0.0, get.progress.fractionCompleted))) [get cancel];
   return bytes;
+}
+
+void shell::open_site(const std::string& address) { [NSWorkspace.sharedWorkspace openURL:[NSURL URLWithString:text(address)]]; }
+
+static bool run_tool(NSString* tool, NSArray<NSString*>* words) {
+  NSTask* mine = [NSTask new];
+  mine.executableURL = [NSURL fileURLWithPath:tool];
+  mine.arguments = words;
+  mine.standardOutput = mine.standardError = NSFileHandle.fileHandleWithNullDevice;
+  if (![mine launchAndReturnError:nil]) return false;
+  [mine waitUntilExit];
+  return mine.terminationStatus == 0;
+}
+
+std::string shell::update_file() { return "Koi-Mac.dmg"; }
+
+bool shell::place_update(const std::string& file) {
+  @autoreleasepool {
+    NSFileManager* files = NSFileManager.defaultManager;
+    NSURL* app = NSBundle.mainBundle.bundleURL;
+    NSURL* fresh = [app.URLByDeletingLastPathComponent URLByAppendingPathComponent:@".Koi.new"];
+    NSString* open = text(file + ".open");
+    NSString* inside = [open stringByAppendingPathComponent:@"Koi.app"];
+    [files removeItemAtURL:fresh error:nil];
+    if (!run_tool(@"/usr/bin/hdiutil", @[ @"attach", text(file), @"-nobrowse", @"-readonly", @"-mountpoint", open ])) return false;
+    const bool whole = run_tool(@"/usr/bin/codesign", @[ @"--verify", @"--strict", inside ]) && [files copyItemAtPath:inside
+                                                                                                               toPath:fresh.path
+                                                                                                                error:nil];
+    run_tool(@"/usr/bin/hdiutil", @[ @"detach", @"-force", open ]);
+    if (!whole || ![files replaceItemAtURL:app withItemAtURL:fresh backupItemName:nil options:0 resultingItemURL:nil error:nil]) {
+      [files removeItemAtURL:fresh error:nil];
+      return false;
+    }
+    NSString* wait = [NSString stringWithFormat:@"while kill -0 %d 2>/dev/null; do sleep 0.1; done; open \"$0\"", getpid()];
+    return [NSTask launchedTaskWithExecutableURL:[NSURL fileURLWithPath:@"/bin/sh"]
+                                       arguments:@[ @"-c", wait, app.path ]
+                                           error:nil
+                              terminationHandler:nil];
+  }
 }
 
 // `line` for each one it prints, then `ended`; nil if it cannot start.

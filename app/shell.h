@@ -26,7 +26,14 @@ void play(const std::string& wave);                     // a short sound, as the
 void name_menu(const std::vector<std::string>& names);  // the system's menu: hide, full screen, quit
 void choose_folder(const std::vector<std::string>& words,
                    std::function<void(const std::string&)> chosen);  // words: what to do, the button; not called if the player gives up
-std::optional<std::string> download(const std::string& address);     // waits: not on the main thread
+// Waits: not on the main thread. told: the part done so far, 0 to 1, now and then; false gives up.
+std::optional<std::string> download(const std::string& address, const std::function<bool(double)>& told = {});
+void open_site(const std::string& address);  // in the browser
+
+// Koï's own update: the file given to players for this system ("": the player gets it from the site), and what puts it in place of
+// this Koï, to open once this one has quit. false: nothing has changed. Not on the main thread.
+std::string update_file();
+bool place_update(const std::string& file);
 
 // A game: the engine's program, run in `folder`. One at a time. Its picture is under the page, which shows it by being transparent.
 void open_game(const std::vector<std::string>& words, const std::string& folder, const std::map<std::string, std::string>& settings,

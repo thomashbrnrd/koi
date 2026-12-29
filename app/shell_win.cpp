@@ -289,14 +289,37 @@ void shell::choose_folder(const std::vector<std::string>& words, std::function<v
   if (SUCCEEDED(folder->GetDisplayName(SIGDN_FILESYSPATH, &path))) chosen(taken(path));
 }
 
-std::optional<std::string> shell::download(const std::string& address) {
+std::optional<std::string> shell::download(const std::string& address, const std::function<bool(double)>& told) {
   ComPtr<IStream> stream;
   if (FAILED(URLOpenBlockingStreamA(nullptr, address.c_str(), &stream, 0, nullptr))) return {};
+  STATSTG all = {};
+  stream->Stat(&all, STATFLAG_NONAME);
+  const double size = double(all.cbSize.QuadPart);
   std::string out;
   char some[65536];
   ULONG got = 0;
-  while (SUCCEEDED(stream->Read(some, sizeof some, &got)) && got) out.append(some, got);
+  while (SUCCEEDED(stream->Read(some, sizeof some, &got)) && got) {
+    out.append(some, got);
+    if (told && !told(size ? std::min(1.0, out.size() / size) : 0)) return {};
+  }
   return out;
+}
+
+void shell::open_site(const std::string& address) {
+  ShellExecuteW(window, L"open", wide(address).c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+}
+
+std::string shell::update_file() { return "Koi-Windows.exe"; }
+
+// The installer, with nothing to answer: it waits for this Koï to close, shows how far it is, then opens the new one (koi.iss).
+bool shell::place_update(const std::string& file) {
+  std::wstring line = L"\"" + wide(file) + L"\" /SILENT /SUPPRESSMSGBOXES /NOCANCEL /OPEN=" + std::to_wstring(GetCurrentProcessId());
+  STARTUPINFOW start = {sizeof start};
+  PROCESS_INFORMATION made = {};
+  if (!CreateProcessW(nullptr, line.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &start, &made)) return false;
+  CloseHandle(made.hThread);
+  CloseHandle(made.hProcess);
+  return true;
 }
 
 // ---- programs

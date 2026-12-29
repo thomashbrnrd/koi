@@ -23,6 +23,7 @@ cl /nologo /std:c++20 /utf-8 /EHsc /O2 /W3 /MT /D_CRT_SECURE_NO_WARNINGS /Fobuil
   build/win/webview2/build/native/x64/WebView2LoaderStatic.lib $zlib `
   d3d11.lib dcomp.lib dxgi.lib user32.lib gdi32.lib shell32.lib shlwapi.lib ole32.lib advapi32.lib urlmon.lib winmm.lib version.lib windowsapp.lib
 Copy-Item -Recurse -Force app/web, app/covers.txt, app/prepare.py build/Koi/
+if ($env:KOI_VERSION) { $env:KOI_VERSION | Set-Content -NoNewline build/Koi/version }
 engine/build.ps1 build/Koi/engine
 Set-Location "$PSScriptRoot/.."
 & "${env:ProgramFiles(x86)}/Inno Setup 6/ISCC.exe" /Qp "/DVersion=$version" app/windows/koi.iss

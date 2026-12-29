@@ -1,9 +1,13 @@
 // Koi: a window with the page of web/, which sends the messages answered here.
+#include <array>
+#include <atomic>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <iterator>
 #include <map>
+#include <memory>
 #include <numbers>
 #include <sstream>
 #include <thread>
@@ -169,6 +173,55 @@ static void play(const std::string& id) {
       [] { shell::script("koi.opened()"); }, heard, [] { shell::script("koi.ended()"); });
 }
 
+// ---- Koï's own updates, when the player asks for them
+
+static const std::string releases = "https://github.com/thomashbrnrd/koi/releases";
+static std::shared_ptr<std::atomic<bool>> updating;  // false once the player gives up
+
+static std::array<int, 3> numbers(const std::string& version) {
+  std::array<int, 3> n = {};
+  sscanf(version.c_str(), "%d.%d.%d", &n[0], &n[1], &n[2]);
+  return n;
+}
+
+// KOI_PRETEND=0.0.1 is an older one, to try an update. One built by hand has no version, and is left alone.
+static void look_for_update() {
+  const char* pretend = getenv("KOI_PRETEND");
+  const std::string mine = pretend ? pretend : load(shell::resources() + "/version").value_or("");
+  if (mine.empty()) return;
+  std::thread([mine] {
+    const std::string before = "/releases/tag/v";  // the latest comes first; the time, for a fresh answer
+    const std::string list = shell::download(releases + ".atom?" + std::to_string(time(nullptr))).value_or("");
+    const size_t at = list.find(before);
+    if (at == std::string::npos) return;
+    const size_t start = at + before.size();
+    const std::string latest = list.substr(start, list.find('"', start) - start);
+    if (numbers(latest) > numbers(mine)) shell::on_main([latest] { shell::script("koi.update(" + quoted(latest) + ")"); });
+  }).detach();
+}
+
+static void update(const std::string& version) {
+  if (shell::update_file().empty()) return shell::open_site(releases);
+  updating = std::make_shared<std::atomic<bool>>(true);
+  std::thread([version, wanted = updating] {
+    const std::string name = shell::update_file();
+    const auto bytes = shell::download(releases + "/download/v" + version + "/" + name, [last = -1, wanted](double done) mutable {
+      if (const int percent = int(100 * done); percent != last) {
+        last = percent;
+        if (*wanted) shell::on_main([percent] { shell::script("koi.updating(" + std::to_string(percent) + ")"); });
+      }
+      return wanted->load();
+    });
+    const fs::path file = fs::path(shell::data()) / "update" / name;
+    if (bytes) store(file, *bytes);
+    const bool placed = bytes && *wanted && shell::place_update(file.string());
+    shell::on_main([placed, wanted] {
+      if (placed) return shell::quit();
+      if (*wanted) shell::script("koi.updating(-1)");
+    });
+  }).detach();
+}
+
 static std::vector<std::string> lines(const std::string& text) {
   std::vector<std::string> all;
   std::istringstream in(text);
@@ -196,6 +249,9 @@ static void message(const std::string& text) {
   if (name == "ready") {
     shell::script("koi.start(" + quoted(load(kept).value_or("")) + ")");
     tell_pads();
+    std::error_code error;
+    fs::remove_all(fs::path(shell::data()) / "update", error);  // the one that has just been put in place
+    look_for_update();
   } else if (name == "save") {
     store(kept, rest);
   } else if (name == "choose-folder") {
@@ -236,6 +292,12 @@ static void message(const std::string& text) {
   } else if (name == "sound") {
     double from = 0, to = 0, time = 0;
     if (std::istringstream(rest) >> from >> to >> time) shell::play(wave(from, to, time));
+  } else if (name == "update") {
+    update(rest);
+  } else if (name == "update-stop") {
+    if (updating) *updating = false;
+  } else if (name == "site") {
+    shell::open_site(releases);
   } else if (name == "quit") {
     shell::quit();
   }

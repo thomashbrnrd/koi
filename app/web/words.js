@@ -136,6 +136,22 @@ const words = {
     'more player needed': 'joueur manquant',
     'more players needed': 'joueurs manquants',
 
+    // Updates
+    'Update Koï': 'Mettre à jour',
+    'Updating Koï': 'Mise à jour de Koï',
+    'Koï {0} is available. It takes a minute, and your games and saves stay as they are.':
+      'Koï {0} est disponible. Cela prend une minute, et tes jeux et tes sauvegardes ne changent pas.',
+    Update: 'Mettre à jour',
+    'Close your game first, then update Koï.': 'Ferme d’abord ton jeu, puis mets Koï à jour.',
+    'Wait for the installation to end, then update Koï.': 'Attends la fin de l’installation, puis mets Koï à jour.',
+    'Koï will close, then open again by itself. Your games and saves stay as they are.':
+      'Koï va se fermer, puis se rouvrir tout seul. Tes jeux et tes sauvegardes ne changent pas.',
+    'Downloading {0}%': 'Téléchargement {0} %',
+    'Koï is about to open again': 'Koï va se rouvrir',
+    'Koï could not be updated. Check your internet connection, or get the new version from its site.':
+      'La mise à jour de Koï a échoué. Vérifie ta connexion à Internet, ou prends la nouvelle version sur son site.',
+    'Open its site': 'Ouvrir son site',
+
     // Questions
     Cancel: 'Annuler',
     'Got it': 'Compris',

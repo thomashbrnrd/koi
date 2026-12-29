@@ -29,6 +29,12 @@ The result stays in Koï's folder, ready to start.
 
 The two talk in short lines of text: "pause", "the Home button was pressed", "a game asks who is playing".
 
+## Updating Koï
+
+When it opens, Koï reads the list of its versions on GitHub. If there is a newer one, a button appears in the menu; nothing happens until you press it. Koï then downloads the new version, checks that it is whole, takes its place and opens again. Your games and saves are kept elsewhere, so they do not change.
+
+To try it, start Koï with `KOI_PRETEND=0.0.1`: it takes itself for an old version.
+
 ## What keeps a game smooth
 
 A game shows 60 images a second, so each one has to be ready in 16.7 thousandths of a second. Three ideas do most of the work:

@@ -138,7 +138,7 @@ void shell::choose_folder(const std::vector<std::string>& words, std::function<v
   g_object_unref(dialog);
 }
 
-std::optional<std::string> shell::download(const std::string& address) {
+std::optional<std::string> shell::download(const std::string& address, const std::function<bool(double)>&) {
   SoupSession* session = soup_session_new();
   SoupMessage* request = soup_message_new("GET", address.c_str());
   GBytes* bytes = soup_session_send_and_read(session, request, nullptr, nullptr);
@@ -153,6 +153,12 @@ std::optional<std::string> shell::download(const std::string& address) {
   g_object_unref(session);
   return out;
 }
+
+void shell::open_site(const std::string& address) { gtk_show_uri(GTK_WINDOW(window), address.c_str(), GDK_CURRENT_TIME); }
+
+// Flatpak keeps an app from replacing itself
+std::string shell::update_file() { return ""; }
+bool shell::place_update(const std::string&) { return false; }
 
 // The engine does not run games here yet: main.cpp says so before it gets to these
 void shell::open_game(const std::vector<std::string>&, const std::string&, const std::map<std::string, std::string>&, std::function<void()>,

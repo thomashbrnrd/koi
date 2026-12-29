@@ -41,7 +41,8 @@ let folders = [],
   pads = [],
   seats = { min: 1, max: 4, names: [] },
   next = null,
-  opening = false;
+  opening = false,
+  latest = null;
 const playing = () => !$('#play').hidden;
 const game = id => games.find(g => g.id === id);
 // g.prep : absent, le jeu est prêt ; -1, il reste à le préparer ; sinon, où en est la préparation
@@ -171,6 +172,13 @@ const screens = {
     `<div class="list">${settings.map((s, i) => `<button class="line" data-k="s-${i}" data-act="set" data-i="${i}">${t(s.name)}<em>${t(s.values[s.at])}</em></button>`).join('')}<button class="line" data-k="s-full" data-act="full">${t('Full screen')}<em>${t(full ? 'Yes' : 'No')}</em></button>${folders.map((f, i) => `<button class="line" data-k="f-${i}" data-act="forget" data-i="${i}">${t('Game folder')}<em>${esc(f)}</em></button>`).join('')}</div>`,
     [],
   ],
+  update: () => [
+    t('Updating Koï'),
+    `<div class="list"><h3>${t('Almost ready')}</h3><p class="lead">${t('Koï will close, then open again by itself. Your games and saves stay as they are.')}</p>
+      <p id="updating">${t('Downloading {0}%', 0)}</p><div class="progress"><i style="width:0"></i></div>
+      <button class="main" data-k="u1" data-act="back">${t('Cancel')}</button></div>`,
+    [],
+  ],
   step: 0,
 };
 // Les manettes connectées, chacune avec ses voyants : autant d'allumés que le numéro du joueur
@@ -204,7 +212,7 @@ function draw() {
   caption();
 }
 const active = () => (answer ? $('#ask') : layer ? $('#layer') : $('#home'));
-const targets = () => [...active().querySelectorAll('[data-k]')];
+const targets = () => [...active().querySelectorAll('[data-k]:not([hidden])')];
 const find = key =>
   targets().find(e => e.dataset.k === key) ??
   (active() === $('#home') ? (targets().find(e => e.dataset.k === lastTile) ?? $('#row').firstElementChild) : targets()[0]);
@@ -377,6 +385,14 @@ const acts = {
     home();
   },
   me: () => ask(t('Soon, you will choose the player here, each with their own saves.'), t('Got it')),
+  update: () =>
+    running || queue.length
+      ? ask(t(running ? 'Close your game first, then update Koï.' : 'Wait for the installation to end, then update Koï.'), t('Got it'))
+      : ask(t('Koï {0} is available. It takes a minute, and your games and saves stay as they are.', latest), t('Update'), () => {
+          if (navigator.userAgent.includes('Linux')) return send('site'); // Flatpak keeps an app from replacing itself
+          show('update');
+          send('update', latest);
+        }),
   quit: () =>
     ask(t(queue.length ? 'Quit Koï? The installation in progress will have to be started again.' : 'Quit Koï?'), t('Quit'), () =>
       app ? send('quit') : ask(t('In the app, the window would close here.'), t('Got it')),
@@ -386,6 +402,7 @@ const acts = {
     if (answer) return answer(false);
     if (!layer) return;
     if (layer === 'seats') return tell('cancel');
+    if (layer === 'update') send('update-stop');
     leaveLayer();
   },
   seated: () => tell('ok'),
@@ -496,6 +513,23 @@ window.koi = {
     document.querySelectorAll(`img[src^="art/${id}"]`).forEach(i => {
       i.src = `art/${id}.jpg?hd`;
     });
+  },
+  update(version) {
+    latest = version;
+    $('[data-act=update]').hidden = false;
+  },
+  updating(percent) {
+    if (layer !== 'update') return;
+    if (percent < 0) {
+      leaveLayer();
+      return ask(
+        t('Koï could not be updated. Check your internet connection, or get the new version from its site.'),
+        t('Open its site'),
+        () => send('site'),
+      );
+    }
+    $('#updating').textContent = percent < 100 ? t('Downloading {0}%', percent) : t('Koï is about to open again');
+    $('#layer .progress i').style.width = percent + '%';
   },
   pads: showPads,
   // Le jeu demande qui joue. Il lit lui-même les manettes, et envoie « seats <min> <max> », puis un nom par joueur
