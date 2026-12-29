@@ -988,9 +988,10 @@ VkDescriptorSet vk_alloc_set(VkDescriptorSetLayout layout) {
 }
 
 // ================================================================== transient memory ring
-// 64 MB host-visible chunks (device-local when the GPU exposes resizable BAR); a chunk is reused once every
-// submission that allocated from it has completed.
-#define CHUNK_SIZE (64ull << 20)
+// 16 MB host-visible chunks (device-local when the GPU exposes resizable BAR); a chunk is reused once every
+// submission that allocated from it has completed, and given back after CHUNK_IDLE submissions without use (a loading's).
+#define CHUNK_SIZE (16ull << 20)
+#define CHUNK_IDLE 600
 typedef struct { VkBuffer buf; VmaAllocation mem; uint8_t *ptr; uint64_t size, used, seq; } Chunk;
 static Chunk *chunks;
 static int nchunks, active = -1;
@@ -1004,15 +1005,18 @@ static int new_chunk(uint64_t size) {
                                       VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT |
                                       VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT};
     VmaAllocationCreateInfo ai = {.usage = VMA_MEMORY_USAGE_AUTO,
-                                  .flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT};
+                                  .flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT |
+                                           VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT};  // (given back whole)
     if (getenv("NX_VK_RING_SYSMEM")) ai.usage = VMA_MEMORY_USAGE_AUTO_PREFER_HOST;  // (test: a GPU without resizable BAR)
     VmaAllocationInfo info;
     VK_CHECK(vmaCreateBuffer(g_vk.vma, &bi, &ai, &c->buf, &c->mem, &info));
     c->ptr = info.pMappedData;
     c->size = size;
-    if (!nchunks) {  // where the ring lives: device-local (resizable BAR) or system memory read across PCIe
+    static bool told;
+    if (!told) {  // where the ring lives: device-local (resizable BAR) or system memory read across PCIe
         VkMemoryPropertyFlags f;
         vmaGetMemoryTypeProperties(g_vk.vma, info.memoryType, &f);
+        told = true;
         LOG("[vk] transient ring: memory type %u (%s%s%s)\n", info.memoryType, f & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT ? "device-local " : "system memory ",
             f & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT ? "host-visible " : "", f & VK_MEMORY_PROPERTY_HOST_CACHED_BIT ? "cached" : "");
     }
@@ -1037,6 +1041,13 @@ VkSpan vk_transient(uint64_t size, uint64_t align) {
     }
     uint64_t done = vk_completed_seq();
     int pick = -1;
+    for (int i = 0; i < nchunks; i++)
+        if (i != active && chunks[i].seq + CHUNK_IDLE < done) {  // (one at a time)
+            vmaDestroyBuffer(g_vk.vma, chunks[i].buf, chunks[i].mem);
+            chunks[i] = chunks[--nchunks];
+            if (active == nchunks) active = i;
+            break;
+        }
     for (int i = 0; i < nchunks; i++)
         if (i != active && chunks[i].seq <= done && chunks[i].size >= size) { pick = i; break; }
     if (pick < 0) pick = new_chunk(size > CHUNK_SIZE ? size : CHUNK_SIZE);

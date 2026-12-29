@@ -193,6 +193,8 @@ The hitches came from elsewhere: one of the game's threads gives up its turn up 
 
 **Calls made through an address** (`rt_dispatch`) read one table for the whole game, a word per instruction, instead of a small cache per thread that often missed. They went from 8.8 to 3.6 % of that thread, now at 36.1 % of a core.
 
+**Video memory** was partly empty reserves: five 64 MB upload buffers kept from the first loading on, and a 256 MB block opened for a few images. The upload buffers are now 16 MB and given back when idle, the blocks 64 MB. Mario Kart went from 1,149 to 631 MB, Zelda from 924 to 725 MB, at the same pace.
+
 Zelda draws its scenes at 1600x900, so its 4K is a scene of 3200x1800 shown at 3840x2160. Every image sent reached the screen.
 
 How it works:
