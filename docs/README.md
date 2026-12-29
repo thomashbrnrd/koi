@@ -4,7 +4,7 @@ Koï brings the games you own together in a menu made for the TV and a controlle
 
 **[Download for Mac](https://github.com/thomashbrnrd/koi/releases/latest/download/Koi-Mac.dmg)** **[How to install](https://thomashbrnrd.github.io/koi/install.html)**
 
-*For Mac today: macOS 15 or later, on Apple silicon. On Windows and Linux, Koï opens and shows your games, but does not run them yet. No games included. Koï is at an early stage: Mario Kart 8 Deluxe is playable, [most other games are not yet](#games). The menus are in English or French.*
+*For Mac today: macOS 15 or later, on Apple silicon. On Windows and Linux, Koï opens and shows your games, but does not run them yet. No games included. Koï is at an early stage: one game is fully playable, [most others are not yet](#games). The menus are in English or French.*
 
 <picture><source srcset="images/koi-menu-dark.webp" media="(prefers-color-scheme: dark)"><img src="images/koi-menu.webp" alt="Koï's menu, with made-up games"></picture>
 
@@ -23,16 +23,13 @@ Koï brings the games you own together in a menu made for the TV and a controlle
 
 ## Games
 
-Mario Kart 8 Deluxe comes first, and is the game Koï is tested with. The others were tried with its engine to see how far they go.
+Few games work today:
 
-| Game | State | Details |
-| :-- | :-- | :-- |
-| Mario Kart 8 Deluxe | Playable | Whole races, with up to four players on a split screen |
-| Zelda: Breath of the Wild | Starts | The first room only; the outdoors have not been reached |
-| GRID Autosport | Menus | Stuck on the name screen, before the first race |
-| New Super Mario Bros. U Deluxe | Does not start | 32-bit games are not supported yet |
+- **One is fully playable:** a racing game, alone or with up to four players on a split screen.
+- **One is on its way:** a large adventure game runs from its opening to the outdoors, close to 60 frames per second on an M4. The rest has not been tried.
+- **The others** mostly stop before you can play, and 32-bit games do not start.
 
-Not supported yet in any game: add-on content, such as the Booster Course Pass, and motion controls.
+Not supported yet in any game: add-on content and motion controls.
 
 ## Before you start
 
@@ -45,7 +42,7 @@ Not supported yet in any game: add-on content, such as the Booster Course Pass, 
 
 Koï is not an emulator: a Switch game is ARM code, which an Apple silicon Mac can run directly. Koï prepares that code when you install the game, translates its graphics for Metal, and replaces the console's system.
 
-| Mario Kart 8 Deluxe | Koï | Ryujinx 1.4.0 |
+| The racing game | Koï | Ryujinx 1.4.0 |
 | :-- | --: | --: |
 | Frames per second | 60 | 60 |
 | Processor (one core = 100%) | 52% | 132% |

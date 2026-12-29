@@ -42,7 +42,7 @@ Plug in your controller, or pair it in the Bluetooth settings of your Mac. The b
 
 ## Good to know
 
-- **Which games work:** mostly Mario Kart 8 Deluxe, alone or with up to four players. [The list](./#games) says how far the others go.
+- **Which games work:** very few for now. [The games section](./#games) says how far Koï goes.
 - **Language:** Koï follows your system, in English or French, and so do the games that have it. The settings let you choose another.
 - **Resolution:** games run in 1080p. The settings also offer 1440p and 4K, which are sharper but slower.
 - **Updates:** Koï does not update itself: download the new version, as in step 1. [What each version brings](changelog.html).
