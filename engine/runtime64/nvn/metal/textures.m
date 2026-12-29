@@ -607,12 +607,19 @@ static void upload_texture(NvnTexture *t, TexBackend *b) {
     }
 }
 
+// A pitch-linear target the CPU can access starts from its storage (exec.m linear_rt_writeback keeps it up to date): BotW
+// makes its terrain tiles again and redraws only a strip of them, the rest came back zero (no grass around the player).
+static void linear_target_from_storage(NvnTexture *t, TexBackend *b) {
+    if (b->gpu_owned || b->uploaded || !(t->flags & 0x40) || !t->pool || (t->pool->flags & 1) || !(t->pool->flags & 6)) return;
+    b->wt_off = true;  // (its pages stay writable: the GPU's copies into write-protected ones were lost)
+    upload_texture(t, b);
+}
 TexBackend *mtl_tex(NvnTexture *t, bool for_render) {
     if (g_fc_on) fc_tex_use(t, for_render, t->backend && ((TexBackend *)t->backend)->gpu_owned);
     else if (g_fc_replay) fc_tex_seen(t, for_render, t->backend && ((TexBackend *)t->backend)->gpu_owned);  // (nx.py textures)
     TexBackend *b = tex_backend(t);
     if (b->pending_rgba) upload_pending(b);
-    if (for_render) { rt_promote(t, b); view_promote(t, b); b->gpu_owned = true; }
+    if (for_render) { linear_target_from_storage(t, b); rt_promote(t, b); view_promote(t, b); b->gpu_owned = true; }
     else if (!b->gpu_owned) upload_texture(t, b);
     return b;
 }
@@ -643,6 +650,7 @@ void mtl_tex_cap_set(NvnTexture *t, const MtlTexCap *c) {
 
 void renderer_mark_gpu_owned(NvnTexture *t) {
     TexBackend *b = tex_backend(t);
+    linear_target_from_storage(t, b);
     rt_promote(t, b);
     b->gpu_owned = true;
 }

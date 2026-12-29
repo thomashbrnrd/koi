@@ -884,8 +884,32 @@ static void defer_pass_clears(MTLStoreAction sa[9]) {
     }
 }
 
+// Pitch-linear targets in memory the CPU can read: what the pass drew goes back there, in the same submission (the
+// Vulkan backend's linear_rt_writeback tells why: the ground under the player's feet). NX_MTL_NO_LINEAR_WB=1: off.
+static void linear_rt_writeback(NvnTexture *t, uint32_t lv, uint32_t slice) {
+    static int off = -1;
+    if (off < 0) off = getenv("NX_MTL_NO_LINEAR_WB") != NULL;
+    TexBackend *b = t->backend;
+    const FormatInfo *fi = t->layout.fmt;
+    if (off || !t->pool || (t->pool->flags & 1) || !(t->pool->flags & 6) || !b || !fi || fi->bw != 1 || fi->bpb == 3 || !fi->bpb) return;
+    if (lv || t->depth > 1 || b->is_depth || b->samples > 1 || b->format != mtl_format(t->format) || b->width != t->width || b->height != t->height) return;
+    uint64_t row = t->stride ? t->stride : (uint64_t)t->width * fi->bpb, addr = t->addr + slice * tegra_layer_size(&t->layout), at;
+    if (!t->addr || row % fi->bpb || row < (uint64_t)t->width * fi->bpb) return;
+    uint64_t size = row * (t->height - 1) + (uint64_t)t->width * fi->bpb;
+    id<MTLBuffer> buf = mtl_guest_buffer(addr, size, &at);
+    if (!buf || at % fi->bpb) return;
+    gpu_wrote(addr, size);
+    [mtl_blit() copyFromTexture:b->tex sourceSlice:slice sourceLevel:0 sourceOrigin:MTLOriginMake(0, 0, 0) sourceSize:MTLSizeMake(t->width, t->height, 1)
+                       toBuffer:buf destinationOffset:at destinationBytesPerRow:row destinationBytesPerImage:row * t->height];
+}
+
 static void end_pass(void) {
     if (!pass_open) return;
+    struct { NvnTexture *t; uint32_t lv, slice; } back[8];
+    int nback = 0;
+    for (uint32_t i = 0; i < pass_ncolor && i < 8; i++)
+        if (pass_tex[i] && (pass_tex[i]->flags & 0x40) && pass_rp.colorAttachments[i].texture)
+            back[nback++] = (typeof(back[0])){pass_tex[i], (uint32_t)pass_rp.colorAttachments[i].level, (uint32_t)pass_rp.colorAttachments[i].slice};
     MTLStoreAction sa[9] = {0};
     if (!renc && tbdr_on()) {
         defer_pass_clears(sa);
@@ -935,6 +959,7 @@ static void end_pass(void) {
     [pass_rp release];
     pass_rp = nil;
     if (ran) block_targets_copy();
+    for (int i = 0; ran && i < nback; i++) linear_rt_writeback(back[i].t, back[i].lv, back[i].slice);
     for (int i = 0; i < 8; i++) block_rt[i].from = nil;
     if (fc_passes && ran && (fc_dump_pass() < 0 || fc_dump_pass() == (int)fc_pass_no)) pass_images();
     if (g_debug_frame && st.rt.ncolor && st.rt.color[0] && st.rt.color[0]->backend) {

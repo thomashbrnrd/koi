@@ -2,7 +2,7 @@
 
 What is known about this game: its state, its figures, what made it faster, and what was tried for nothing. What serves every game is in [ENGINE.md](../../../ENGINE.md). **Update it in the same commit as the change; date the figures and name the version.**
 
-*Last updated: 2026-12-29, after Koï 0.13.0, game version 1.9.0.*
+*Last updated: 2026-12-29, after Koï 0.13.1, game version 1.9.0.*
 
 ## State
 
@@ -10,7 +10,6 @@ From the opening to the Great Plateau, outdoors, in French, at the right speed a
 
 Still open:
 
-- **On the Mac the tall grass is missing, and the hero stands sunk to the knees** (seen with 0.10.0, 0.13.0 and later; right on the PC with the same save and inputs). The game does not ask for the grass: 3,149 draws in the first outdoor image, 3,863 on the PC. Both probably have one cause: around the hero, the ground is raised to the height of the grass where the game believes there is none. See "Tried for nothing".
 - Only the opening and the first outdoor area were tried: no village, no large forest, no fight, no add-on (they hold real files).
 - A slight crackle: about one small break per second, where two 5 ms blocks of sound meet. The game's own effect often comes back late, and old sound is played instead. Two short gaps as well in 98 seconds.
 - No motion control: motion puzzles should not be playable (not reached).
@@ -56,14 +55,17 @@ Against Ryujinx 1.4.0, the same day, 1080p, full screen, same save and inputs, c
 
 ### Mac
 
-M4, 16 GB, macOS 27.2, in a window of 1920x1080, on mains. The same walk as on the PC, 30 s, **without the tall grass** (above): it will cost something once it is back.
+M4, 16 GB, macOS 27.2, in a window of 1920x1080, on mains. The same walk as on the PC, 30 s. Up to 0.13.1 the tall grass was missing, which made the work lighter.
 
 | Version | Case | Mean | P95 | P99 | Longest | Above 25 ms |
 | --- | --- | --- | --- | --- | --- | --- |
 | 0.13.0 | 1080p | 60.0 fps | 17.8 ms | 18.2 ms | 34.0 ms | – |
 | 0.13.0 | 1440p | 58.3 fps | 19.7 ms | 24.0 ms | 104 ms | 14 |
 | 0.13.0 | 4K | 51.1 fps | 33.7 ms | 38.3 ms | – | about 260 |
-| own pixels read directly | 4K | 60.0 fps | 17.5 ms | 18.2 ms | 22.6 ms | 0 |
+| 0.13.1 (own pixels read directly) | 4K | 60.0 fps | 17.5 ms | 18.2 ms | 22.6 ms | 0 |
+| after 0.13.1, with the grass | 1080p | 60.0 fps | 17.7 ms | 18.2 ms | 19.3 ms | 0 |
+| after 0.13.1, with the grass | 1440p | 59.7 fps | 18.0 ms | 19.8 ms | 61.0 ms | 7 |
+| after 0.13.1, with the grass | 4K, the worse of two | 59.6 fps | 19.1 ms | 23.4 ms | 31.1 ms | 8 |
 
 0.10.0 at 1080p gave the same as 0.13.0. The first walk after an update makes the new effects: a few images of 40 to 85 ms, once.
 
@@ -87,6 +89,7 @@ Before: 60 fps at 1080p on a walk, 18 to 23 ms at worst, two frames near 50. Ove
 | The drawing thread (PC) | The two above, and nothing to search when the pipeline is the last draw's | 13.6 to 11.1 ms a frame |
 | Video memory (PC) | Empty reserves | 924 to 725 MB |
 | 51 fps in 4K (Mac) | The card was full. The ground's details read the colour and the normal of the very pixel they change: 23 full-screen copies a frame (5 of its 17 ms), each closing the pass. Apple's cards hand that pixel to the shader; `find_own_pixels` (`nvn/metal/exec.m`) proves on the shaders' text that no other is read. `NX_MTL_NO_FETCH=1` goes back | 51 to 60 fps; 200 to 158 passes. One captured image replayed both ways: 17 pixels of 8.3 million differ by more than 2 of 255 |
+| No tall grass, and the hero sunk to the knees (Mac) | The game draws its terrain and grass maps with the card and reads them with the processor. The Mac needed what the PC had: what is drawn goes back to memory (`linear_rt_writeback`), and a map made again starts from it (`linear_target_from_storage`), as only a strip of it is redrawn. Their pages must not be write-protected: the card's copies were lost, in silence, and the picture went black | the grass is there, some 500 more draws an image |
 | Freezes of 40 to 125 ms every second or two (Mac) | The lock of its job queue was free all along: each core's `ldaxr` broke the others' `stxr`. `patches.py` takes it with `casa`. 457 loops of that kind are in the game's code: only this one was seen to stall | gone |
 | Each draw (Mac) | Tables no shader read, ranges and dead textures gone through each time | 6.4 to 5.1 ms a frame standing still, 8.5 to 6.1 walking |
 | Slower minute after minute | A texture closed twice was filed twice, in a list searched at every draw. The bug is in stonejing/nxnative too | level |
@@ -108,12 +111,6 @@ For the frame of 30 ms every second (0.12.1):
 - **The engine's own list of threads, made each second** (`slow64.c`): removed in a trial, the rhythm stayed.
 - **Our `nvidia-smi`, called each second to read the card's load**: removed, the rhythm stayed.
 - What found it: a trace of who runs on each of the three cores (`cores.patch` and `cores.py`, in `tools/measure`). Its first version was full before the walk began, and showed nothing: check the time a trace covers.
-
-For the grass missing on the Mac (after 0.13.0):
-
-- **Copying the terrain maps back for the processor**, as the PC does (`linear_rt_writeback`): the same 50 pictures, right contents, no change. Nor when the game waits for the copy, or with nothing overlapped.
-- The game files (the same, byte for byte), the shaders missing from the pack (translated in time), indirect draws and counts of visible pixels (the game uses none here).
-- Next: the PC runs 20 compute shaders in that image, the Mac 17. What the game reads of their results.
 
 For the frame rate:
 
