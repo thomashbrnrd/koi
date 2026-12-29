@@ -77,7 +77,7 @@ The menu alone, `app/web/index.html`, also opens in a browser, with made-up game
 ## Contribute
 
 1. Turn on the check of commit messages: `git config core.hooksPath tools/hooks`.
-2. Lay out the code with `app/check.sh --fix` (it needs Node.js).
+2. Lay out the code with `app/check.sh --fix` (it needs Node.js and [uv](https://docs.astral.sh/uv/)).
 3. Write [conventional commits](https://www.conventionalcommits.org) in English, with their [gitmoji](https://gitmoji.dev). On `main`, a `feat`, a `fix` or a `perf` publishes a new version, and its text becomes the release note: write what a player will notice.
 
 Nothing from a game may enter the repository: no game, key or cover.

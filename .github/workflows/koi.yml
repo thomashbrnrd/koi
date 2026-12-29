@@ -1,4 +1,4 @@
-# Koï for macOS, Windows and Linux. Each push to main with a feat, fix or perf commit publishes the next version (app/cliff.toml), once all three are built.
+# Koï for macOS, Windows and Linux. Each push to main with a feat, fix or perf commit publishes the next version (app/cliff.toml), once the code is checked and all three are built.
 # On a pull request or another branch, it only builds; run by hand on main, it publishes again after a failure.
 # Do not push a change to this file while a version is being built: GitHub then refuses to publish it.
 name: Koï
@@ -32,6 +32,12 @@ jobs:
           if [ "$GITHUB_REF" = refs/heads/main ] && ! git rev-parse -q --verify "refs/tags/$next"; then echo "publish=yes" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/upload-artifact@v4
         with: { name: notes, path: notes.md }
+
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: pipx install uv && app/check.sh
 
   mac:
     needs: version
@@ -124,7 +130,7 @@ jobs:
         with: { name: linux, path: build/Koi-Linux.flatpak, if-no-files-found: error }
 
   publish:
-    needs: [version, mac, windows, linux]
+    needs: [version, check, mac, windows, linux]
     if: needs.version.outputs.publish
     runs-on: ubuntu-24.04
     permissions:
