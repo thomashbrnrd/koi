@@ -165,8 +165,8 @@ Tried on 2026-12-29 on one PC: Ryzen 5 5600, 16 GB, GeForce RTX 4060, Windows 11
 
 | | 1080p | 4K | First visit |
 | --- | --- | --- | --- |
-| Mario Kart 8 Deluxe, a race | 60 fps, 6.5 ms of work a frame | 60 fps | one stop of 0.3 to 0.9 s when a race loads |
-| Zelda 1.9.0, a walk on the Great Plateau | 58 to 60 fps, 12 to 15 ms | 57 to 60 fps, 14 ms (an earlier build) | stops of up to 0.3 s now and then |
+| Mario Kart 8 Deluxe, a race | 60 fps, 6 ms of work a frame | 60 fps | one stop of 0.3 to 0.9 s when a race loads |
+| Zelda 1.9.0, a walk on the Great Plateau | 56 to 60 fps, 13 to 16 ms | 58 to 60 fps, 13 to 14.5 ms | stops of up to 0.3 s now and then |
 
 How it works:
 
@@ -177,7 +177,9 @@ How it works:
 
 Its linker: vcpkg's libvpx only goes through Microsoft's, not LLVM's.
 
-Not tried: a real controller, sound by ear, more than one player, an AMD or Intel graphics card, unpacking a game's .nsp on Windows (the files came unpacked from the Mac).
+Checked in the installed app, from the .nsp files and `prod.keys` in a folder with accents: Mario Kart installs in 6 minutes, Zelda in 13 with the PC busy elsewhere; first start, race, pause, resume, close, save kept. Four players on the split screen, with controllers simulated below SDL: 60 fps at 1440p. The sound, recorded as the PC plays it: no gap and no click in 3 minutes, silence between two scenes aside.
+
+Not tried: a real controller, sound by ear, an AMD or Intel graphics card, any other PC.
 
 ## Next steps
 

@@ -22,7 +22,7 @@ Installing a game needs free space: about twice the size of the game, plus 5 GB.
 
 ## On Windows
 
-You need Windows 10 or 11, a processor from 2015 or later (with AVX2), and a graphics card with an up-to-date driver. This version is young: only one PC has been tried, with a GeForce RTX 4060.
+You need Windows 10 or 11, a processor from 2015 or later (with AVX2), and a graphics card with an up-to-date driver. This version is young: only one PC has been tried, with a GeForce RTX 4060, and not yet with a real controller.
 
 1. Download [Koï for Windows](https://github.com/{{ site.repository }}/releases/latest/download/Koi-Windows.exe) and open it. Windows warns you, because Koï is not signed: choose "More info", then "Run anyway".
 2. Then do as on a Mac, from step 3. Installing a game takes about twice its size, plus 8 GB.
