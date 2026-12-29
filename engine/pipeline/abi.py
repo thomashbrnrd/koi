@@ -32,6 +32,7 @@ a jump-table miss and an HLE'd function all follow AAPCS64; stores through point
 offset never hit a callee-saved save slot (only buggy code overwrites its own frame's register save area); a
 caller of an indirectly-called function does not read caller-saved registers after the call.
 """
+
 import re
 
 from lifter import bits
@@ -47,15 +48,17 @@ FORBID = XR(9, 18) | M(FLAGS)  # may not be read before written (not passed)
 GARB = XR(2, 18) | M(FLAGS)  # dead after a call
 CALL_KILL = XR(0, 18) | M(FLAGS, 30)
 ARG_USES = XR(0, 8) | XR(19, 30) | M(SP)  # what an AAPCS64 callee may read
-STRICT_USES = XR(19, 30) | M(SP)  # ... and what it reads for sure: arguments only if the caller set them
+STRICT_USES = XR(19, 30) | M(
+    SP
+)  # ... and what it reads for sure: arguments only if the caller set them
 RET_USES = M(0, 1)
 SVC_REGS = XR(0, 7)
 ALL = (1 << 33) - 1
 
-RE_XREF = re.compile(r'c->x\[(\d+)\](\s*(?:[-+|&^*/]|<<|>>)?=(?!=))?')
-RE_SPREF = re.compile(r'c->sp(\s*(?:[-+|&^*/]|<<|>>)?=(?!=))?')
-RE_FL_R = re.compile(r'COND_|\b(?:adc|sbc|adcs|sbcs)(?:32|64)\(|c->nzcv(?!\s*=[^=])')
-RE_FL_W = re.compile(r'c->nzcv\s*=[^=]|\b(?:adds|subs|adcs|sbcs|logic)(?:32|64)\(')
+RE_XREF = re.compile(r"c->x\[(\d+)\](\s*(?:[-+|&^*/]|<<|>>)?=(?!=))?")
+RE_SPREF = re.compile(r"c->sp(\s*(?:[-+|&^*/]|<<|>>)?=(?!=))?")
+RE_FL_R = re.compile(r"COND_|\b(?:adc|sbc|adcs|sbcs)(?:32|64)\(|c->nzcv(?!\s*=[^=])")
+RE_FL_W = re.compile(r"c->nzcv\s*=[^=]|\b(?:adds|subs|adcs|sbcs|logic)(?:32|64)\(")
 
 
 def c_use_def(code):
@@ -66,7 +69,7 @@ def c_use_def(code):
         op = m.group(2)
         if op is None:
             use |= r
-        elif op.strip() == '=':
+        elif op.strip() == "=":
             dfn |= r
         else:
             use |= r
@@ -75,12 +78,12 @@ def c_use_def(code):
         op = m.group(1)
         if op is None:
             use |= 1 << SP
-        elif op.strip() == '=':
+        elif op.strip() == "=":
             dfn |= 1 << SP
         else:
             use |= 1 << SP
             dfn |= 1 << SP
-    if 'rt_svc' in code:
+    if "rt_svc" in code:
         use |= SVC_REGS
         dfn |= SVC_REGS
     if RE_FL_R.search(code):
@@ -120,11 +123,11 @@ def sem_of(w):
         sf, op, S = w >> 31, (w >> 30) & 1, (w >> 29) & 1
         if sf and not S:
             imm = ((w >> 10) & 0xFFF) << (12 if (w >> 22) & 1 else 0)
-            return ('add', w & 31, (w >> 5) & 31, -imm if op else imm)
+            return ("add", w & 31, (w >> 5) & 31, -imm if op else imm)
         return None
     if (w & 0xFFE0FFE0) == 0xAA0003E0:  # orr xd, xzr, xm (mov)
         rd, rm = w & 31, (w >> 16) & 31
-        return ('mov', rd, rm) if rd != 31 else None
+        return ("mov", rd, rm) if rd != 31 else None
     if (w >> 25) & 1:
         return None  # (not a load or store)
     if ((w >> 27) & 7) == 0b101:  # load/store pair
@@ -140,8 +143,18 @@ def sem_of(w):
         scale = size if V else (8 if opc == 2 else 4)
         imm7 = (w >> 15) & 0x7F
         imm7 -= 128 if imm7 & 64 else 0
-        return ('pair', L, size, w & 31, (w >> 10) & 31, (w >> 5) & 31, imm7 * scale, mode in (1, 3), mode == 1,
-                not V and opc == 2)
+        return (
+            "pair",
+            L,
+            size,
+            w & 31,
+            (w >> 10) & 31,
+            (w >> 5) & 31,
+            imm7 * scale,
+            mode in (1, 3),
+            mode == 1,
+            not V and opc == 2,
+        )
     if ((w >> 27) & 7) == 0b111:  # load/store register
         size, V, opc = w >> 30, (w >> 26) & 1, (w >> 22) & 3
         rt, rn = w & 31, (w >> 5) & 31
@@ -155,12 +168,12 @@ def sem_of(w):
             return None  # prfm
         gpr64 = not V and size == 3 and opc < 2
         if (w >> 24) & 3 == 1:  # unsigned offset
-            return ('one', L, nb, rt, rn, ((w >> 10) & 0xFFF) * nb, False, False, gpr64)
+            return ("one", L, nb, rt, rn, ((w >> 10) & 0xFFF) * nb, False, False, gpr64)
         if (w >> 24) & 3 == 0 and not (w >> 21) & 1:
             kind = (w >> 10) & 3
             imm9 = (w >> 12) & 0x1FF
             imm9 -= 512 if imm9 & 256 else 0
-            return ('one', L, nb, rt, rn, imm9, kind in (1, 3), kind == 1, gpr64)
+            return ("one", L, nb, rt, rn, imm9, kind in (1, 3), kind == 1, gpr64)
         return None
     return None
 
@@ -181,7 +194,9 @@ class Analysis:
         self.strict = {}
         self.pres = {}
         self.callers = {}  # callee -> set of functions that call or tail-call it
-        self.bad_after = set()  # functions with a read of a garbage register after one of their calls
+        self.bad_after = (
+            set()
+        )  # functions with a read of a garbage register after one of their calls
         self.bad_callee = set()  # functions some caller reads garbage after
         self.reasons = {}
 
@@ -213,19 +228,19 @@ class Analysis:
         through an unresolved br), ('miss',) (a jump table's default), ('trap',)."""
         m = self.m
         end, labels, tables = self.entries[F]
-        if any(t == 'all' for t in tables.values()):
+        if any(t == "all" for t in tables.values()):
             return None
         leaders = set(labels) | {F}
         kinds = {}
         for a in range(F, end, 4):
             k = m.lift(a).kind
-            if k != 'op':
+            if k != "op":
                 kinds[a] = k
                 if a + 4 < end:
                     leaders.add(a + 4)
         order = sorted(x for x in leaders if F <= x < end)
         index = {s: i for i, s in enumerate(order)}
-        off_end = ('tail', end) if end < m.hi else ('trap',)
+        off_end = ("tail", end) if end < m.hi else ("trap",)
         blocks = []
         for i, s in enumerate(order):
             stop = order[i + 1] if i + 1 < len(order) else end
@@ -234,43 +249,49 @@ class Analysis:
             ins = m.lift(last) if k else None
             succ, exits, call = [], [], None
 
-            def go(t):
+            def go(t, exits=exits, succ=succ):
                 if F <= t < end:
                     succ.append(index[t])
                 else:
-                    exits.append(('tail', t) if m.in_text(t) else ('out',))
+                    exits.append(("tail", t) if m.in_text(t) else ("out",))
 
-            def fall():
+            def fall(stop=stop, exits=exits, succ=succ):
                 if stop < end:
                     succ.append(index[stop])
                 else:
                     exits.append(off_end)
 
-            if k is None or k == 'op':
+            if k is None or k == "op":
                 fall()
-            elif k == 'b':
+            elif k == "b":
                 go(ins.target)
-            elif k == 'bcond':
+            elif k == "bcond":
                 go(ins.target)
                 fall()
-            elif k in ('bl', 'blr'):
-                call = ('bl', ins.target) if k == 'bl' else ('blr', bits(m.word(last), 5, 5))
+            elif k in ("bl", "blr"):
+                call = (
+                    ("bl", ins.target)
+                    if k == "bl"
+                    else ("blr", bits(m.word(last), 5, 5))
+                )
                 if stop < end:
                     succ.append(index[stop])
                 else:  # (a call to a noreturn function, last in F: what follows is another function. If it
-                    exits.append(('trap',))  # really is F's continuation it fails preservation on its own, so
+                    exits.append(
+                        ("trap",)
+                    )  # really is F's continuation it fails preservation on its own, so
                     # F's fall-through into it takes the exact generic path in a64ir.)
-            elif k == 'br':
+            elif k == "br":
                 jt = tables.get(last)
                 if jt:
                     succ += [index[t] for t in sorted(set(jt))]
-                    exits.append(('miss',))
+                    exits.append(("miss",))
                 else:
-                    exits.append(('out',))
-            elif k == 'ret':
-                exits.append(('ret',))
+                    exits.append(("out",))
+            elif k == "ret":
+                exits.append(("ret",))
             else:
-                exits.append(('trap',))
+                exits.append(("trap",))
             blocks.append((s, stop, k, call, exits, succ))
         return blocks
 
@@ -283,11 +304,11 @@ class Analysis:
 
     def exit_uses(self, e, strict=False):
         kind = e[0]
-        if kind == 'ret':
+        if kind == "ret":
             return RET_USES
-        if kind == 'tail':
+        if kind == "tail":
             return self.callee_livein(e[1], strict)
-        if kind in ('out', 'miss'):
+        if kind in ("out", "miss"):
             return STRICT_USES if strict else ARG_USES
         return 0  # trap
 
@@ -295,7 +316,7 @@ class Analysis:
         """(livein of F, {call address: live after the call}). strict: a register counts as read only where some
         instruction really reads it (an AAPCS64 callee reads an argument register only if the caller wrote it) - the
         garbage check; the default over-approximates (what must be passed)."""
-        blocks, gk = fn['blocks'], fn['sgk' if strict else 'gk']
+        blocks, gk = fn["blocks"], fn["sgk" if strict else "gk"]
         n = len(blocks)
         live_in = [0] * n
         changed = True
@@ -303,7 +324,7 @@ class Analysis:
         while changed:
             changed = False
             for i in range(n - 1, -1, -1):
-                s, stop, k, call, exits, succ = blocks[i]
+                _s, stop, _k, call, exits, succ = blocks[i]
                 out = 0
                 for j in succ:
                     out |= live_in[j]
@@ -311,11 +332,14 @@ class Analysis:
                     out |= self.exit_uses(e, strict)
                 if call:
                     after_calls[stop - 4] = out
-                    if call[0] == 'bl':
-                        out = ((out & ~CALL_KILL) | self.callee_livein(call[1], strict)) & ~(1 << 30)
+                    if call[0] == "bl":
+                        out = (
+                            (out & ~CALL_KILL) | self.callee_livein(call[1], strict)
+                        ) & ~(1 << 30)
                     else:
-                        out = (((out & ~CALL_KILL) | (STRICT_USES if strict else ARG_USES)) & ~(1 << 30)
-                               | (1 << call[1]))
+                        out = (
+                            (out & ~CALL_KILL) | (STRICT_USES if strict else ARG_USES)
+                        ) & ~(1 << 30) | (1 << call[1])
                 gen, kill = gk[i]
                 v = (out & ~kill) | gen
                 if v != live_in[i]:
@@ -328,9 +352,14 @@ class Analysis:
         spills x0-x7 into its va_list save area whether or not they hold arguments."""
         u, d = self.use_def(a)
         s = self.sem(self.m.word(a))
-        if s and s[0] in ('pair', 'one') and not s[1] and not (self.m.word(a) >> 26) & 1:
-            data = (1 << s[3]) | ((1 << s[4]) if s[0] == 'pair' else 0)
-            base = 1 << s[5] if s[0] == 'pair' else 1 << s[4]
+        if (
+            s
+            and s[0] in ("pair", "one")
+            and not s[1]
+            and not (self.m.word(a) >> 26) & 1
+        ):
+            data = (1 << s[3]) | ((1 << s[4]) if s[0] == "pair" else 0)
+            base = 1 << s[5] if s[0] == "pair" else 1 << s[4]
             u &= ~(data & ~base)
         return u, d
 
@@ -345,13 +374,13 @@ class Analysis:
             hi = last if call else stop
             for a in range(hi - 4, s - 4, -4):
                 kk = self.m.lift(a).kind
-                if kk == 'op':
+                if kk == "op":
                     u, d = ud(a)
-                elif kk == 'bcond':
+                elif kk == "bcond":
                     u, d = self.bcond_use(a), 0
-                elif kk == 'br':
+                elif kk == "br":
                     u, d = 1 << bits(self.m.word(a), 5, 5), 0
-                elif kk == 'ret':
+                elif kk == "ret":
                     u, d = 0, 0
                 else:
                     u, d = 0, 0
@@ -374,7 +403,7 @@ class Analysis:
         return self.pres.get(t, KEEP)
 
     def preservation(self, F, fn):
-        blocks = fn['blocks']
+        blocks = fn["blocks"]
         n = len(blocks)
         init = [None] * 32
         for r in range(19, 31):
@@ -395,9 +424,9 @@ class Analysis:
                 return 0  # (no fixpoint in sight: give up on F)
             regs, slots = states[i]
             regs, slots = list(regs), dict(slots)
-            s, stop, k, call, exits, succ = blocks[i]
+            s, stop, _k, call, exits, succ = blocks[i]
             for a in range(s, stop - 4 if call else stop, 4):
-                if self.m.lift(a).kind == 'op':
+                if self.m.lift(a).kind == "op":
                     self.step(a, regs, slots)
             ok = 0
             for r in range(19, 31):
@@ -406,12 +435,15 @@ class Analysis:
             if regs[SP] == SBASE:
                 ok |= 1 << SP
             for e in exits if not call else ():
-                if e[0] == 'tail':
+                if e[0] == "tail":
                     result &= ok & self.callee_pres(e[1])
-                elif e[0] in ('ret', 'out'):  # (a jump table's default: a split-off part of F, see a64ir)
+                elif e[0] in (
+                    "ret",
+                    "out",
+                ):  # (a jump table's default: a split-off part of F, see a64ir)
                     result &= ok
             if call:
-                keep = self.callee_pres(call[1] if call[0] == 'bl' else None)
+                keep = self.callee_pres(call[1] if call[0] == "bl" else None)
                 for r in range(32):
                     if not keep >> r & 1:
                         regs[r] = None
@@ -423,9 +455,9 @@ class Analysis:
                 if regs[SP] == SBASE:
                     ok |= 1 << SP
                 for e in exits:
-                    if e[0] == 'tail':
+                    if e[0] == "tail":
                         result &= ok & self.callee_pres(e[1])
-                    elif e[0] in ('ret', 'out'):
+                    elif e[0] in ("ret", "out"):
                         result &= ok
             for j in succ:
                 st = states[j]
@@ -435,7 +467,11 @@ class Analysis:
                 else:
                     oregs, oslots = st
                     nregs = [x if x == y else None for x, y in zip(oregs, regs)]
-                    nslots = {kk: v for kk, v in oslots.items() if slots.get(kk, 0) == v and v is not None}
+                    nslots = {
+                        kk: v
+                        for kk, v in oslots.items()
+                        if slots.get(kk, 0) == v and v is not None
+                    }
                     nst = nregs != oregs or nslots != oslots
                     if nst:
                         states[j] = (nregs, nslots)
@@ -448,14 +484,14 @@ class Analysis:
         w = self.m.word(a)
         s = self.sem(w)
         if s is None:
-            u, d = self.use_def(a)
+            _u, d = self.use_def(a)
             if d:
                 for r in range(32):
                     if d >> r & 1:
                         regs[r] = None
             return
         op = s[0]
-        if op == 'add':
+        if op == "add":
             _, rd, rn, delta = s
             v = regs[rn]
             if v is not None and v >= SBASE - (1 << 30):
@@ -465,10 +501,10 @@ class Analysis:
             else:
                 regs[rd] = None
             return
-        if op == 'mov':
+        if op == "mov":
             regs[s[1]] = regs[s[2]] if s[2] != 31 else None
             return
-        if op == 'pair':
+        if op == "pair":
             _, L, size, rt, rt2, rn, off, wb, post, g64 = s
             base = regs[rn]
             stack = base is not None and base >= SBASE - (1 << 30)
@@ -518,19 +554,24 @@ class Analysis:
             if blocks is not None:
                 for s_, stop, k, call, exits, succ in blocks:
                     for e in exits:
-                        if e[0] == 'tail':
+                        if e[0] == "tail":
                             calls.add(e[1])
-                    if call and call[0] == 'bl' and m.in_text(call[1]):
+                    if call and call[0] == "bl" and m.in_text(call[1]):
                         calls.add(call[1])
                 for t in calls:
                     self.callers.setdefault(t, set()).add(F)
-                self.fns[F] = {'blocks': blocks, 'gk': self.block_gen_kill(blocks),
-                               'sgk': self.block_gen_kill(blocks, True)}
+                self.fns[F] = {
+                    "blocks": blocks,
+                    "gk": self.block_gen_kill(blocks),
+                    "sgk": self.block_gen_kill(blocks, True),
+                }
             else:
                 self.fns[F] = None
         # liveness summaries: least fixpoint
         for F in self.entries:
-            self.livein[F] = ARG_USES if self.fns[F] is None else 0  # ('all' tables: assumed AAPCS64)
+            self.livein[F] = (
+                ARG_USES if self.fns[F] is None else 0
+            )  # ('all' tables: assumed AAPCS64)
         work = [F for F in self.entries if self.fns[F] is not None]
         inq = set(work)
         while work:
@@ -545,7 +586,9 @@ class Analysis:
                     if self.fns.get(c) is not None and c not in inq:
                         work.append(c)
                         inq.add(c)
-        self.strict = {F: STRICT_USES if self.fns[F] is None else 0 for F in self.entries}
+        self.strict = {
+            F: STRICT_USES if self.fns[F] is None else 0 for F in self.entries
+        }
         work = [F for F in self.entries if self.fns[F] is not None]
         inq = set(work)
         while work:
@@ -568,7 +611,7 @@ class Analysis:
                 if live & GARB:
                     self.bad_after.add(F)
                     ins = m.lift(a)
-                    if ins.kind == 'bl' and m.in_text(ins.target):
+                    if ins.kind == "bl" and m.in_text(ins.target):
                         self.bad_callee.add(ins.target)
         # preservation summaries: greatest fixpoint
         for F in self.entries:
@@ -591,15 +634,15 @@ class Analysis:
         for F in sorted(self.cand):
             why = None
             if self.fns.get(F) is None:
-                why = 'computed branch'
+                why = "computed branch"
             elif self.pres[F] & KEEP != KEEP:
-                why = 'preservation'
+                why = "preservation"
             elif self.livein[F] & FORBID:
-                why = 'reads x9-x18/nzcv'
+                why = "reads x9-x18/nzcv"
             elif F in self.bad_after:
-                why = 'reads garbage after a call'
+                why = "reads garbage after a call"
             elif F in self.bad_callee:
-                why = 'a caller reads garbage after it'
+                why = "a caller reads garbage after it"
             if why:
                 self.reasons[why] = self.reasons.get(why, 0) + 1
             else:

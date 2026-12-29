@@ -24,6 +24,7 @@ Marks (runtime64/hle/*.c, the comment line above `void hle_<mangled>(Cpu *c)`):
     // HLE[toad,fe3h]: <mangled> [#...]     only in these titles; without hashes (the old form) by name alone
     // HLE-TODO: <mangled>                  a draft: compiled, not used
 """
+
 import bisect
 import glob
 import hashlib
@@ -33,12 +34,13 @@ import struct
 from dataclasses import dataclass, field
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-RT_HLE = os.path.join(ROOT, 'runtime64', 'hle')
-MARK = re.compile(r'^(\s*//\s*HLE(?:\[([\w,\s]+)\])?(-TODO)?:\s*)(\S+)(.*)$')
-HASH = re.compile(r'#?([0-9a-f]{16})\b')
+RT_HLE = os.path.join(ROOT, "runtime64", "hle")
+MARK = re.compile(r"^(\s*//\s*HLE(?:\[([\w,\s]+)\])?(-TODO)?:\s*)(\S+)(.*)$")
+HASH = re.compile(r"#?([0-9a-f]{16})\b")
 
 
 # ------------------------------------------------------------------ hashes
+
 
 class Hasher:
     """Body hashes of one module's named functions (an Nso from tools/nso.py)."""
@@ -63,7 +65,11 @@ class Hasher:
     def _got_names(self):
         if self._got is None:
             syms = self.nso.syms
-            self._got = {r_off: syms[sym][0] for r_off, typ, sym, add in self.nso.relocs if 0 < sym < len(syms)}
+            self._got = {
+                r_off: syms[sym][0]
+                for r_off, typ, sym, add in self.nso.relocs
+                if 0 < sym < len(syms)
+            }
         return self._got
 
     def target_name(self, t):
@@ -75,20 +81,28 @@ class Hasher:
             if t == s:
                 return nm
             if t < s + self.funcs[nm][1]:
-                return f'{nm}+{t - s:x}'
-        if self.text[0] <= t < self.text[1] - 12:  # a PLT stub: adrp x16; ldr x17, [x16, #n]; add x16; br x17
-            w = struct.unpack_from('<4I', self.img, t)
-            if w[0] & 0x9F00001F == 0x90000010 and w[1] & 0xFFC003FF == 0xF9400211 and w[3] == 0xD61F0220:
+                return f"{nm}+{t - s:x}"
+        if (
+            self.text[0] <= t < self.text[1] - 12
+        ):  # a PLT stub: adrp x16; ldr x17, [x16, #n]; add x16; br x17
+            w = struct.unpack_from("<4I", self.img, t)
+            if (
+                w[0] & 0x9F00001F == 0x90000010
+                and w[1] & 0xFFC003FF == 0xF9400211
+                and w[3] == 0xD61F0220
+            ):
                 imm = ((w[0] >> 29) & 3) | (((w[0] >> 5) & 0x7FFFF) << 2)
                 imm -= (1 << 21) if imm & (1 << 20) else 0
                 got = (t & ~0xFFF) + (imm << 12) + ((w[1] >> 10) & 0xFFF) * 8
-                return self._got_names().get(got, '?')
-        return '?'
+                return self._got_names().get(got, "?")
+        return "?"
 
     def span(self, off):
         """An assembly function without a size (memcmp, strcmp): up to the next named function, at most 4 KB."""
         i = bisect.bisect_right(self._starts, off)
-        end = min(self._starts[i] if i < len(self._starts) else self.text[1], self.text[1])
+        end = min(
+            self._starts[i] if i < len(self._starts) else self.text[1], self.text[1]
+        )
         return end - off if 4 <= end - off <= 4096 else 0
 
     def body_hash(self, nm):
@@ -112,15 +126,15 @@ def _sext(v, bits):
 def normalized_hash(img, off, size, target_name):
     words, tokens = normalize(img, off, size, target_name)
     h = hashlib.blake2b(digest_size=8)
-    h.update(struct.pack('<%dI' % len(words), *words))
-    h.update('\n'.join(tokens).encode())
+    h.update(struct.pack(f"<{len(words)}I", *words))
+    h.update("\n".join(tokens).encode())
     return h.hexdigest()
 
 
 def normalize(img, off, size, target_name):
     """(instruction words with link-dependent operands cleared, ['index:target name' of those that point out])."""
     n = size // 4
-    words = list(struct.unpack_from('<%dI' % n, img, off))
+    words = list(struct.unpack_from(f"<{n}I", img, off))
     end = off + 4 * n
     tokens = []
     adrp = {}  # register -> index of the ADRP that set it
@@ -130,24 +144,30 @@ def normalize(img, off, size, target_name):
         if off <= t < end:
             return
         words[i] &= keep_mask
-        tokens.append(f'{i}:{target_name(t)}')
+        tokens.append(f"{i}:{target_name(t)}")
 
     for i, w in enumerate(words):
         pc = off + 4 * i
         if w >> 26 in (0x05, 0x25):  # B, BL
             ext(i, pc + _sext(w & 0x3FFFFFF, 26) * 4, 0xFC000000)
-        elif w & 0xFF000010 == 0x54000000 or w & 0x7E000000 == 0x34000000:  # B.cond, CBZ/CBNZ
+        elif (
+            w & 0xFF000010 == 0x54000000 or w & 0x7E000000 == 0x34000000
+        ):  # B.cond, CBZ/CBNZ
             ext(i, pc + _sext((w >> 5) & 0x7FFFF, 19) * 4, 0xFF00001F)
         elif w & 0x7E000000 == 0x36000000:  # TBZ/TBNZ
             ext(i, pc + _sext((w >> 5) & 0x3FFF, 14) * 4, 0xFFF8001F)
         elif w & 0x9F000000 == 0x10000000:  # ADR
-            ext(i, pc + _sext(((w >> 5) & 0x7FFFF) << 2 | (w >> 29) & 3, 21), 0x9F00001F)
+            ext(
+                i, pc + _sext(((w >> 5) & 0x7FFFF) << 2 | (w >> 29) & 3, 21), 0x9F00001F
+            )
         elif w & 0x9F000000 == 0x90000000:  # ADRP
             words[i] = w & 0x9F00001F
             adrp[w & 31] = i
         elif w & 0x3B000000 == 0x18000000:  # LDR (literal)
             ext(i, pc + _sext((w >> 5) & 0x7FFFF, 19) * 4, 0xFF00001F)
-        elif w & 0x7F800000 == 0x11000000 or w & 0x3B000000 == 0x39000000:  # ADD (imm), LDR/STR (unsigned imm)
+        elif (
+            w & 0x7F800000 == 0x11000000 or w & 0x3B000000 == 0x39000000
+        ):  # ADD (imm), LDR/STR (unsigned imm)
             rn = (w >> 5) & 31
             if rn in adrp and i - adrp[rn] <= 16:
                 words[i] = w & 0xFFC003FF
@@ -156,13 +176,14 @@ def normalize(img, off, size, target_name):
 
 # ------------------------------------------------------------------ marks
 
+
 @dataclass
 class Mark:
     name: str
     titles: set | None  # None: every title
     todo: bool
     hashes: set = field(default_factory=set)  # verified body hashes
-    file: str = ''
+    file: str = ""
     line: int = 0
 
     def applies_to(self, title):
@@ -172,26 +193,38 @@ class Mark:
 def marks():
     """Every HLE mark in runtime64/hle/*.c."""
     out = []
-    for p in sorted(glob.glob(os.path.join(RT_HLE, '*.c'))):
-        with open(p, encoding='utf-8') as f:
+    for p in sorted(glob.glob(os.path.join(RT_HLE, "*.c"))):
+        with open(p, encoding="utf-8") as f:
             for i, line in enumerate(f, 1):
-                m = MARK.match(line.rstrip('\n'))
+                m = MARK.match(line.rstrip("\n"))
                 if m:
-                    titles = {t.strip() for t in m.group(2).split(',')} if m.group(2) else None
-                    out.append(Mark(m.group(4), titles, bool(m.group(3)), set(HASH.findall(m.group(5))),
-                                    os.path.relpath(p, ROOT), i))
+                    titles = (
+                        {t.strip() for t in m.group(2).split(",")}
+                        if m.group(2)
+                        else None
+                    )
+                    out.append(
+                        Mark(
+                            m.group(4),
+                            titles,
+                            bool(m.group(3)),
+                            set(HASH.findall(m.group(5))),
+                            os.path.relpath(p, ROOT),
+                            i,
+                        )
+                    )
     return out
 
 
-QUERY = re.compile(r'^\s*//\s*HLE-HASH:\s*(\S+)')
+QUERY = re.compile(r"^\s*//\s*HLE-HASH:\s*(\S+)")
 
 
 def queries():
     """Names whose body hashes the runtime asks for (`// HLE-HASH: <mangled>` anywhere in runtime64/): a host path
     that holds only for some versions of a guest function, chosen at run time (rt64.h rt_guest_fn_hash)."""
     out = set()
-    for p in glob.glob(os.path.join(ROOT, 'runtime64', '**', '*.[ch]'), recursive=True):
-        with open(p, encoding='utf-8', errors='replace') as f:
+    for p in glob.glob(os.path.join(ROOT, "runtime64", "**", "*.[ch]"), recursive=True):
+        with open(p, encoding="utf-8", errors="replace") as f:
             out |= {m.group(1) for line in f if (m := QUERY.match(line))}
     return out
 
@@ -204,15 +237,17 @@ def select(title, hasher, ms=None, trial=()):
         if not mk.applies_to(title) or mk.name not in hasher.funcs:
             continue
         h = hasher.body_hash(mk.name)
-        if mk.name in trial:
-            used[mk.name] = h
-        elif h and h in mk.hashes:
-            used[mk.name] = h
-        elif not mk.hashes and mk.titles is not None:  # (the old form: HLE[title] by name)
+        by_name = not mk.hashes and mk.titles is not None  # (the old form: HLE[title])
+        if mk.name in trial or (h and h in mk.hashes) or by_name:
             used[mk.name] = h
         else:
-            why = ('no size: no hash' if not h else
-                   'not verified yet' if not mk.hashes else 'different code: not verified for this hash')
+            why = (
+                "no size: no hash"
+                if not h
+                else "not verified yet"
+                if not mk.hashes
+                else "different code: not verified for this hash"
+            )
             cand.append((mk.name, h, why))
     return used, cand
 
@@ -220,13 +255,13 @@ def select(title, hasher, ms=None, trial=()):
 def add_hash(mark, h):
     """Record a verified hash in a mark's line (its file in runtime64/hle)."""
     p = os.path.join(ROOT, mark.file)
-    with open(p, encoding='utf-8') as f:
-        lines = f.read().split('\n')
+    with open(p, encoding="utf-8") as f:
+        lines = f.read().split("\n")
     m = MARK.match(lines[mark.line - 1])
     if not m or m.group(4) != mark.name:
-        raise SystemExit(f'{mark.file}:{mark.line}: the mark moved; run again')
+        raise SystemExit(f"{mark.file}:{mark.line}: the mark moved; run again")
     hs = list(dict.fromkeys(HASH.findall(m.group(5)) + [h]))
-    lines[mark.line - 1] = m.group(1) + mark.name + ' ' + ','.join('#' + x for x in hs)
-    with open(p, 'w', encoding='utf-8', newline='\n') as f:
-        f.write('\n'.join(lines))
+    lines[mark.line - 1] = m.group(1) + mark.name + " " + ",".join("#" + x for x in hs)
+    with open(p, "w", encoding="utf-8", newline="\n") as f:
+        f.write("\n".join(lines))
     mark.hashes.add(h)

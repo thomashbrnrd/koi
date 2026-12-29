@@ -19,11 +19,18 @@ Edges, from each function that is lifted (an HLE-replaced one has none: its body
 A function dropped wrongly is not in the address table: the first indirect branch to it stops with
 `FATAL: no function at X` and goes into missing_entries.txt, which the next build roots (nx.py run does that).
 """
+
 import bisect
 import os
 import re
+from pathlib import Path
 
-R_AARCH64_ABS64, R_AARCH64_GLOB_DAT, R_AARCH64_JUMP_SLOT, R_AARCH64_RELATIVE = 257, 1025, 1026, 1027
+R_AARCH64_ABS64, R_AARCH64_GLOB_DAT, R_AARCH64_JUMP_SLOT, R_AARCH64_RELATIVE = (
+    257,
+    1025,
+    1026,
+    1027,
+)
 DT_INIT, DT_FINI = 12, 13
 VERSION = 3  # (part of the keep hash: a module is lifted again when this changes)
 ADRP_WINDOW = 32  # (nxgen's function discovery looks 8 instructions ahead; wider here: a missed one is a FATAL)
@@ -33,10 +40,12 @@ def runtime_names(root):
     """Every string literal in runtime64/ that could be a symbol name (over-approximation: a name kept for nothing
     only keeps its function)."""
     names = set()
-    for d, _, fs in os.walk(os.path.join(root, 'runtime64')):
+    for d, _, fs in os.walk(os.path.join(root, "runtime64")):
         for f in fs:
-            if f.endswith(('.c', '.h', '.cpp', '.inc')):
-                src = open(os.path.join(d, f), encoding='utf-8', errors='replace').read()
+            if f.endswith((".c", ".h", ".cpp", ".inc")):
+                src = Path(os.path.join(d, f)).read_text(
+                    encoding="utf-8", errors="replace"
+                )
                 names.update(re.findall(r'"([A-Za-z_][A-Za-z0-9_.$]{2,})"', src))
     return names
 
@@ -47,18 +56,19 @@ def keep_names(root, nsos):
     for n in nsos:
         names.update(s[0] for s in n.imports())
     # NROs (nn::ro) link against any export at run time: nothing exported may go
-    if any(s[0].startswith('_ZN2nn2ro') for n in nsos for s in n.imports()):
+    if any(s[0].startswith("_ZN2nn2ro") for n in nsos for s in n.imports()):
         for n in nsos:
             names.update(s[0] for s in n.exports())
     # (the C++ personality routines: .eh_frame names them, through a pointer the relocations may not show)
-    names.update(s[0] for n in nsos for s in n.exports() if 'personality' in s[0])
+    names.update(s[0] for n in nsos for s in n.exports() if "personality" in s[0])
     return names
 
 
 def keep_hash(keep):
     """What a module was pruned with (stats.json `prune.keep_hash`): build.py lifts it again when this changes."""
     import hashlib
-    text = '\n'.join([f'v{VERSION}'] + sorted(keep))
+
+    text = "\n".join([f"v{VERSION}"] + sorted(keep))
     return hashlib.sha1(text.encode()).hexdigest()[:16]
 
 
@@ -91,11 +101,19 @@ def plt_targets(m):
     n, b = m.nso, m.base
     got = {}
     for off, typ, sym, add in n.relocs:
-        if typ in (R_AARCH64_JUMP_SLOT, R_AARCH64_GLOB_DAT) and 0 < sym < len(n.syms) and n.syms[sym][2]:
+        if (
+            typ in (R_AARCH64_JUMP_SLOT, R_AARCH64_GLOB_DAT)
+            and 0 < sym < len(n.syms)
+            and n.syms[sym][2]
+        ):
             got[b + off] = b + n.syms[sym][3]
     out, w = {}, m.words
     for i in range(len(w) - 3):
-        if w[i] & 0x9F00001F == 0x90000010 and w[i + 1] & 0xFFC003FF == 0xF9400211 and w[i + 3] == 0xD61F0220:
+        if (
+            w[i] & 0x9F00001F == 0x90000010
+            and w[i + 1] & 0xFFC003FF == 0xF9400211
+            and w[i + 3] == 0xD61F0220
+        ):
             pc = m.lo + 4 * i
             imm = ((w[i] >> 29) & 3) | (((w[i] >> 5) & 0x7FFFF) << 2)
             imm -= (1 << 21) if imm & (1 << 20) else 0
@@ -112,10 +130,14 @@ def data_roots(m):
     for off, typ, sym, add in n.relocs:
         if typ == R_AARCH64_RELATIVE:
             out.add(b + add)
-        elif typ in (R_AARCH64_ABS64, R_AARCH64_GLOB_DAT) and 0 < sym < len(n.syms) and n.syms[sym][2]:
+        elif (
+            typ in (R_AARCH64_ABS64, R_AARCH64_GLOB_DAT)
+            and 0 < sym < len(n.syms)
+            and n.syms[sym][2]
+        ):
             out.add(b + n.syms[sym][3] + add)
         elif typ == R_AARCH64_JUMP_SLOT and off + 8 <= len(n.image):
-            out.add(b + int.from_bytes(n.image[off:off + 8], 'little'))
+            out.add(b + int.from_bytes(n.image[off : off + 8], "little"))
     return {a for a in out if m.in_text(a)}
 
 
@@ -125,35 +147,48 @@ def live_functions(m, entries, scanned, extras, hle, keep, entry_points=()):
     of the replaced functions (no edges); keep: names that stay; entry_points: entries.txt addresses."""
     starts = sorted(entries)
     refs = code_refs(m)
-    for stub, t in plt_targets(m).items():  # (a PLT stub "computes" the function it jumps to)
+    for stub, t in plt_targets(
+        m
+    ).items():  # (a PLT stub "computes" the function it jumps to)
         refs.setdefault(stub + 12, t)
     ref_at = sorted(refs)
 
-    def owner(a):  # (the function an address falls in: a branch into the middle of one keeps the whole of it)
+    def owner(
+        a,
+    ):  # (the function an address falls in: a branch into the middle of one keeps the whole of it)
         k = bisect.bisect_right(starts, a) - 1
         return starts[k] if k >= 0 and a < entries[starts[k]][0] else None
 
     roots = {}
+
     def root(a, why):
         f = owner(a)
         if f is not None and f not in roots:
             roots[f] = why
+
     for a in data_roots(m):
-        root(a, 'data')
+        root(a, "data")
     for name, info, shndx, value, size in m.nso.syms:
         if shndx and (info & 0xF) == 2 and name in keep:
-            root(m.base + value, 'name')
-    root(m.lo, 'entry')
-    for tag in (DT_INIT, DT_FINI):  # (the loader calls them; the dynamic section holds them, not a relocation)
+            root(m.base + value, "name")
+    root(m.lo, "entry")
+    for tag in (
+        DT_INIT,
+        DT_FINI,
+    ):  # (the loader calls them; the dynamic section holds them, not a relocation)
         if tag in m.nso.dyn:
-            root(m.base + m.nso.dyn[tag], 'init/fini')
+            root(m.base + m.nso.dyn[tag], "init/fini")
     for a in m.find_jumpto():
-        root(a, 'jumpto')
+        root(a, "jumpto")
     for a in entry_points:
-        root(a, 'entries.txt')
-    for x, (end, labels, tables) in extras.items():  # (lifted whatever happens; what they reach stays)
+        root(a, "entries.txt")
+    for x, (
+        end,
+        labels,
+        tables,
+    ) in extras.items():  # (lifted whatever happens; what they reach stays)
         for t in m.scan(x, end)[1]:
-            root(t, 'extra')
+            root(t, "extra")
 
     live, todo = set(), list(roots)
     while todo:
@@ -165,7 +200,12 @@ def live_functions(m, entries, scanned, extras, hle, keep, entry_points=()):
             continue
         end = entries[f][0]
         out = set(scanned[(f, end)][1])
-        out.update(refs[r] for r in ref_at[bisect.bisect_left(ref_at, f):bisect.bisect_left(ref_at, end)])
+        out.update(
+            refs[r]
+            for r in ref_at[
+                bisect.bisect_left(ref_at, f) : bisect.bisect_left(ref_at, end)
+            ]
+        )
         for t in out:
             g = owner(t)
             if g is not None and g not in live:

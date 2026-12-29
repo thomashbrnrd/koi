@@ -2,6 +2,7 @@
 
 WORDS {guest address: (old, new instruction)}: the nce build. PATCHES: the ir build (only the first fix so far).
 """
+
 WORDS = {
     # 0x7000591850 allocates min(samples decoded, room left in the sound queue), then converted every sample decoded:
     # with the queue nearly full it wrote past the end, into the next heap block. mov w1, w25 -> mov w1, w24
@@ -20,4 +21,4 @@ WORDS = {
     0x7000594504: (0x54000182, 0x5400018A),  # b.hs -> b.ge
     0x7000594530: (0x54FFFF23, 0x54FFFF2B),  # b.lo -> b.lt
 }
-PATCHES = {0x70005918F4: lambda gen, a: 'c->x[1] = (uint32_t)c->x[24];'}
+PATCHES = {0x70005918F4: lambda gen, a: "c->x[1] = (uint32_t)c->x[24];"}
