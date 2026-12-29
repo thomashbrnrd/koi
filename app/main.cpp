@@ -148,15 +148,15 @@ static void prepare(const std::string& id) {
       });
 }
 
-// The add-ons that arrived after their game was installed
-static void add_extras() {
+// What an installed game lacks: add-ons that arrived since, or the Mii heads of a newer Koï
+static void complete() {
   static std::set<std::string> tried;  // once is enough until Koï is opened again
   for (const auto& [id, game] : games) {
     if (!prepared(id) || !tried.insert(id).second) continue;
     std::set<fs::path> missing;
     for (const auto& [extra, path] : game.extras)
       if (!fs::exists(home(id) / "files/dlc" / extra)) missing.insert(path);
-    if (missing.empty()) continue;
+    if (missing.empty() && fs::exists(home(id) / "sysdata/heads-1")) continue;
     const std::string engine = shell::resources() + "/engine";
     std::vector<std::string> words = {
         engine + "/bin/python", shell::resources() + "/prepare.py", engine, shell::data(), id, keys.string(), "--add"};
@@ -293,7 +293,7 @@ static void message(const std::string& text) {
         keys = library.keys;
         for (const Game& game : library.games) icons[game.id] = game.icon, games[game.id] = game;
         tell_prepared();
-        add_extras();
+        complete();
         shell::script("koi.found(" + described(library) + ")");
       });
       if (!missing.empty()) fetch_covers(missing);

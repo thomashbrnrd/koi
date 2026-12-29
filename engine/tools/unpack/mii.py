@@ -1,4 +1,4 @@
-"""The Mii head models (system data 0100000000000802), from the player's own console system when an emulator holds it, else blank.
+"""The Mii head models (system data 0100000000000802), from the player's own console system when an emulator holds it, else Koï's own.
 
 Usage: mii.py <prod.keys> <out dir>     writes 0100000000000802.romfs there
 """
@@ -8,10 +8,11 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import blankmii  # noqa: E402
+import miiheads  # noqa: E402
 import nxunpack  # noqa: E402
 
 TITLE, META = 0x0100000000000802, 1
+DONE = 'heads-1'  # a game installed before has no such file: app/main.cpp then asks for its heads (count on when they change)
 APPS = ('Library/Application Support', 'AppData/Roaming', '.config', '.local/share')
 SYSTEMS = ('Ryujinx/bis/system', 'eden/nand/system')
 
@@ -30,7 +31,8 @@ def archive(header_key):
 
 
 def write(keys, out_dir):
-    blankmii.write(out_dir)
+    miiheads.write(out_dir)
+    open(os.path.join(out_dir, DONE), 'w').close()
     out = os.path.join(out_dir, f'{TITLE:016X}.romfs')
     try:
         with tempfile.TemporaryDirectory() as tmp:

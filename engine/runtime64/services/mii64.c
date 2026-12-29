@@ -18,7 +18,7 @@ enum {
 
 enum { SOURCE_FLAG_DEFAULT = 2, N_DEFAULT = 6 };
 
-// a default Mii (the console's BuildDefault <index>, 0-2 male, 3-5 female): colors already as common colors (ver3
+// a default Mii (the console's BuildDefault <index>, 0-2 male, 3-5 female; the console's differ by their shirt only): colors already as common colors (ver3
 // hair 1 -> 1, eye 0 -> 8, mouth 0 -> 19, glass 0 -> 8, beard 0 -> 8)
 static void char_info_default(uint8_t *p, uint32_t seed) {
     memset(p, 0, CI_SIZE);
@@ -41,7 +41,11 @@ static void char_info_default(uint8_t *p, uint32_t seed) {
     if (seed < N_DEFAULT) {
         static const uint8_t color[N_DEFAULT] = {0, 4, 10, 1, 7, 9};
         p[CI_FAVORITE_COLOR] = color[seed];
-        if (seed >= 3) p[CI_GENDER] = 1, p[CI_HAIR_TYPE] = 12;
+        if (seed >= 3) p[CI_GENDER] = 1;
+        static const uint8_t parts[] = {CI_HAIR_TYPE, CI_HAIR_COLOR, CI_FACELINE_COLOR, CI_FACELINE_TYPE, CI_EYE_TYPE, CI_EYEBROW_TYPE, CI_MOUTH_TYPE};
+        static const uint8_t look[N_DEFAULT][sizeof parts] = {{33, 1, 0, 0, 2, 6, 23},  {37, 3, 1, 1, 8, 6, 23}, {43, 0, 4, 2, 2, 6, 26},
+                                                              {12, 1, 0, 0, 2, 6, 23},  {13, 0, 2, 1, 2, 6, 26}, {20, 6, 0, 2, 8, 6, 23}};
+        for (unsigned i = 0; i < sizeof parts; i++) p[parts[i]] = look[seed][i];
     }
 }
 

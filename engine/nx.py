@@ -1,7 +1,7 @@
 """Koï's engine, from the command line (cut down from nxnative's nx.py: docs/PROVENANCE.md).
 
   python nx.py install <title ID> <package>...   a game's packages -> NX_HOME/game, ready for koi_engine (NX_KEYS: prod.keys)
-  python nx.py add <game> <package>...           the packages' add-ons, into a game already installed (its files folder)
+  python nx.py add <game> [<package>...]         what a game already installed lacks: the packages' add-ons, the Mii heads
   python nx.py engine                            builds build/engine/koi_engine and build/hub/nxshader/nxxlate
 """
 import argparse
@@ -83,7 +83,11 @@ def cmd_install(a):
 
 
 def cmd_add(a):
-    unpack(a.game, a.packages, '--add')
+    if a.packages:
+        unpack(os.path.join(a.game, 'files'), a.packages, '--add')
+    sys.path.insert(0, os.path.join(config.TOOLS, 'unpack'))
+    import mii
+    mii.write(config.KEYS, os.path.join(a.game, 'sysdata'))
 
 
 def cmd_engine(a):
@@ -100,7 +104,7 @@ def main():
     p.set_defaults(fn=cmd_install)
     p = sub.add_parser('add')
     p.add_argument('game')
-    p.add_argument('packages', nargs='+')
+    p.add_argument('packages', nargs='*')
     p.set_defaults(fn=cmd_add)
     sub.add_parser('engine').set_defaults(fn=cmd_engine)
     a = ap.parse_args()

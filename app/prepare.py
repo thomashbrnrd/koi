@@ -1,5 +1,5 @@
 """Installs a game: prepare.py <Koï's engine> <Koï's data folder> <title ID> <prod.keys> <file of the game>...
-Once a game is installed: prepare.py ... <prod.keys> --add <file>... adds the add-ons of these files to it.
+Once a game is installed: prepare.py ... <prod.keys> --add [<file>...] adds what it lacks: the add-ons of these files, the Mii heads.
 Prints the progress, {"frac": 0 to 1} a line. Exit code of its own: 11 disk full."""
 import os
 import shutil
@@ -26,7 +26,7 @@ if not adding and not os.path.isdir(os.path.join(work, 'data', title)):  # else 
 programs = os.path.join(engine, 'bin')
 env = dict(os.environ, NX_HOME=work, NX_KEYS=keys, NX_PYTHON=sys.executable, PYTHONNOUSERSITE='1', PYTHONUTF8='1',
            PATH=os.pathsep.join([programs, os.environ['PATH'] if os.name == 'nt' else '/usr/bin:/bin']))
-step = ['add', os.path.join(games, title, 'files'), *files[1:]] if adding else ['install', title, *files]
+step = ['add', os.path.join(games, title), *files[1:]] if adding else ['install', title, *files]
 code = subprocess.run([sys.executable, os.path.join(engine, 'nx.py'), *step], env=env).returncode
 if code or adding:
     sys.exit(code)
