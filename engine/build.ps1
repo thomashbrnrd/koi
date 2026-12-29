@@ -60,6 +60,7 @@ Add-Content "$out/LIBRARIES.txt" '==== clang, lld-link: LLVM, Apache-2.0 with LL
 $env:PATH = "$env:SystemRoot\System32"
 Set-Location "$out/tools/texpipe"
 run "$out/bin/python.exe" -c 'import nsz.nut.Keys, nsz.Fs.Nca, capstone, unicorn, numpy, zstandard, lz4.frame, sys; sys.path.insert(0, str()); import nxfmt; assert nxfmt._yaz0_native()'
+$PSNativeCommandUseErrorActionPreference = $false  # (it stops for want of a game)
 $said = (& cmd /c "`"$out\build\engine\koi_engine.exe`" 2>&1") -join ' '
 if ($said -notmatch 'NX_GAME_PACK: the folder') { throw "koi_engine does not start: $said" }
 $global:LASTEXITCODE = 0
