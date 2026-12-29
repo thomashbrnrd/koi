@@ -195,6 +195,23 @@ The hitches came from elsewhere: one of the game's threads gives up its turn up 
 
 **Video memory** was partly empty reserves: five 64 MB upload buffers kept from the first loading on, and a 256 MB block opened for a few images. The upload buffers are now 16 MB and given back when idle, the blocks 64 MB. Mario Kart went from 1,149 to 631 MB, Zelda from 924 to 725 MB, at the same pace.
 
+**The start of a race** stood still for 0.46 s: every texture of the track was sent at its first draw, plus three times the same 32 MB of zeros (a shadow target read before it is drawn). Zeros are now a clear on the card, and a level's compressed textures go a few at a time while it loads (`upload_ahead`). It is down to 0.12 s, then 0.13 to 0.17 s where the card draws the whole track for the first time.
+
+### Against Ryujinx, on the PC
+
+Ryujinx 1.4.0 and this engine on 2026-12-29: Ryzen 5 5600, RTX 4060, 1080p, full screen, same saves and inputs, caches ready, 20 s, two runs each. One scene a game, so an order of magnitude.
+
+| | Mario Kart, here | Ryujinx | Zelda, here | Ryujinx |
+| --- | --- | --- | --- | --- |
+| Frame rate | 60 | 60 | 60 | 30 (the game's own limit) |
+| P99 | 17.8 ms | 17.5 ms | 22 to 24 ms | 35 ms |
+| Longest frame | 19 ms | 35 ms | 34 ms | 160 ms |
+| CPU (one core = 100 %) | 65 % | 150 % | 236 % | 208 % |
+| Memory in use | 2.4 GB | 6.1 GB | 3.0 GB | 6.6 GB |
+| Video memory | 631 MB | 716 MB | 724 MB | 716 MB |
+
+From launch to the title screen, Mario Kart: 4.5 s here (the engine alone, the game already installed), 22 s in Ryujinx. First launch without caches, longest pause: 182 ms here, 172 ms in Ryujinx.
+
 Zelda draws its scenes at 1600x900, so its 4K is a scene of 3200x1800 shown at 3840x2160. Every image sent reached the screen.
 
 How it works:

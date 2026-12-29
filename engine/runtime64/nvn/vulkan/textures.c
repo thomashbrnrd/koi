@@ -650,7 +650,9 @@ void backend_texture_destroyed(NvnTexture *t) {
 // walks through them as the GPU time changes: an image for each size it had used - 9.7 GB of VRAM after a few minutes,
 // 3.8 GB more spilled into system memory, every pass ~50x slower on the GPU, so it lowered the resolution again (new
 // sizes, more images) and stayed at 10-15 fps. NX_TRIM_IDLE=<presents>: how long unused (default 60; 0 off).
+static void upload_ahead(void);
 void backend_textures_trim(void) {
+    upload_ahead();
     static int64_t idle = -1;
     if (idle < 0) idle = getenv("NX_TRIM_IDLE") ? atoll(getenv("NX_TRIM_IDLE")) : 60;
     extern int g_nvn_shared_storage;
@@ -1322,6 +1324,10 @@ static void deswizzle_level(const uint8_t *src, uint8_t *dst, uint32_t wb, uint3
     while (__atomic_load_n(&dz_active, __ATOMIC_ACQUIRE)) os_yield();
 }
 
+static bool all_zero(const uint8_t *p, uint64_t n) {
+    return !p[0] && !memcmp(p, p + 1, n - 1);
+}
+
 static void upload_texture(NvnTexture *t, TexBackend *b) {
     if (b->unbacked) return;  // (a sparse image: nothing bound)
     if (!t->addr || t->target == 10) return;
@@ -1330,7 +1336,7 @@ static void upload_texture(NvnTexture *t, TexBackend *b) {
     if (b->uploaded && b->checked_frame == frame) return;
     static int every = -1;  // NX_VK_TEX_EVERY_FRAME=1: (debug) every texture checked at every use, not 1 frame in 8
     if (every < 0) every = getenv("NX_VK_TEX_EVERY_FRAME") != NULL;
-    if (!every && b->uploaded && !b->dynamic && !b->recheck && ((frame + ((uintptr_t)b >> 6)) & 7)) return;
+    if (!every && b->uploaded && !b->dynamic && !b->recheck && !b->ahead && ((frame + ((uintptr_t)b >> 6)) & 7)) return;
     const FormatInfo *fi = t->layout.fmt;
     if (!fi || !fi->bpb) return;
     VkFmt mf = fmt_of(t->format);
@@ -1391,12 +1397,13 @@ static void upload_texture(NvnTexture *t, TexBackend *b) {
         if (ch >= 0) {
             b->wgen = now;
             if (!ch && b->uploaded && !restyle && !b->recheck) {
+                b->ahead = false;
                 if (!periodic) { prof_tex_watch_skips++; return; }
                 if (b->dynamic) full_hash_budget -= total;  // (the others took theirs above)
             }
         }
     }
-    if (!full && !restyle) {
+    if (!full && !restyle && !b->ahead) {
         prof_tex_samples++;
         uint64_t sh = fnv_sample(mem, total);
         if (sh == b->sample_hash) return;
@@ -1408,18 +1415,26 @@ static void upload_texture(NvnTexture *t, TexBackend *b) {
     b->sample_hash = fnv_sample(mem, total);
     if (b->replaced && h != b->replaced) texpack_revert(t, b);  // (texture pack: contents changed, the guest's again)
     if (b->uploaded && h == b->data_hash && !restyle) return;
-    if (b->uploaded && h != b->data_hash && !b->recheck) b->dynamic = true;
-    b->recheck = false;
+    if (b->uploaded && h != b->data_hash && !b->recheck && !b->ahead) b->dynamic = true;
+    b->recheck = b->ahead = false;
     if (!b->uploaded && !b->dynamic && texpack_apply(t, b, h, total)) {  // (a texture pack image instead)
         b->data_hash = h;
         b->uploaded = true;
         return;
     }
     if (b->tp > 0) b->tp_gen = texpatch_generation();
+    bool first = !b->uploaded;
     b->data_hash = h;
     b->uploaded = true;
     if (b->format != mf.vf && !b->astc_bw) return;  // unsupported format: nothing sensible to copy
     VkCommandBuffer cb = vk_upload_cmd();
+    // (a new target read before it is drawn: Mario Kart 8 Deluxe's race start sent 96 MB of zeros)
+    if (first && total >= (1u << 20) && fi->bw == 1 && !mf.expand_rgb && b->aspect == VK_IMAGE_ASPECT_COLOR_BIT && !b->astc_bw && all_zero(mem, total)) {
+        VkClearColorValue zero = {0};
+        VkImageSubresourceRange rg = {VK_IMAGE_ASPECT_COLOR_BIT, 0, VK_REMAINING_MIP_LEVELS, 0, VK_REMAINING_ARRAY_LAYERS};
+        vkCmdClearColorImage(cb, b->image, VK_IMAGE_LAYOUT_GENERAL, &zero, 1, &rg);
+        return;
+    }
     uint32_t layers = t->layout.layers ? t->layout.layers : 1;
     if (layers > b->layers && b->depth == 1) layers = b->layers;
     uint64_t layer_size = tegra_layer_size(&t->layout);
@@ -1559,6 +1574,47 @@ static void upload_texture(NvnTexture *t, TexBackend *b) {
     }
 }
 
+// A level's textures, sent a few at a time while it loads: all at their first draw, the race start of Mario Kart 8 Deluxe
+// stood still for half a second. Only when many are waiting: a game that streams a few as it goes sends them when drawn.
+#define AHEAD_MAX 8192
+#define AHEAD_MIN (16ull << 20)  // bytes waiting
+#define AHEAD_NS 4000000         // a frame
+static struct { NvnTexture *t; uint64_t bytes; } ahead_q[AHEAD_MAX];  // (textures are never freed: objects.c graveyard)
+static uint32_t ahead_head, ahead_tail;
+static uint64_t ahead_bytes;
+static OsMutex ahead_lock = OS_MUTEX_INIT;
+static void ahead_add(NvnTexture *t) {  // (game thread)
+    if (t->backend) return;
+    os_mutex_lock(&ahead_lock);
+    if (ahead_tail - ahead_head < AHEAD_MAX) {
+        ahead_q[ahead_tail % AHEAD_MAX].t = t;
+        ahead_bytes += ahead_q[ahead_tail++ % AHEAD_MAX].bytes = tegra_total_size(&t->layout);
+    }
+    os_mutex_unlock(&ahead_lock);
+}
+static NvnTexture *ahead_next(void) {
+    NvnTexture *t = NULL;
+    os_mutex_lock(&ahead_lock);
+    if (ahead_head != ahead_tail) {
+        t = ahead_q[ahead_head % AHEAD_MAX].t;
+        ahead_bytes -= ahead_q[ahead_head++ % AHEAD_MAX].bytes;
+    }
+    os_mutex_unlock(&ahead_lock);
+    return t;
+}
+static void upload_ahead(void) {
+    if (g_fc_replay || __atomic_load_n(&ahead_bytes, __ATOMIC_RELAXED) < AHEAD_MIN) return;
+    uint64_t t0 = os_now_ns();
+    for (NvnTexture *t; os_now_ns() - t0 < AHEAD_NS && (t = ahead_next());) {
+        if (t->dead_at || t->backend) continue;
+        TexBackend *b = tex_backend(t);
+        b->used_frame = renderer_present_count();
+        upload_texture(t, b);
+        b->ahead = b->uploaded;
+        b->checked_frame = 0;
+    }
+}
+
 static void linear_target_from_storage(NvnTexture *t, TexBackend *b);
 TexBackend *vk_tex(NvnTexture *t, bool for_render) {
     if (g_fc_on | g_fc_replay) fc_tex_use(t, for_render, t->backend && ((TexBackend *)t->backend)->gpu_owned);  // (frame capture)
@@ -1695,6 +1751,7 @@ void backend_pool_written(uint64_t addr, uint64_t size) { (void)addr; (void)size
 void backend_texture_prefetch(NvnTexture *t) {
     if (getenv("NX_NO_TEX_PREFETCH")) return;
     const FormatInfo *fi = nvn_format_info(t->format);
+    if (fi && fi->bw > 1 && t->format < 0x79 && t->addr && !(t->flags & 0x70)) ahead_add(t);  // (compressed: never drawn into)
     if (!fi || fi->bpb != 16 || fi->bw < 4 || (fi->bw & 3) || (fi->bh & 3) || t->format < 0x79 || t->format > 0x94 || !t->addr) return;
     if ((t->flags & 0x70) || t->layout.layers > 16 || (t->pool && (t->pool->flags & 0x200))) return;
     static struct { const NvnTexture *t; uint64_t addr, first; } seen[8192];

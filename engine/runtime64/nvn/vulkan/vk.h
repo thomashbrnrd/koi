@@ -100,6 +100,7 @@ typedef struct TexBackend {
     bool gpu_owned, uploaded, dynamic;
     uint64_t data_hash, sample_hash, checked_frame, full_frame;
     uint32_t wgen;  // page write tracking generation at the last upload check (textures.c)
+    bool ahead;     // uploaded before its first draw (upload_ahead), which checks that its memory hasn't changed since
     bool recheck;   // (a frame replay: made from the captured state) the next upload check hashes it whole
     bool scalable, presented;
     uint64_t touched_frame, frame_cleared;
