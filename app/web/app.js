@@ -18,7 +18,7 @@ const settings = [
   { name: 'Appearance', values: ['Automatic', 'Light', 'Dark'], at: 0 },
   { name: 'Menu sounds', values: ['On', 'Off'], at: 0 },
   { name: 'Confirm button', values: ['The one marked A', 'The bottom one'], at: 0 },
-  { name: 'Game resolution', values: ['1080p, smoother', '1440p, balanced', '4K, sharper'], at: 0 },
+  { name: 'Game resolution', values: ['1080p, smoother', '1440p, balanced', 'Same as the screen, sharper'], at: 0 },
   { name: 'Language', values: ['Same as the system', 'English', 'Français'], at: 0 },
 ];
 let lang = 'en';
@@ -465,7 +465,7 @@ function speak() {
   draw();
 }
 
-// 1 : les 1080 lignes de la console ; 13 : 1440 ; 0 : celles de la fenêtre, donc 4K sur un écran 4K
+// 1: the console's 1080 lines; 13: 1440; 0: the window's, so 4K on a 4K screen
 const define = () => running && tell('res', [1, 13, 0][settings[3].at]);
 
 // ---- L'app : ce qu'elle garde, et ses réponses

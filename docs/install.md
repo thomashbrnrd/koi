@@ -50,7 +50,7 @@ Plug in your controller, or pair it in the Bluetooth settings of your computer. 
 
 - **Which games work:** very few for now. [The games section](./#games) says how far Koï goes.
 - **Language:** Koï follows your system, in English or French, and so do the games that have it. The settings let you choose another.
-- **Resolution:** games run in 1080p. The settings also offer 1440p and 4K, which are sharper but slower.
+- **Resolution:** games run in 1080p. The settings also offer 1440p, and the size of your screen, such as 4K: sharper but slower.
 - **Updates:** Koï does not update itself: download the new version, as in step 1. [What each version brings](changelog.html).
 - **Privacy:** Koï downloads the covers of your games from Nintendo's servers. It sends nothing else.
 

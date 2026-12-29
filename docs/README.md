@@ -17,7 +17,7 @@ Koï brings the games you own together in a menu made for the TV and a controlle
 </tr>
 <tr>
 <td width="50%" valign="top"><picture><source srcset="images/koi-players-dark.webp" media="(prefers-color-scheme: dark)"><img src="images/koi-players.webp" alt="Three players seated with their controllers, and a fourth place still free" width="100%"></picture><br><b>Up to four players</b><br>When a game asks who is playing, everyone presses L and R on their controller to take a place.</td>
-<td width="50%" valign="top"><picture><source srcset="images/koi-settings-dark.webp" media="(prefers-color-scheme: dark)"><img src="images/koi-settings.webp" alt="Six settings, among them the appearance and the resolution of the games" width="100%"></picture><br><b>Few settings</b><br>1080p or 4K, light or dark, menu sounds, confirm button, full screen, English or French. The resolution can be changed during a game.</td>
+<td width="50%" valign="top"><picture><source srcset="images/koi-settings-dark.webp" media="(prefers-color-scheme: dark)"><img src="images/koi-settings.webp" alt="Six settings, among them the appearance and the resolution of the games" width="100%"></picture><br><b>Few settings</b><br>1080p or your screen's own size, up to 4K, light or dark, menu sounds, confirm button, full screen, English or French. The resolution can be changed during a game.</td>
 </tr>
 </table>
 

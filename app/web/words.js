@@ -17,7 +17,7 @@ const words = {
     'The bottom one': 'Celui du bas',
     '1080p, smoother': '1080p, plus fluide',
     '1440p, balanced': '1440p, entre les deux',
-    '4K, sharper': '4K, plus nette',
+    'Same as the screen, sharper': 'Comme l’écran, plus nette',
     'Same as the system': 'Celle du système',
     'Full screen': 'Plein écran',
     Yes: 'Activé',
