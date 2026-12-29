@@ -1,0 +1,163 @@
+diff --git a/engine/runtime64/dispatch64.c b/engine/runtime64/dispatch64.c
+index aaf80c8..79547fd 100644
+--- a/engine/runtime64/dispatch64.c
++++ b/engine/runtime64/dispatch64.c
+@@ -602,3 +602,19 @@ void rt_guest_thread_info(Cpu *c) {
+         }
+     }
+ }
++
++// A host address -> the guest function it is in
++typedef struct { uint64_t h, g; } RevE;
++static int rev_cmp(const void *a, const void *b) { uint64_t x = ((const RevE *)a)->h, y = ((const RevE *)b)->h; return (x > y) - (x < y); }
++uint64_t dispatch_reverse(uint64_t pc) {
++    static RevE *r; static size_t n;
++    if (!r) {
++        size_t all = 0; for (int i = 0; i < ntables; i++) all += tables[i].count;
++        r = malloc(all * sizeof *r);
++        for (int i = 0; i < ntables; i++) for (uint64_t k = 0; k < tables[i].count; k++) r[n++] = (RevE){(uint64_t)(uintptr_t)tables[i].fns[k], tables[i].addrs[k]};
++        qsort(r, n, sizeof *r, rev_cmp);
++    }
++    size_t lo = 0, hi = n;
++    while (lo < hi) { size_t m = (lo + hi) / 2; if (r[m].h <= pc) lo = m + 1; else hi = m; }
++    return lo && pc - r[lo - 1].h < 0x40000 && pc < r[n - 1].h + 0x4000 ? r[lo - 1].g : 0;
++}
+diff --git a/engine/runtime64/kernel64.c b/engine/runtime64/kernel64.c
+index bcdf012..ec76d35 100644
+--- a/engine/runtime64/kernel64.c
++++ b/engine/runtime64/kernel64.c
+@@ -331,6 +331,49 @@ static bool g_exited;
+ typedef struct { KThread *owner, *queue; } CoreRun;
+ static CoreRun g_run[NCORE];
+ static OsMutex g_run_lock = OS_MUTEX_INIT;  // (a leaf lock: nothing else is taken under it)
++// NX_CORETRACE=<file>: every change of a core's owner; NX_CTWHO=<thread>: its stacks when it runs over 3 ms
++typedef struct { uint64_t t; uint16_t id; uint8_t core, what, prio, pad[3]; } CtEv;
++static uint64_t ct_since[512];
++static CtEv *ct_ring; static _Atomic uint64_t ct_n; static int ct_on = -1;
++#define CT_MAX (6u << 20)
++void ct_add(int id, int core, int what, int prio) {
++    if (ct_on < 0) { ct_on = getenv("NX_CORETRACE") != NULL; if (ct_on) { ct_ring = calloc(CT_MAX, sizeof *ct_ring); extern void ct_start(void); ct_start(); } }
++    if (!ct_on) return;
++    if (id < 512 && (what == 'e' || what == 'r')) ct_since[id] = os_now_ns();
++    uint64_t i = atomic_fetch_add(&ct_n, 1);
++    if (i < CT_MAX) ct_ring[i] = (CtEv){os_now_ns(), (uint16_t)id, (uint8_t)core, (uint8_t)what, (uint8_t)prio};
++}
++int os_thread_stack(OsThread t, uint64_t *pc, int max);
++uint64_t dispatch_reverse(uint64_t pc);
++static struct { uint64_t pc[24]; int n; uint64_t t, since; } ct_s[60000]; static int ct_ns;
++static void ct_sampler(void *u) {
++    (void)u;
++    uint64_t t0 = os_now_ns();
++    int who = getenv("NX_CTWHO") ? atoi(getenv("NX_CTWHO")) : -1;
++    if (who < 0) return;
++    KThread *t = NULL;
++    while (ct_ns < 60000) {
++        os_sleep_ns(200000);
++        if (os_now_ns() - t0 < 25000000000ull) continue;
++        if (!t) { for (t = g_threads; t && (int)t->id != who; t = t->anext) {} if (!t) continue; }
++        uint64_t s = ct_since[who], now = os_now_ns();
++        if (t->run_core < 0 || t->parked || now - s < 3000000) continue;
++        ct_s[ct_ns].n = os_thread_stack(t->host, ct_s[ct_ns].pc, 24);
++        ct_s[ct_ns].t = now, ct_s[ct_ns].since = s;
++        ct_ns++;
++    }
++}
++void ct_dump(void) {
++    if (ct_on <= 0) return;
++    for (int i = 0; i < ct_ns; i++) {
++        char b[600]; int k = 0;
++        for (int j = 0; j < ct_s[i].n && k < 560; j++) k += snprintf(b + k, sizeof b - k, " %llx", (unsigned long long)dispatch_reverse(ct_s[i].pc[j]));
++        LOG("[cts] %.2f%s\n", (ct_s[i].t - ct_s[i].since) / 1e6, b);
++    }
++    FILE *f = fopen(getenv("NX_CORETRACE"), "wb");
++    uint64_t n = atomic_load(&ct_n); if (n > CT_MAX) n = CT_MAX;
++    fwrite(ct_ring, sizeof *ct_ring, n, f); fclose(f);
++}
+ static int g_preempt_wanted[NCORE];           // (the best waiting priority per core, 64: none; read without the lock)
+ 
+ static bool core_sched(void) {
+@@ -389,6 +432,7 @@ static KThread *core_steal(int k) {
+ // Hand core k to t (from a queue): resumed if it was preempted, woken if it waits in core_enter.
+ static void core_give(int k, KThread *t) {
+     g_run[k].owner = t;
++    ct_add((int)t->id, k, t->parked ? 'r' : 'g', t->prio);
+     t->qcore = k;
+     if (t->parked) {
+         t->parked = false;
+@@ -425,6 +469,7 @@ static bool core_preempt(int k, KThread *o, KThread *t) {
+         os_thread_resume(o->host);
+     } else {
+         o->parked = true;
++        ct_add((int)o->id, k, 'p', o->prio);
+         o->qcore = k;
+         run_queue_add(k, o, true);
+     }
+@@ -450,6 +495,7 @@ static void core_enter(KThread *t) {
+         t->qcore = k;
+         q0 = os_now_ns();
+         run_queue_add(k, t, false);
++        ct_add((int)t->id, k, 'q', t->prio);
+         while (g_run[t->qcore].owner != t) {  // (qcore: core_give may hand it another core)
+             k = t->qcore;
+             KThread *o = g_run[k].owner;
+@@ -498,6 +544,7 @@ static void core_enter(KThread *t) {
+     }
+     t->run_core = k;
+     t->core = k;
++    ct_add((int)t->id, k, 'e', t->prio);
+     os_mutex_unlock(&g_run_lock);
+ }
+ 
+@@ -505,6 +552,7 @@ static void core_leave(KThread *t) {
+     if (t->run_core < 0) return;
+     os_mutex_lock(&g_run_lock);
+     int k = t->run_core;
++    ct_add((int)t->id, k, 'l', t->last_svc);
+     KThread *next = g_run[k].queue;
+     if (next) {  // (handed straight over: the best waiter - resumed if it was preempted)
+         g_run[k].queue = next->rnext;
+@@ -1587,3 +1635,5 @@ KSharedMem *kernel_create_shared_memory(uint64_t size, void (*on_map)(KSharedMem
+     *handle = kernel_new_handle(&s->obj);
+     return s;
+ }
++
++void ct_start(void) { os_thread_create(ct_sampler, NULL, 1 << 20); }
+diff --git a/engine/runtime64/nvn/objects.c b/engine/runtime64/nvn/objects.c
+index 1fda774..2ef0a56 100644
+--- a/engine/runtime64/nvn/objects.c
++++ b/engine/runtime64/nvn/objects.c
+@@ -1725,6 +1725,9 @@ NVN(nvnQueuePresentTexture) {
+     // have passed, and the game steps its world once per frame. Here: a 60 Hz deadline (no drift; after a stall
+     // it restarts from now instead of rushing to catch up). NX_UNLOCK_FPS=1 turns it off.
+     static uint64_t deadline;
++    { extern void ct_add(int, int, int, int), ct_dump(void), kernel_dump_threads(void);  // (written at image NX_CORETRACE_AT)
++      static int at; if (!at) at = getenv("NX_CORETRACE_AT") ? atoi(getenv("NX_CORETRACE_AT")) : 4200;
++      ct_add(0, 0, 'P', 0); if (getenv("NX_CORETRACE") && (int)g_presents == at) kernel_dump_threads(), ct_dump(); }
+     // (NX_UNLOCK_FPS_AT=<n>: from the n-th present on, for measuring a scene reached at the normal speed)
+     const char *unlock_at = ENV("NX_UNLOCK_FPS_AT");
+     // (NX_UNLOCK_FPS_UNTIL=<n> | movie: unpaced up to the n-th present, or until a movie's first video frame is decoded
+diff --git a/engine/runtime64/os_win.c b/engine/runtime64/os_win.c
+index 2fba39a..ff13c17 100644
+--- a/engine/runtime64/os_win.c
++++ b/engine/runtime64/os_win.c
+@@ -1130,3 +1130,20 @@ void os_hot_start(uint64_t (*frames)(void)) {
+     os_thread_create(hot_note_thread, (void *)frames, 256 << 10);
+ }
+ #endif
++
++// A running thread's return addresses
++int os_thread_stack(OsThread t, uint64_t *pc, int max) {
++    if (SuspendThread((HANDLE)t) == (DWORD)-1) return 0;
++    CONTEXT c = {.ContextFlags = CONTEXT_FULL};
++    int n = 0;
++    if (GetThreadContext((HANDLE)t, &c))
++        while (n < max && c.Rip) {
++            pc[n++] = c.Rip;
++            DWORD64 base; PRUNTIME_FUNCTION f = RtlLookupFunctionEntry(c.Rip, &base, NULL);
++            if (!f) { if (n > 1) break; c.Rip = *(DWORD64 *)c.Rsp; c.Rsp += 8; continue; }
++            void *h; DWORD64 e;
++            RtlVirtualUnwind(0, base, c.Rip, f, &c, &h, &e, NULL);
++        }
++    ResumeThread((HANDLE)t);
++    return n;
++}

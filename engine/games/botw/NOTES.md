@@ -95,7 +95,7 @@ For the frame of 30 ms every second (0.12.1):
 
 - **The engine's own list of threads, made each second** (`slow64.c`): removed in a trial, the rhythm stayed.
 - **Our `nvidia-smi`, called each second to read the card's load**: removed, the rhythm stayed.
-- What found it: a trace of who runs on each of the three cores. Its first version was full before the walk began, and showed nothing: check the time a trace covers.
+- What found it: a trace of who runs on each of the three cores (`cores.patch` and `cores.py`, in `tools/measure`). Its first version was full before the walk began, and showed nothing: check the time a trace covers.
 
 For the frame rate:
 
@@ -106,4 +106,4 @@ For the frame rate:
 
 ## Measuring again
 
-Same save each time. From the title: A, 3 s, A, 5 s, A, 19 s of loading, then forward with the camera turning for 34 s. 30 s in the middle, full screen, every image timed by Windows' own trace. List the long images **with their moment**: a regular rhythm says more than a P99. `NX_VK_PROF=1 NX_HITCH_MS=24` tells, for each, whether the drawing or the game was late ("other"). Nothing else may run on the PC.
+`tools/measure/measure.sh walk <name>` ([how](../../../tools/measure/README.md)). Same save each time. From the title: A, 3 s, A, 5 s, A, 19 s of loading, then forward with the camera turning for 38 s (at the very end, the hero reaches a cliff and climbs it). 30 s in the middle, full screen, every image timed by Windows' own trace. List the long images **with their moment**: a regular rhythm says more than a P99. `NX_VK_PROF=1 NX_HITCH_MS=24` tells, for each, whether the drawing or the game was late ("other"). Nothing else may run on the PC.

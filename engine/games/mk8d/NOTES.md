@@ -92,4 +92,4 @@ Before Koï, in stonejing's engine (their version 4.0.1, their PCs), useful to k
 
 ## Measuring again
 
-From the title: L+R, then A through single player to the first track, 14 s of introduction, then A held. 30 s in the race, full screen, with every image timed by Windows' own trace. Look at a picture of each run: one that stayed in a menu gives fine figures too. The first start after an installation is another measure: caches are empty.
+`tools/measure/measure.sh race <name>` ([how](../../../tools/measure/README.md)). From the title: L+R, then A through single player to the first track, 14 s of introduction, then A held. 30 s in the race, full screen, with every image timed by Windows' own trace. Look at a picture of each run: one that stayed in a menu gives fine figures too. The first start after an installation is another measure: caches are empty.

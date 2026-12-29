@@ -455,7 +455,7 @@ static void core_enter(KThread *t) {
             KThread *o = g_run[k].owner;
             // (an equal that may go on elsewhere moves to a free core, as on Horizon: GRID Autosport's loader spins on
             // the clock for a thread that may run only on the spinner's core)
-            // (and one that has kept the core for a while lets its equal by: totk's main thread waited 22 ms, each second,
+            // (and one that has kept the core for a while lets its equal by: Zelda's main thread waited 22 ms, each second,
             // for 6 us of work queued behind a long job of the same priority)
             bool gives = o && (o->prio > t->prio ||
                                (o->prio == t->prio && (core_free_for(o, k) >= 0 || os_now_ns() - q0 >= EQUAL_WAIT_NS)));

@@ -28,4 +28,5 @@
 - La page seule : `app/web/index.html` s'ouvre dans un navigateur, avec des jeux fictifs.
 - Avant un commit : `app/check.sh --fix`.
 - Le site (`docs/`, GitHub Pages) : `tools/preview_site.sh`. Son accueil est `docs/README.md`, le README du dépôt ; son menu, la page de l'app sur `main`, jamais une copie.
+- Mesurer un jeu sur un PC, chercher une image en retard : `tools/measure/README.md`.
 - Nouveaux jeux dans la liste des pochettes : `app/covers.py`.
