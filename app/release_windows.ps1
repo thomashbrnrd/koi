@@ -21,6 +21,6 @@ cl /nologo /std:c++20 /utf-8 /EHsc /O2 /W3 /MT /D_CRT_SECURE_NO_WARNINGS /Fobuil
   app/main.cpp app/games.cpp app/aes.cpp app/shell_win.cpp build/win/koi.res `
   /link /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup /MANIFEST:EMBED /MANIFESTINPUT:app/windows/koi.manifest `
   build/win/webview2/build/native/x64/WebView2LoaderStatic.lib $zlib `
-  user32.lib gdi32.lib shell32.lib shlwapi.lib ole32.lib advapi32.lib urlmon.lib winmm.lib version.lib windowsapp.lib
+  d3d11.lib dcomp.lib dxgi.lib user32.lib gdi32.lib shell32.lib shlwapi.lib ole32.lib advapi32.lib urlmon.lib winmm.lib version.lib windowsapp.lib
 Copy-Item -Recurse -Force app/web, app/covers.txt build/Koi/
 & "${env:ProgramFiles(x86)}/Inno Setup 6/ISCC.exe" /Qp "/DVersion=$version" app/windows/koi.iss

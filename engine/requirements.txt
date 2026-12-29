@@ -1,0 +1,7 @@
+capstone==5.0.9
+nsz==5.0.0
+pycryptodome==4.0.0
+lz4==4.4.5
+zstandard==0.25.0
+numpy==2.5.4
+unicorn==2.1.4
