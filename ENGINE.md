@@ -204,13 +204,15 @@ Ryujinx 1.4.0 and this engine on 2026-12-29: Ryzen 5 5600, RTX 4060, 1080p, full
 | | Mario Kart, here | Ryujinx | Zelda, here | Ryujinx |
 | --- | --- | --- | --- | --- |
 | Frame rate | 60 | 60 | 60 | 30 (the game's own limit) |
-| P99 | 17.8 ms | 17.5 ms | 22 to 24 ms | 35 ms |
-| Longest frame | 19 ms | 35 ms | 34 ms | 160 ms |
+| P99 | 17.8 ms | 17.5 ms | 20 ms | 35 ms |
+| Longest frame | 19 ms | 35 ms | 23 to 33 ms | 160 ms |
 | CPU (one core = 100 %) | 65 % | 150 % | 236 % | 208 % |
 | Memory in use | 2.4 GB | 6.1 GB | 3.0 GB | 6.6 GB |
 | Video memory | 631 MB | 716 MB | 724 MB | 716 MB |
 
 From launch to the title screen, Mario Kart: 4.5 s here (the engine alone, the game already installed), 22 s in Ryujinx. First launch without caches, longest pause: 182 ms here, 172 ms in Ryujinx.
+
+Zelda had one frame of 30 ms every second: its main thread waited for 6 µs of work, queued on a core behind a 22 ms job of the same priority. A thread now waits 1 ms at most behind an equal, then takes its turn (`EQUAL_WAIT_NS`, `kernel64.c`, for every system). Over 30 s of walking, frames above 25 ms went from 12 to 17 down to 0 to 2. Measured on the PC only.
 
 Zelda draws its scenes at 1600x900, so its 4K is a scene of 3200x1800 shown at 3840x2160. Every image sent reached the screen.
 

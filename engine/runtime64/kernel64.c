@@ -431,6 +431,8 @@ static bool core_preempt(int k, KThread *o, KThread *t) {
     return true;
 }
 
+#define EQUAL_WAIT_NS 1000000  // (how long a thread waits behind a running one of its priority)
+
 // Take a core to run guest code on: a free one of its affinity (its own core first), else wait for its core.
 // Never with g_klock or another host lock held (an owner takes them in its SVCs and HLE calls).
 static void core_enter(KThread *t) {
@@ -453,7 +455,10 @@ static void core_enter(KThread *t) {
             KThread *o = g_run[k].owner;
             // (an equal that may go on elsewhere moves to a free core, as on Horizon: GRID Autosport's loader spins on
             // the clock for a thread that may run only on the spinner's core)
-            bool gives = o && (o->prio > t->prio || (o->prio == t->prio && core_free_for(o, k) >= 0));
+            // (and one that has kept the core for a while lets its equal by: totk's main thread waited 22 ms, each second,
+            // for 6 us of work queued behind a long job of the same priority)
+            bool gives = o && (o->prio > t->prio ||
+                               (o->prio == t->prio && (core_free_for(o, k) >= 0 || os_now_ns() - q0 >= EQUAL_WAIT_NS)));
             if (gives && g_run[k].queue == t && core_preempt(k, o, t)) break;
             int j = core_free_for(t, k);
             if (j >= 0) {  // (a core of its affinity went idle meanwhile)
@@ -462,7 +467,7 @@ static void core_enter(KThread *t) {
                 t->qcore = j;
                 break;
             }
-            os_cond_wait(&t->run_cond, &g_run_lock, o && o->prio > t->prio ? 200000 : 5000000);
+            os_cond_wait(&t->run_cond, &g_run_lock, !o || o->prio < t->prio ? 5000000 : o->prio == t->prio ? EQUAL_WAIT_NS : 200000);
         }
         k = t->qcore;
         {
