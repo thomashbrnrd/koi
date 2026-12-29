@@ -179,6 +179,12 @@ Time between two images over 49 s of play, once each, with every image timed ([t
 | Zelda, outdoors, 1080p | 59.2 fps | 16.6 ms | 20.6 ms | 27.4 ms | 49.8 ms | 0.9 GB |
 | Zelda, outdoors, 4K | 59.2 fps | 16.6 ms | 20.6 ms | 29.8 ms | 38.4 ms | 1.2 GB |
 
+Since then, Zelda's drawing thread, the one that sets the pace on a PC, went from 13.6 to 11.1 ms of work a frame (same walk, one 30 s run each). The longest images have not changed: P99 is still about 26 ms. Three causes, all in `nvn/vulkan/exec.c`:
+
+- **One 64 KB buffer copied whole 222 times a frame**, 14.6 of the 15.6 MB copied. The game changes 256 bytes of it between draws, and fills 431. The copy now stops after the last byte in use. A small update also threw away every copy draws were sharing; it now drops only those it touches, as the Mac side already did.
+- **350 passes a frame closed and opened again** because a draw reads what the one before it drew. A barrier inside the pass is enough where the driver has `VK_KHR_dynamic_rendering_local_read`: 180 passes instead of 500, and 15 % less work for the card. `NX_VK_NO_PASS_BARRIER=1` goes back.
+- **The pipeline of each draw** is found faster: nothing to search when it is the last draw's.
+
 Zelda draws its scenes at 1600x900, so its 4K is a scene of 3200x1800 shown at 3840x2160. Every image sent reached the screen.
 
 How it works:

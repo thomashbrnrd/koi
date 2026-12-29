@@ -42,6 +42,7 @@ typedef struct {
     VkCommandPool pool;        // render thread only
     bool custom_border, divisor, host_import;
     bool bda;                  // bufferDeviceAddress
+    bool pass_barrier;         // dynamicRenderingLocalRead: a barrier within a pass (exec.c pass_barrier)
     bool cache_control;        // pipelineCreationCacheControl: a pipeline creation that fails rather than compiles
     bool depth_clamp;          // depthClamp: SetDepthClamp can be honoured (else it is a red line)
     bool cube_array;           // imageCubeArray: cubes read through cube-array samplers (else a red line)

@@ -427,13 +427,25 @@ void vk_full_barrier(VkCommandBuffer cb) {
     vkCmdPipelineBarrier2(cb, &di);
 }
 
+// Within a pass: what its draws so far wrote to the attachments can be read, at the same pixel, by those after
+// (VK_KHR_dynamic_rendering_local_read allows a barrier there, between these stages only).
+static void pass_barrier(VkCommandBuffer cb) {
+    VkPipelineStageFlags2 stages = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT |
+                                   VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
+    VkMemoryBarrier2 mb = {.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER_2, .srcStageMask = stages, .srcAccessMask = VK_ACCESS_2_MEMORY_WRITE_BIT,
+                           .dstStageMask = stages, .dstAccessMask = VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT};
+    VkDependencyInfo di = {.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO, .dependencyFlags = VK_DEPENDENCY_BY_REGION_BIT,
+                           .memoryBarrierCount = 1, .pMemoryBarriers = &mb};
+    vkCmdPipelineBarrier2(cb, &di);
+}
+
 // ================================================================== NX_VK_RECORDER=1: the draws' Vulkan calls on a thread of their own
 // About half of translating a frame is the driver's (allocating and writing descriptor sets, the vkCmd* calls) and a
 // third ours. With this on, the draw path (passes, barriers, pipeline and dynamic state, descriptor sets, vertex / index
 // buffers, draws) only queues those calls (rc_*), and a recorder thread makes them in order, into the same command
 // buffer; everything else that records (vk_cmd), allocates sets on the translating thread or submits first waits for
 // the queue to empty, so the order stays the one the translation chose.
-enum { RQ_CB, RQ_WRAP, RQ_BEGIN_RENDERING, RQ_END_RENDERING, RQ_BARRIER, RQ_PIPE, RQ_DT, RQ_DW, RQ_DOP, RQ_STEN, RQ_SFACE,
+enum { RQ_CB, RQ_WRAP, RQ_BEGIN_RENDERING, RQ_END_RENDERING, RQ_BARRIER, RQ_PASS_BARRIER, RQ_PIPE, RQ_DT, RQ_DW, RQ_DOP, RQ_STEN, RQ_SFACE,
        RQ_BC, RQ_CULL, RQ_FF, RQ_TOPO, RQ_PRE, RQ_DBE, RQ_DB, RQ_VP, RQ_SC, RQ_SETS, RQ_PUSH, RQ_IB, RQ_VB2, RQ_VB, RQ_DRAW,
        RQ_DRAWI, RQ_DRAWIND, RQ_DRAWMESH, RQ_CLEAR, RQ_QBEGIN, RQ_QEND };
 typedef struct { uint32_t op, size; } RqHdr;
@@ -630,6 +642,7 @@ static void rq_qbegin(VkCommandBuffer cb, const RqQuery *q) {
 static void rc_qbegin(VkQueryPool p, uint32_t i) { if (!rq_on()) rq_qbegin(vk_cmd(), &(RqQuery){p, i}); else RQ_PUT(RQ_QBEGIN, RqQuery, p, i); }
 static void rc_qend(VkQueryPool p, uint32_t i) { if (!rq_on()) vkCmdEndQuery(vk_cmd(), p, i); else RQ_PUT(RQ_QEND, RqQuery, p, i); }
 static void rc_barrier(void) { if (!rq_on()) vk_full_barrier(vk_cmd()); else { rq_push(RQ_BARRIER, 0); rq_commit(); } }
+static void rc_pass_barrier(void) { if (!rq_on()) pass_barrier(vk_cmd()); else { rq_push(RQ_PASS_BARRIER, 0); rq_commit(); } }
 static void rc_end_rendering(void) { if (!rq_on()) vkCmdEndRendering(vk_cmd()); else { rq_push(RQ_END_RENDERING, 0); rq_commit(); } }
 static void rc_begin_rendering(const VkRenderingInfo *ri) {
     if (!rq_on()) { vkCmdBeginRendering(vk_cmd(), ri); return; }
@@ -665,13 +678,6 @@ static void rq_sets_record(VkCommandBuffer cb, const RqSets *h) {
     }
     vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, h->layout, h->first, h->n, ds, 0, NULL);
 }
-static uint32_t rq_writes_bytes(const VkWriteDescriptorSet *w, int n) {
-    uint32_t b = 0;
-    for (int i = 0; i < n; i++)
-        b += sizeof(RqWrite) + w[i].descriptorCount * (w[i].pBufferInfo ? sizeof(VkDescriptorBufferInfo) : w[i].pImageInfo ?
-                                                       sizeof(VkDescriptorImageInfo) : sizeof(VkBufferView));
-    return b;
-}
 static uint8_t *rq_writes_put(uint8_t *p, const VkWriteDescriptorSet *w, int n) {
     for (int i = 0; i < n; i++) {
         RqWrite *rw = (RqWrite *)p;
@@ -701,6 +707,7 @@ static void rq_record(RqHdr *e) {  // (recorder)
     }
     case RQ_END_RENDERING: vkCmdEndRendering(cb); break;
     case RQ_BARRIER: vk_full_barrier(cb); break;
+    case RQ_PASS_BARRIER: pass_barrier(cb); break;
     case RQ_PIPE: vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, ((RqPipe *)d)->p); break;
     case RQ_DT: vkCmdSetDepthTestEnable(cb, ((RqBool *)d)->v); break;
     case RQ_DW: vkCmdSetDepthWriteEnable(cb, ((RqBool *)d)->v); break;
@@ -1081,26 +1088,76 @@ static VkSpan copy_dedupe(int slot, const void *data, uint64_t size, uint64_t al
     return s;
 }
 
-// Guest memory copied once per submission: draws binding the same range share the copy.
+// Guest memory copied once per submission: draws binding the same range share the copy until an inline uniform update
+// of this submission writes into it (guest_copy_written: the updates done so far, in order).
 #define GCOPY_TAB 4096
-static struct { uint64_t addr, size, seq; VkSpan span; } gcopy[GCOPY_TAB];
+static struct GCopy { uint64_t addr, size, seq, used; uint32_t nupd; VkSpan span; } gcopy[GCOPY_TAB];  // (used: guest_copy_used)
 static uint64_t gcopy_gen;  // bumped to drop every shared copy (guest memory written mid-list)
-static void guest_copy_flush(void) { gcopy_gen++; }
+static struct { uint64_t lo, hi; } *gcopy_upd;
+static uint32_t gcopy_nupd, gcopy_cap;
+static uint64_t gcopy_upd_seq;
+static uint64_t gcopy_now(void) {
+    uint64_t seq = vk_pending_seq() + (gcopy_gen << 40);
+    if (gcopy_upd_seq != seq) gcopy_upd_seq = seq, gcopy_nupd = 0;
+    return seq;
+}
+static void guest_copy_written(uint64_t addr, uint64_t size) {
+    gcopy_now();
+    if (gcopy_nupd == gcopy_cap) {
+        gcopy_cap = gcopy_cap ? gcopy_cap * 2 : 256;
+        gcopy_upd = realloc(gcopy_upd, gcopy_cap * sizeof *gcopy_upd);
+    }
+    gcopy_upd[gcopy_nupd].lo = addr;
+    gcopy_upd[gcopy_nupd++].hi = addr + size;
+}
+static bool gcopy_stale(struct GCopy *e, uint64_t size) {  // (written since its last use; its `used` then covers the writes)
+    bool stale = false;
+    for (; e->nupd < gcopy_nupd; e->nupd++) {
+        uint64_t lo = gcopy_upd[e->nupd].lo, hi = gcopy_upd[e->nupd].hi;
+        if (lo >= e->addr + size || hi <= e->addr) continue;
+        stale = true;
+        if (hi - e->addr > e->used) e->used = hi - e->addr < size ? hi - e->addr : size;
+    }
+    return stale;
+}
 static VkSpan guest_copy_pad(uint64_t addr, uint64_t have, uint64_t size) {  // (have bytes, then zeros up to size)
     FC_MEM(addr, have);
     uint64_t key = have == size ? size : size | have << 32 | 1ull << 63;
-    uint64_t seq = vk_pending_seq() + (gcopy_gen << 40), h = (addr * 0x9E3779B97F4A7C15ull) ^ (key * 0xC2B2AE3D27D4EB4Full);
+    uint64_t seq = gcopy_now(), h = (addr * 0x9E3779B97F4A7C15ull) ^ (key * 0xC2B2AE3D27D4EB4Full);
     uint32_t slot = (uint32_t)(h ^ (h >> 32)) & (GCOPY_TAB - 1);
     static int noshare = -1;  // (debug) NX_VK_NO_GCOPY_SHARE=1: a copy per binding
     if (noshare < 0) noshare = getenv("NX_VK_NO_GCOPY_SHARE") != NULL;
-    if (!noshare && gcopy[slot].seq == seq && gcopy[slot].addr == addr && gcopy[slot].size == key) return gcopy[slot].span;
+    if (!noshare && gcopy[slot].seq == seq && gcopy[slot].addr == addr && gcopy[slot].size == key && !gcopy_stale(&gcopy[slot], have)) return gcopy[slot].span;
     VkSpan s = vk_transient(size ? size : 16, 256);
     memcpy(s.ptr, (const void *)GP(addr), have);
     if (size > have) memset((uint8_t *)s.ptr + have, 0, size - have);
     gcopy[slot].addr = addr; gcopy[slot].size = key; gcopy[slot].seq = seq; gcopy[slot].span = s;
+    gcopy[slot].nupd = gcopy_nupd;
     return s;
 }
 static VkSpan guest_copy(uint64_t addr, uint64_t size) { return guest_copy_pad(addr, size, size); }
+// A large constant buffer up to its last byte that isn't zero (*size: what was copied; robust access reads zero past it):
+// BotW updates 256 bytes of one 64 KB buffer between draws, 220 times a frame, and fills 431 bytes of it.
+static VkSpan guest_copy_used(uint64_t addr, uint64_t *size) {
+    uint64_t key = *size | 1ull << 62, seq = gcopy_now(), h = addr * 0x9E3779B97F4A7C15ull ^ key;
+    struct GCopy *e = &gcopy[(uint32_t)(h ^ (h >> 32)) & (GCOPY_TAB - 1)];
+    bool known = e->seq == seq && e->addr == addr && e->size == key;
+    if (!known || gcopy_stale(e, *size)) {
+        if (!known) {
+            FC_MEM(addr, *size);
+            const uint8_t *p = (const uint8_t *)GP(addr);
+            uint64_t n = *size, v[4];
+            for (; n >= 32; n -= 32) { memcpy(v, p + n - 32, 32); if (v[0] | v[1] | v[2] | v[3]) break; }
+            *e = (struct GCopy){.addr = addr, .size = key, .seq = seq, .used = n};
+        }
+        uint64_t n = (e->used + 511) & ~255ull;  // (a line of zeros after it)
+        e->used = n < *size ? n : *size;
+        e->nupd = gcopy_nupd;
+        e->span = vk_transient_copy((const void *)GP(addr), e->used, 256);
+    }
+    *size = e->used;
+    return e->span;
+}
 
 // ================================================================== worker threads (shader module / pipeline builds)
 // First-use builds run off the render thread; draws needing them are skipped until ready (as on Metal).
@@ -2553,7 +2610,13 @@ static uint64_t hash_words(uint64_t h, const void *p, size_t n) {
 }
 
 static uint64_t pipe_hash(const PipeKey *k) {
-    uint64_t h = hash_words(0xcbf29ce484222325ull, k, sizeof *k);
+    enum { W = sizeof *k / 32 * 32 };
+    uint64_t l[4] = {0xcbf29ce484222325ull, 0x84222325cbf29ce4ull, 0x9E3779B97F4A7C15ull, 0xC2B2AE3D27D4EB4Full}, w[4];
+    for (size_t o = 0; o < W; o += 32) {  // (four lanes: each step of one waits for its multiplication, a draw's time counts)
+        memcpy(w, (const uint8_t *)k + o, 32);
+        for (int i = 0; i < 4; i++) l[i] = (l[i] ^ w[i]) * 0x9E3779B97F4A7C15ull, l[i] ^= l[i] >> 29;
+    }
+    uint64_t h = hash_words(hash_words(0, l, sizeof l), (const uint8_t *)k + W, sizeof *k - W);
     return h ? h : 1;
 }
 
@@ -2874,13 +2937,20 @@ static FbRec *fb_find(NvnTexture *t, bool make) {  // (make: a free record of it
     *v = (FbRec){.t = t};
     return v;
 }
-static void fb_sample_direct(NvnTexture *t) {
+// (a barrier in the open pass where the driver allows it - only fragment stages can wait there -, else a new pass)
+static void fb_order(bool vertex) {
+    stat_fb_breaks++;
+    if (vertex || !g_vk.pass_barrier) { st.rt_dirty = true; return; }
+    rc_pass_barrier();
+    g_pass_seq++;
+}
+static void fb_sample_direct(NvnTexture *t, bool vertex) {
     stat_fb_direct++;
     if (in_pass && !st.rt_dirty) {  // (otherwise begin_pass starts a new pass: its barrier)
         FbRec *r = fb_find(t, false);
         uint64_t w = r ? r->w : g_pass_seq;
         if (g_all_written > w) w = g_all_written;
-        if (w == g_pass_seq) { st.rt_dirty = true; stat_fb_breaks++; }
+        if (w == g_pass_seq) fb_order(vertex);
     }
     if (nfb_sampled < 4) fb_sampled[nfb_sampled++] = t;
 }
@@ -2892,7 +2962,7 @@ static void fb_before_writes(void) {  // (the draw's attachment writes: after a 
     for (int c = 0; c < st.rt.ncolor; c++) if (st.rt.color[c] && ((st.channel_mask >> (c * 4)) & 0xF)) wt[n++] = st.rt.color[c];
     for (int i = 0; i < n; i++) {
         FbRec *r = fb_find(wt[i], false);
-        if (r && r->s == g_pass_seq) { st.rt_dirty = true; stat_fb_breaks++; return; }
+        if (r && r->s == g_pass_seq) { fb_order(true); return; }
     }
 }
 static void fb_after_begin(void) {  // (begin_pass done: the pass this draw runs in)
@@ -3386,7 +3456,7 @@ static void resolve_feedback(Prog *pr) {
                 continue;
             }
             feedback_skip[nfeedback] = 0;
-            if (fb_direct_on() && !(t == st.rt.depth && st.ds[0] && st.ds[1])) { fb_sample_direct(t); continue; }
+            if (fb_direct_on() && !(t == st.rt.depth && st.ds[0] && st.ds[1])) { fb_sample_direct(t, sg == 0); continue; }
             static int nosnap = -1;
             if (nosnap < 0) nosnap = getenv("NX_NO_SNAPSHOT_REUSE") != NULL;
             int si = -1;
@@ -3654,7 +3724,9 @@ static VkDescriptorBufferInfo cbuf_info(Cbufs *c, int k, uint32_t read) {  // (r
     // snapshot: later CPU writes must not leak in. Shared by the draws of one submission binding the same range:
     // within a command list nothing writes guest memory (no inline UpdateUniformBuffer: that writes through below
     // and drops the shared copies).
-    return ubo_span(UPK(UPK_UBO, guest_copy(r.addr, (size + 15) & ~15ull)), (size + 15) & ~15ull);
+    size = (size + 15) & ~15ull;
+    VkSpan s = UPK(UPK_UBO, size >= 4096 ? guest_copy_used(r.addr, &size) : guest_copy(r.addr, size));
+    return ubo_span(s, size);
 }
 
 // ---- storage buffers (the shaders' global memory: the translator turns accesses through the addresses in the
@@ -5373,8 +5445,8 @@ static VkDescriptorBufferInfo support_info(const NxStage *vi, const NxStage *fi,
 
 // The descriptor set `set` of a program: the support buffer (set 0), then stage si's constant buffers, storage
 // buffers and textures. pre_ii: si's textures already resolved (stage_textures), or NULL; pre_sb: its storage
-// buffers already placed (compute), or NULL. out_w: the writes are not made but returned there (n in out_n), with copies
-// of their infos in out_bi / out_bv / out_ii (stage_sets: queued for the recorder).
+// buffers already placed (compute), or NULL. out: the writes are not made but put there with their infos, for the
+// recorder (stage_sets; their number in out_n).
 // (a null handle in a write crashes NVIDIA's driver: Mario Kart World, once in 25000 frames, in a dispatch's set)
 static void writes_check(VkWriteDescriptorSet *w, int n, VkDescriptorBufferInfo *bi, VkDescriptorImageInfo *ii, int nii, VkBufferView *bv, int stage) {
     for (int i = 0; i < n; i++) {
@@ -5404,8 +5476,8 @@ static void writes_check(VkWriteDescriptorSet *w, int n, VkDescriptorBufferInfo 
     (void)nii;
 }
 static VkDescriptorSet stage_set(Prog *p, uint32_t set, const NxStage *si, Cbufs *c, const VkDescriptorBufferInfo *support,
-                                 const VkDescriptorImageInfo *pre_ii, const VkDescriptorBufferInfo *pre_sb, VkWriteDescriptorSet *out_w,
-                                 int *out_n, VkDescriptorBufferInfo *out_bi, VkBufferView *out_bv, VkDescriptorImageInfo *out_ii) {
+                                 const VkDescriptorImageInfo *pre_ii, const VkDescriptorBufferInfo *pre_sb, uint8_t **out,
+                                 uint32_t *out_n) {
     VkDescriptorSet ds = VK_NULL_HANDLE;  // (allocated once the writes are known)
     VkWriteDescriptorSet w[MAX_BIND];
     VkDescriptorBufferInfo bi[MAX_BIND];
@@ -5456,22 +5528,9 @@ static VkDescriptorSet stage_set(Prog *p, uint32_t set, const NxStage *si, Cbufs
         n++;
     }
     writes_check(w, n, bi, ii, nii, bv, c ? c->stage : -1);
-    if (out_w) {  // (stage_sets: the writes, to be made with the others)
-        *out_n = n;
-        memcpy(out_w, w, n * sizeof *w);
-        int oi = 0;
-        for (int i = 0; i < n; i++)  // (their infos move with them: the arrays here are reused by the next call)
-            if (w[i].pBufferInfo && w[i].pBufferInfo != support) {
-                out_bi[i] = *w[i].pBufferInfo;
-                out_w[i].pBufferInfo = &out_bi[i];
-            } else if (w[i].pTexelBufferView) {
-                out_bv[i] = *w[i].pTexelBufferView;
-                out_w[i].pTexelBufferView = &out_bv[i];
-            } else if (w[i].pImageInfo) {
-                memcpy(&out_ii[oi], w[i].pImageInfo, w[i].descriptorCount * sizeof *out_ii);
-                out_w[i].pImageInfo = &out_ii[oi];
-                oi += (int)w[i].descriptorCount;
-            }
+    if (out) {  // (stage_sets)
+        *out_n = (uint32_t)n;
+        *out = rq_writes_put(*out, w, n);
         return VK_NULL_HANDLE;
     }
     ds = vk_alloc_set(p->set_layout[set]);
@@ -5489,29 +5548,22 @@ static void stage_sets(Prog *p, uint32_t first, uint32_t n, const NxStage *const
         VkDescriptorSet ds[3];
         for (uint32_t k = 0; k < n; k++)
             ds[k] = stage_set(p, first + k, si[k], c[k], first + k == 0 ? support : NULL, pre_ii[k], pre_sb ? pre_sb[k] : NULL,
-                              NULL, NULL, NULL, NULL, NULL);
+                              NULL, NULL);
         vkCmdBindDescriptorSets(vk_cmd(), VK_PIPELINE_BIND_POINT_GRAPHICS, p->layout, first, n, ds, 0, NULL);  // (always new sets)
         return;
     }
-    static VkWriteDescriptorSet w[3][MAX_BIND];
-    static VkDescriptorBufferInfo bi[3][MAX_BIND];
-    static VkBufferView bv[3][MAX_BIND];
-    static VkDescriptorImageInfo ii[3][512];
-    int nw[3] = {0, 0, 0};
-    uint32_t bytes = 0;
+    // (put together here, not in the queue: placing a buffer may queue calls of its own)
+    static _Alignas(8) uint8_t buf[3 * (MAX_BIND * (sizeof(RqWrite) + sizeof(VkDescriptorBufferInfo)) + 512 * sizeof(VkDescriptorImageInfo))];
+    RqSets h = {.layout = p->layout, .first = first, .n = n};
+    uint8_t *q = buf;
     for (uint32_t k = 0; k < n; k++) {
-        stage_set(p, first + k, si[k], c[k], first + k == 0 ? support : NULL, pre_ii[k], pre_sb ? pre_sb[k] : NULL, w[k], &nw[k],
-                  bi[k], bv[k], ii[k]);
-        bytes += rq_writes_bytes(w[k], nw[k]);
+        h.sl[k] = p->set_layout[first + k];
+        stage_set(p, first + k, si[k], c[k], first + k == 0 ? support : NULL, pre_ii[k], pre_sb ? pre_sb[k] : NULL, &q, &h.nw[k]);
     }
-    RqSets *h = rq_push(RQ_SETS, sizeof *h + bytes);
-    *h = (RqSets){.layout = p->layout, .first = first, .n = n, .bytes = bytes};
-    uint8_t *q = (uint8_t *)(h + 1);
-    for (uint32_t k = 0; k < n; k++) {
-        h->sl[k] = p->set_layout[first + k];
-        h->nw[k] = (uint32_t)nw[k];
-        q = rq_writes_put(q, w[k], nw[k]);
-    }
+    h.bytes = (uint32_t)(q - buf);
+    RqSets *e = rq_push(RQ_SETS, sizeof h + h.bytes);
+    *e = h;
+    memcpy(e + 1, buf, h.bytes);
     rq_commit();
 }
 
@@ -5782,7 +5834,7 @@ static void dispatch_compute(uint32_t gx, uint32_t gy, uint32_t gz) {
     VkDescriptorImageInfo ii[64];
     stage_textures(&cbs, si, ii);
     VkDescriptorBufferInfo sup = support_info(si, NULL, NULL, NULL);
-    VkDescriptorSet ds = stage_set(&cp->p, 0, si, &cbs, &sup, ii, sb, NULL, NULL, NULL, NULL, NULL);
+    VkDescriptorSet ds = stage_set(&cp->p, 0, si, &cbs, &sup, ii, sb, NULL, NULL);
     vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_COMPUTE, cp->pipe);
     vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_COMPUTE, cp->p.layout, 0, 1, &ds, 0, NULL);
     VkBuffer ibuf;
@@ -6796,7 +6848,9 @@ static void draw_(CmdRec *r, bool indexed) {
         LOG("[draw]   pipeline: samples %u a2c %d write mask %x out mask %x poly %02x %02x %02x %02x ms %02x %02x %02x %02x\n",
             k.samples, k.a2c, k.write_mask[0], pr->fi ? pr->fi->out_mask : 0, st.poly[0], st.poly[1], st.poly[2], st.poly[3],
             st.ms[0], st.ms[4], st.ms[8], st.ms[0xC]);
-    uint64_t ph = pipe_hash(&k);
+    static uint64_t ph;
+    if (!ph || memcmp(&k, &fc_cur_key, sizeof k)) ph = pipe_hash(&k), fc_cur_key = k;
+    fc_have_key = true;
     uint32_t pslot = (uint32_t)(ph ^ (ph >> 29)) & (PIPE_TAB - 1);
     while (pipe_tab[pslot].key && pipe_tab[pslot].key != ph) pslot = (pslot + 1) & (PIPE_TAB - 1);
     Pipe *pp = pipe_tab[pslot].pipe;
@@ -6818,8 +6872,6 @@ static void draw_(CmdRec *r, bool indexed) {
         if (mine && atomic_load(&pp->state) == 0) run_job(build_pipeline, pp);
     }
     if (must_wait) await_job(&pp->state, build_pipeline, pp);
-    fc_cur_key = k;
-    fc_have_key = true;
     if (atomic_load(&pp->state) == 0) { SKIP_DRAW("pipeline still building"); return; }
     if (atomic_load(&pp->state) != 1) { SKIP_DRAW("pipeline failed"); return; }
     {
@@ -8737,7 +8789,7 @@ static void exec_list(uint64_t handle, int depth) {
         case CMD_UPDATE_UNIFORM_BUFFER:
             FC_MEM(r->x[0] + r->x[2], r->x[3]);
             memcpy((void *)GP(r->x[0] + r->x[2]), x, r->x[3]);
-            guest_copy_flush();  // (cbuf copies shared within the submission are stale now)
+            guest_copy_written(r->x[0] + r->x[2], r->x[3]);
             break;
         case CMD_FENCE_SYNC: {
             static int fence_flush = -1;

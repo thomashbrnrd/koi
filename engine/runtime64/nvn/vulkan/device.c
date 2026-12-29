@@ -273,6 +273,13 @@ static void create_device(void) {
     if (g_vk.divisor) ext[n_ext++] = VK_EXT_VERTEX_ATTRIBUTE_DIVISOR_EXTENSION_NAME;
     g_vk.host_import = has_ext(ep, ne, VK_EXT_EXTERNAL_MEMORY_HOST_EXTENSION_NAME);  // guest heap as a GPU buffer (exec.c)
     if (g_vk.host_import) ext[n_ext++] = VK_EXT_EXTERNAL_MEMORY_HOST_EXTENSION_NAME;
+    VkPhysicalDeviceDynamicRenderingLocalReadFeaturesKHR flr = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_LOCAL_READ_FEATURES_KHR};
+    if (has_ext(ep, ne, VK_KHR_DYNAMIC_RENDERING_LOCAL_READ_EXTENSION_NAME) && !getenv("NX_VK_NO_PASS_BARRIER")) {
+        VkPhysicalDeviceFeatures2 q = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = &flr};
+        vkGetPhysicalDeviceFeatures2(g_vk.phys, &q);
+        g_vk.pass_barrier = flr.dynamicRenderingLocalRead;
+        if (g_vk.pass_barrier) ext[n_ext++] = VK_KHR_DYNAMIC_RENDERING_LOCAL_READ_EXTENSION_NAME;
+    }
     bool cond = has_ext(ep, ne, VK_EXT_CONDITIONAL_RENDERING_EXTENSION_NAME);  // (SetRenderEnableConditional: exec.c)
     if (cond) ext[n_ext++] = VK_EXT_CONDITIONAL_RENDERING_EXTENSION_NAME;
     bool meshx = has_ext(ep, ne, VK_EXT_MESH_SHADER_EXTENSION_NAME);  // (Switch 2 task and mesh programs: exec.c draw_mesh)
@@ -400,6 +407,7 @@ static void create_device(void) {
     b->shaderStorageImageReadWithoutFormat = h->shaderStorageImageReadWithoutFormat;  // (formatless image loads)
     b->shaderStorageImageWriteWithoutFormat = h->shaderStorageImageWriteWithoutFormat;
     if (!h->shaderInt64) LOG("[vk] warning: no shaderInt64 (64-bit address math in shaders)\n");
+    if (g_vk.pass_barrier) flr.pNext = f.pNext, f.pNext = &flr;
     float prio = 1.0f;
     VkDeviceQueueCreateInfo qi = {.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, .queueFamilyIndex = g_vk.qfam,
                                   .queueCount = 1, .pQueuePriorities = &prio};
