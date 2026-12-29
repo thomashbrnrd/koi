@@ -116,11 +116,31 @@ static fs::path home(const std::string& id) { return fs::path(shell::data()) / "
 
 static bool prepared(const std::string& id) { return fs::exists(home(id) / "pack" / "game.txt"); }
 
+static std::array<int, 3> numbers(const std::string& version) {
+  std::array<int, 3> n = {};
+  sscanf(version.c_str(), "%d.%d.%d", &n[0], &n[1], &n[2]);
+  return n;
+}
+
+// What the installation wrote of the game in its game.txt: its "version", the engine's "recipe" ("" in the first ones)
+static std::string installed(const std::string& id, const std::string& what) {
+  std::istringstream lines(load(home(id) / "pack" / "game.txt").value_or(""));
+  for (std::string line; std::getline(lines, line);)
+    if (line.starts_with(what + " ")) return line.substr(what.size() + 1);
+  return "";
+}
+
+// The games that can be played, then those to update: the engine asks for it, or the player has a newer version
 static void tell_prepared() {
-  std::string ids;
-  for (const auto& [id, game] : games)
-    if (prepared(id)) ids += (ids.empty() ? "" : ",") + quoted(id);
-  shell::script("koi.prepared([" + ids + "])");
+  const int recipe = atoi(load(shell::resources() + "/engine/pipeline/recipe").value_or("1").c_str());
+  std::string ids, old;
+  for (const auto& [id, game] : games) {
+    if (!prepared(id)) continue;
+    const bool playable = std::max(1, atoi(installed(id, "recipe").c_str())) >= recipe;
+    if (playable) ids += (ids.empty() ? "" : ",") + quoted(id);
+    if (!playable || numbers(game.version) > numbers(installed(id, "version"))) old += (old.empty() ? "" : ",") + quoted(id);
+  }
+  shell::script("koi.prepared([" + ids + "],[" + old + "])");
 }
 
 static void tell_pads() {
@@ -197,12 +217,6 @@ static void play(const std::string& id) {
 
 static const std::string releases = "https://github.com/thomashbrnrd/koi/releases";
 static std::shared_ptr<std::atomic<bool>> updating;  // false once the player gives up
-
-static std::array<int, 3> numbers(const std::string& version) {
-  std::array<int, 3> n = {};
-  sscanf(version.c_str(), "%d.%d.%d", &n[0], &n[1], &n[2]);
-  return n;
-}
 
 // KOI_PRETEND=0.0.1 is an older one, to try an update. One built by hand has no version, and is left alone.
 static std::string own_version() {

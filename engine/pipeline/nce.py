@@ -213,12 +213,16 @@ def engine():
     return os.path.join(out, 'koi_engine')
 
 
+# One more when the engine can no longer play the games installed before: Koï then asks to install them again (app/main.cpp)
+RECIPE = open(os.path.join(config.ROOT, 'pipeline', 'recipe')).read().strip()
+
+
 def describe(g, fn_hashes):
     """game.txt's lines on the game itself (its code: pack, ir.pack)"""
     video = g.get('video', {})
     scale = video.get('render_scale', 0)
     textures = video.get('texture_pack', '')
-    text = [f'title {g.get("name", g["title"])}', f'root {g["root"]}', f'save {g.get("save", "save")}', f'version {build.display_version(g)}',
+    text = [f'title {g.get("name", g["title"])}', f'root {g["root"]}', f'save {g.get("save", "save")}', f'version {build.display_version(g)}', f'recipe {RECIPE}',
             f'scale {({"match": -1, "dynamic": -2}.get(scale, scale))}', 'native {} {}'.format(*video.get('native', [1920, 1080])),
             f'min_width {int(video.get("scale_min_width", 0))}', 'textures ' + (os.path.normpath(os.path.join(g['out'], textures)) if textures else '')]
     text += [f'env {k} {v}' for k, v in (g.get('env') or {}).items() if k != 'NX_LANGUAGE']

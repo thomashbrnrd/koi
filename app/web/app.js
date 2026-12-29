@@ -38,6 +38,7 @@ let folders = [],
   found = app ? [] : demo.found,
   full = false,
   built = [],
+  old = [],
   queue = [],
   pads = [],
   seats = { min: 1, max: 4, names: [] },
@@ -49,6 +50,7 @@ const playing = () => !$('#play').hidden;
 const game = id => games.find(g => g.id === id);
 // g.prep : absent, le jeu est prêt ; -1, il reste à le préparer ; sinon, où en est la préparation
 const ready = g => g.prep === undefined;
+const dated = g => old.includes(g.id) && !(g.prep >= 0); // installed, and to update
 const progress = g => (queue.includes(g.id) && queue[0] !== g.id ? t('Waiting') : t('Installing {0}%', Math.floor(g.prep)));
 const problems = {
   11: 'There is not enough space on your computer: it takes the size of the game, plus 8 GB.',
@@ -77,18 +79,20 @@ const badge = g =>
     ? `<div class="bar"><i data-w="${g.id}" style="width:${g.prep}%"></i></div><b data-t="${g.id}">${progress(g)}</b>`
     : running === g.id
       ? `<b class="run">${t(opening ? 'Opening…' : 'Running')}</b>`
-      : '';
+      : dated(g)
+        ? `<b>${t('To update')}</b>`
+        : '';
 const tile = (g, key) =>
   `<button class="tile" data-k="${key}-${g.id}" data-game="${g.id}" data-act="open" aria-label="${esc(g.name)}">${picture(g)}${badge(g)}</button>`;
 const size = g => `${(g.bytes / 1e9).toLocaleString(lang, { maximumFractionDigits: 1 })} ${t('GB')}`;
 const count = (n, one, many = one + 's') => `${n} ${t(n > 1 ? many : one)}`;
-const verb = g => t(!ready(g) ? (g.prep < 0 ? 'Install' : 'View') : running === g.id ? 'Resume' : 'Play');
+const verb = g => t(!ready(g) ? (dated(g) ? 'Update' : g.prep < 0 ? 'Install' : 'View') : running === g.id ? 'Resume' : 'Play');
 const about = g =>
   g.base === false
     ? t('The game is missing: only its update is here')
     : !ready(g)
       ? g.prep < 0
-        ? t('To install before playing for the first time')
+        ? t(dated(g) ? 'To update before playing' : 'To install before playing for the first time')
         : t('Koï is installing this game')
       : running === g.id
         ? opening
@@ -113,10 +117,10 @@ const screens = {
     return [
       g.name,
       `<div class="split"><div class="art">${picture(g)}</div><div>${
-        g.prep < 0
-          ? `<h3>${t(g.problem ? 'The installation stopped' : 'To install only once')}</h3><p class="lead">${t(g.problem ?? 'Koï adapts the game to your computer. It takes 5 to 15 minutes; you can play something else in the meantime.')}</p>
-      <button class="main" data-k="p1" data-act="prepare">${t(g.problem ? 'Try again' : 'Install the game')}</button><button class="main alt" data-k="p2" data-act="back">${t('Later')}</button>`
-          : `<h3>${t('Almost ready')}</h3><p class="lead">${t('Koï is adapting the game to your computer. This is done only once, and you can play something else in the meantime. Leave Koï open.')}</p>
+        !(g.prep >= 0)
+          ? `<h3>${t(g.problem ? 'The installation stopped' : dated(g) ? 'An update is ready' : 'To install only once')}</h3><p class="lead">${t(g.problem ?? (dated(g) ? 'It takes 5 to 15 minutes. Your saves stay as they are, and you can play something else in the meantime.' : 'Koï adapts the game to your computer. It takes 5 to 15 minutes; you can play something else in the meantime.'))}</p>
+      <button class="main" data-k="p1" data-act="prepare">${t(g.problem ? 'Try again' : dated(g) ? 'Update' : 'Install the game')}</button><button class="main alt" data-k="p2" data-act="back">${t('Later')}</button>`
+          : `<h3>${t('Almost ready')}</h3><p class="lead">${t(old.includes(g.id) ? 'You can play something else in the meantime. Leave Koï open.' : 'Koï is adapting the game to your computer. This is done only once, and you can play something else in the meantime. Leave Koï open.')}</p>
       <p data-t="${g.id}">${progress(g)}</p><div class="progress"><i data-w="${g.id}" style="width:${g.prep}%"></i></div>
       <button class="main" data-k="p2" data-act="back">${t('Back to my games')}</button>`
       }</div></div>`,
@@ -129,7 +133,7 @@ const screens = {
     return [
       t('Game options'),
       `<div class="split"><div class="art">${picture(g)}</div><div><h3>${esc(g.name)}</h3><p class="lead">${g.publisher ? esc(g.publisher) + '. ' : ''}${size(g)}. ${esc(about(g))}.</p>
-      ${g.base !== false ? `<button class="main" data-k="o-play" data-act="launch">${verb(g)}</button>` : ''}${running === g.id ? `<button class="main alt" data-k="o-stop" data-act="stop">${t('Close the game')}</button>` : ''}
+      ${g.base !== false ? `<button class="main" data-k="o-play" data-act="launch">${verb(g)}</button>` : ''}${ready(g) && dated(g) ? `<button class="main alt" data-k="o-renew" data-act="renew">${t('Update')}</button>` : ''}${running === g.id ? `<button class="main alt" data-k="o-stop" data-act="stop">${t('Close the game')}</button>` : ''}
       ${row('first', t('Put first on the home screen'), games[0] === g ? t('Done') : '')}${row('remove', t('Remove from Koï'), '')}</div></div>`,
       [],
     ];
@@ -354,6 +358,7 @@ const acts = {
     launch();
   },
   launch,
+  renew: () => (running === current ? ask(t('Close this game first, then update it.'), t('Got it')) : show('prep')),
   prepare() {
     const g = game(current);
     g.prep = 0;
@@ -494,7 +499,7 @@ function save() {
   send('save', JSON.stringify({ folders, hidden, order, full, settings: Object.fromEntries(settings.map(s => [s.name, s.at])) }));
 }
 function state(g) {
-  g.prep = built.includes(g.id) ? undefined : (g.prep ?? -1);
+  if (!queue.includes(g.id)) g.prep = built.includes(g.id) ? undefined : (g.prep ?? -1);
 }
 window.koi = {
   start(kept, own) {
@@ -552,8 +557,9 @@ window.koi = {
     leaveLayer();
     enter();
   },
-  prepared(ids) {
+  prepared(ids, dates) {
     built = ids;
+    old = dates;
     for (const g of [...games, ...found]) state(g);
     draw();
   },
@@ -567,12 +573,17 @@ window.koi = {
   done(id, code) {
     const g = game(id);
     queue.shift();
-    if (g && code) {
+    if (g) {
       g.prep = -1;
-      g.problem = problems[code] ?? 'Koï could not install this game.';
-    } else {
+      state(g); // after a failed update, the game stays as it was
+      if (code) g.problem = problems[code] ?? 'Koï could not install this game.';
+    }
+    if (!code) {
       sound(660, 1320, 0.3);
-      if (layer === 'prep' && current === id) layer = 'options';
+      if (layer === 'prep' && current === id) {
+        if (back.at(-1)?.[0] === 'options') leaveLayer();
+        else layer = 'options';
+      }
     }
     draw();
     if (queue.length) send('prepare', queue[0]);

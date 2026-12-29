@@ -78,6 +78,13 @@ const words = {
     'Remove from Koï': 'Retirer de Koï',
 
     // Installing
+    'To update': 'À mettre à jour',
+    'To update before playing': 'À mettre à jour avant de jouer',
+    'An update is ready': 'Une mise à jour est prête',
+    'It takes 5 to 15 minutes. Your saves stay as they are, and you can play something else in the meantime.':
+      'Compte de 5 à 15 minutes. Tes sauvegardes ne changent pas, et tu peux jouer à autre chose pendant ce temps.',
+    'You can play something else in the meantime. Leave Koï open.': 'Tu peux jouer à autre chose pendant ce temps. Laisse Koï ouvert.',
+    'Close this game first, then update it.': 'Ferme d’abord ce jeu, puis mets-le à jour.',
     'The installation stopped': 'L’installation s’est arrêtée',
     'To install only once': 'À installer une seule fois',
     'Koï adapts the game to your computer. It takes 5 to 15 minutes; you can play something else in the meantime.':
