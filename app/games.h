@@ -2,17 +2,18 @@
 #pragma once
 
 #include <filesystem>
+#include <map>
 #include <string>
 #include <vector>
 
 struct Game {
   std::string id;  // the application's, 16 hexadecimal digits
   std::string name, publisher, version;
-  std::string icon;     // a JPEG
-  uint64_t size = 0;    // of all its files
-  int extras = 0;       // add-on contents
-  bool french = false;  // it can be played in French
-  bool base = false;    // false: only an update or add-ons were found
+  std::string icon;                                     // a JPEG
+  uint64_t size = 0;                                    // of all its files
+  std::map<std::string, std::filesystem::path> extras;  // its add-ons: their ids, and the files they are in
+  bool french = false;                                  // it can be played in French
+  bool base = false;                                    // false: only an update or add-ons were found
   std::vector<std::filesystem::path> files;
 };
 

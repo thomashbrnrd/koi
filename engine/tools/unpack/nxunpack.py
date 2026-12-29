@@ -1,6 +1,7 @@
 """Unpack a Switch game package (XCI / NSP, base + update + DLC) into the layout the pipeline reads.
 
 Usage: nxunpack.py <prod.keys> <out dir> <package> [<package> ...] [--keep-ncas] [--no-dlc]
+       nxunpack.py <prod.keys> <out dir> <package> ... --add     the packages' DLC only, into a game already unpacked
   packages: the base XCI/NSP plus any update/DLC NSPs (an "all-in-one" XCI carries all three)
 Output (<out>.part while working, renamed at the end; an existing <out> is never overwritten):
   exefs/{main,sdk,subsdkN,main.npdm}   the program, with the update applied
@@ -308,11 +309,15 @@ def main():
     ap.add_argument('packages', nargs='+')
     ap.add_argument('--keep-ncas', action='store_true')
     ap.add_argument('--no-dlc', action='store_true')
+    ap.add_argument('--add', action='store_true')
     args = ap.parse_args()
     out = os.path.abspath(args.out)
-    if os.path.exists(out):
+    if args.add:
+        with open(os.path.join(out, 'manifest.json')) as f:
+            program = json.load(f)['program']
+    elif os.path.exists(out):
         sys.exit(f'{out} exists: not overwriting')
-    part = out + '.part'
+    part = os.path.join(out, 'dlc.part') if args.add else out + '.part'
     work = os.path.join(part, '.work')
     os.makedirs(work, exist_ok=True)
     need = sum(os.path.getsize(p) for p in args.packages) * 21 // 20
@@ -357,6 +362,27 @@ def main():
                          size=os.path.getsize(path), card=bool(h.isGameCard)))
         print(f'  {os.path.basename(path)}: {h.contentType} {h.titleId}{" BKTR" if bktr else ""}')
 
+    def add_ons(program):
+        return [x for x in info if x['type'] in (Content.PUBLICDATA, Content.DATA) and x['title'] != program and x['title'].startswith(program[:12])]
+
+    def write_add_on(x):
+        d = os.path.join(part, 'dlc', x['title'].lower())
+        os.makedirs(d, exist_ok=True)
+        return write_romfs(x['path'], x['nca'], 0, os.path.join(d, 'romfs.bin'))
+
+    if args.add:
+        os.makedirs(os.path.join(out, 'dlc'), exist_ok=True)
+        for x in add_ons(program):
+            write_add_on(x)
+            ready = os.path.join(out, 'dlc', x['title'].lower())
+            shutil.rmtree(ready, ignore_errors=True)
+            os.rename(os.path.join(part, 'dlc', x['title'].lower()), ready)
+            print(f'added {x["title"]}')
+        for x in info:
+            x['nca'].close()
+        shutil.rmtree(part, ignore_errors=True)
+        return
+
     programs = [x for x in info if x['type'] == Content.PROGRAM]
     base = max((x for x in programs if not x['bktr']), key=lambda x: x['size'], default=None)
     upd = max((x for x in programs if x['bktr']), key=lambda x: x['size'], default=None)
@@ -384,13 +410,8 @@ def main():
         os.makedirs(os.path.join(part, 'control'), exist_ok=True)
         write_romfs(c['path'], c['nca'], 0, os.path.join(part, 'control', 'romfs.bin'))
     if not args.no_dlc:
-        prog_hi = base['title'][:-3]
-        for x in info:
-            if x['type'] in (Content.PUBLICDATA, Content.DATA) and x['title'] != base['title'] \
-                    and x['title'].startswith(prog_hi[:12]):
-                d = os.path.join(part, 'dlc', x['title'])
-                os.makedirs(d, exist_ok=True)
-                man['dlc'][x['title']] = write_romfs(x['path'], x['nca'], 0, os.path.join(d, 'romfs.bin'))
+        for x in add_ons(base['title']):
+            man['dlc'][x['title']] = write_add_on(x)
     with open(os.path.join(part, 'manifest.json'), 'w') as f:
         json.dump(man, f, indent=1)
     # (Windows: the NCAs stay open in nsz's objects and our Sections until collected)

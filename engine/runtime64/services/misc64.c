@@ -268,13 +268,46 @@ SERVICE("pctl:s", pctl_s) { pctl_root(s, req, resp); }
 SERVICE("pctl:a", pctl_a) { pctl_root(s, req, resp); }
 SERVICE("pctl:r", pctl_r) { pctl_root(s, req, resp); }
 
-// ------------------------------------------------------------------ aoc:u (no DLC)
+// ------------------------------------------------------------------ aoc:u
+// The game's add-ons: the folders of <game>/dlc, each named after its title id (tools/unpack/nxunpack.py). A game knows
+// them by their place after its own id, and opens them through fsp-srv
+typedef struct { uint64_t base; uint32_t n, index[2000]; } AddOns;
+
+static void add_on(const char *name, bool is_dir, uint64_t size, void *arg) {
+    (void)size;
+    AddOns *a = arg;
+    uint64_t index = strtoull(name, NULL, 16) - a->base;
+    if (is_dir && index - 1 < 2000 && a->n < 2000) a->index[a->n++] = (uint32_t)index;
+}
+
+static int by_index(const void *a, const void *b) {
+    return (*(const uint32_t *)a > *(const uint32_t *)b) - (*(const uint32_t *)a < *(const uint32_t *)b);
+}
+
 SERVICE("aoc:u", aoc_u) {
-    (void)s;
+    extern uint64_t g_program_id;
+    extern const char *g_game_root;
+    char dir[1100];
+    AddOns found = {.base = (g_program_id & ~0x1fffull) + 0x1000};
+    snprintf(dir, sizeof dir, "%s/dlc", g_game_root);
     switch (req->cmd) {
-    case 2: OUT(uint32_t, 0) = 0; resp_size(resp, 4); break;  // CountAddOnContent
-    case 3: OUT(uint32_t, 0) = 0; resp_size(resp, 4); break;  // ListAddOnContent
-    case 5: OUT(uint64_t, 0) = 0x01009BF0072D5000ull; resp_size(resp, 8); break;  // GetAddOnContentBaseId
+    case 2:  // CountAddOnContent
+        os_dir_each(dir, add_on, &found);
+        OUT(uint32_t, 0) = found.n;
+        resp_size(resp, 4);
+        break;
+    case 3: {  // ListAddOnContent(offset, count) -> their indices, how many
+        os_dir_each(dir, add_on, &found);
+        qsort(found.index, found.n, 4, by_index);
+        uint32_t from = IN(uint32_t, 0), count = IN(uint32_t, 4), n = 0;
+        IpcBuf *b = out_buf(req, 0);
+        for (; b && n < count && from + n < found.n && (n + 1) * 4 <= b->size; n++) ((uint32_t *)G2H(b->addr))[n] = found.index[from + n];
+        OUT(uint32_t, 0) = n;
+        resp_size(resp, 4);
+        break;
+    }
+    case 5: OUT(uint64_t, 0) = found.base; resp_size(resp, 8); break;  // GetAddOnContentBaseId
+    case 7: break;  // PrepareAddOnContent: always there
     // GetAddOnContentListChangedEvent, ...WithProcessId (9.0.0+: answered with no handle, Chicken Run's AddOnContent
     // thread spun in WaitSystemEvent on handle 0 - most of a core)
     case 8: case 10: resp->copy_handles[resp->ncopy++] = new_event_handle(); break;

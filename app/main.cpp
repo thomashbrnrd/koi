@@ -9,6 +9,7 @@
 #include <map>
 #include <memory>
 #include <numbers>
+#include <set>
 #include <sstream>
 #include <thread>
 
@@ -72,7 +73,7 @@ static std::string described(const Library& library) {
     if (out.back() == '}') out += ',';
     out += "{\"id\":" + quoted(game.id) + ",\"name\":" + quoted(game.name) + ",\"publisher\":" + quoted(game.publisher) +
            ",\"version\":" + quoted(game.version) + ",\"bytes\":" + std::to_string(game.size) +
-           ",\"extras\":" + std::to_string(game.extras) + ",\"base\":" + (game.base ? "true" : "false") +
+           ",\"extras\":" + std::to_string(game.extras.size()) + ",\"base\":" + (game.base ? "true" : "false") +
            ",\"icon\":" + (game.icon.empty() ? "false" : "true") + "}";
   }
   return out + "],\"unread\":" + std::to_string(library.unread) + "}";
@@ -145,6 +146,23 @@ static void prepare(const std::string& id) {
         }
         shell::script("koi.done(" + quoted(id) + "," + std::to_string(code) + ")");
       });
+}
+
+// The add-ons that arrived after their game was installed
+static void add_extras() {
+  static std::set<std::string> tried;  // once is enough until Koï is opened again
+  for (const auto& [id, game] : games) {
+    if (!prepared(id) || !tried.insert(id).second) continue;
+    std::set<fs::path> missing;
+    for (const auto& [extra, path] : game.extras)
+      if (!fs::exists(home(id) / "files/dlc" / extra)) missing.insert(path);
+    if (missing.empty()) continue;
+    const std::string engine = shell::resources() + "/engine";
+    std::vector<std::string> words = {
+        engine + "/bin/python", shell::resources() + "/prepare.py", engine, shell::data(), id, keys.string(), "--add"};
+    for (const fs::path& path : missing) words.push_back(path.string());
+    shell::start(words, [](const std::string&) {}, [](int) {});
+  }
 }
 
 // What the game's engine says: the Home button, or a game that asks who plays (its first line opens the page's screen)
@@ -275,6 +293,7 @@ static void message(const std::string& text) {
         keys = library.keys;
         for (const Game& game : library.games) icons[game.id] = game.icon, games[game.id] = game;
         tell_prepared();
+        add_extras();
         shell::script("koi.found(" + described(library) + ")");
       });
       if (!missing.empty()) fetch_covers(missing);

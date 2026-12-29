@@ -136,7 +136,16 @@ static std::string open_content(std::ifstream& file, const std::map<std::string,
     static const char* const areas[] = {"application", "ocean", "system"};
     const int area = number<uint8_t>(head, 0x207);
     if (area > 2) throw std::runtime_error("unknown key area");
-    content_key = aes_decrypt(key(keys, std::string("key_area_key_") + areas[area] + "_" + master), part(head, 0x320, 16));
+    std::string kind = std::string("key_area_key_") + areas[area] + "_", area_key;
+    if (keys.contains(kind + master)) {
+      area_key = key(keys, kind + master);
+    } else {  // some key files leave it out: it comes from the others
+      area_key = key(keys, "master_key_" + master);
+      for (const std::string& source :
+           {std::string("aes_kek_generation_source"), kind + "source", std::string("aes_key_generation_source")})
+        area_key = aes_decrypt(area_key, key(keys, source));
+    }
+    content_key = aes_decrypt(area_key, part(head, 0x320, 16));
   } else {
     const auto ticket = files.find(hex(rights) + ".tik");
     if (ticket == files.end()) throw std::runtime_error("no ticket");
@@ -218,7 +227,6 @@ static Control read_control(const std::string& data, bool french) {
 struct Found {  // a game, while its files are read
   Game game;
   uint32_t version = 0;  // of the newest file that described it
-  std::set<uint64_t> extras;
 };
 
 static void read_package(const fs::path& path, const Keys& keys, bool french, std::map<uint64_t, Found>& found) {
@@ -240,7 +248,7 @@ static void read_package(const fs::path& path, const Keys& keys, bool french, st
     entry.game.id = hex(id);
     if (counted.insert(id).second) entry.game.size += fs::file_size(path), entry.game.files.push_back(path);
     if (type == 0x82) {
-      entry.extras.insert(title);
+      entry.game.extras[hex(title)] = path;
       continue;
     }
     if (type == 0x80) entry.game.base = true;
@@ -312,7 +320,6 @@ Library find_games(const std::vector<fs::path>& folders, bool french) {
   }
   for (auto& [id, entry] : found) {
     if (entry.game.name.empty()) continue;  // add-ons without their game
-    entry.game.extras = int(entry.extras.size());
     library.games.push_back(std::move(entry.game));
   }
   return library;

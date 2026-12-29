@@ -227,7 +227,7 @@ static Service *open_romfs_storage(void) {
 
 // ------------------------------------------------------------------ system data archives
 // data/sysdata/<title id>.romfs (next to data/<title>; tools/unpack/fwsysdata.py extracts them from the user's
-// firmware), served as a plain IStorage of its own file
+// firmware), or a game's add-on, served as a plain IStorage of its own file
 typedef struct { OsFile h; uint64_t size; } SysData;
 
 static void sysdata_storage(Service *s, IpcReq *req, IpcResp *resp) {
@@ -253,6 +253,10 @@ static Service *open_sysdata_storage(uint64_t id) {
     char path[1100];
     snprintf(path, sizeof path, "%s/../sysdata/%016llX.romfs", g_game_root, (unsigned long long)id);
     OsFile h = os_file_open(path, OS_OPEN_READ);
+    if (h == OS_FILE_NONE) {  // one of the game's add-ons (aoc:u)
+        snprintf(path, sizeof path, "%s/dlc/%016llx/romfs.bin", g_game_root, (unsigned long long)id);
+        h = os_file_open(path, OS_OPEN_READ);
+    }
     if (h == OS_FILE_NONE) return NULL;
     SysData *d = calloc(1, sizeof *d);
     d->h = h;
@@ -506,7 +510,7 @@ SERVICE("fsp-srv", fsp_srv) {
         break;
     }
     case 200: ipc_return_object(resp, open_romfs_storage()); break;  // OpenDataStorageByCurrentProcess
-    case 202: {  // OpenDataStorageByDataId(u8 storage, u64 data id): a system data archive
+    case 202: {  // OpenDataStorageByDataId(u8 storage, u64 data id): a system data archive or an add-on
         uint64_t id = IN(uint64_t, 8);
         Service *st = open_sysdata_storage(id);
         if (st) {

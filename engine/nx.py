@@ -1,6 +1,7 @@
 """Koï's engine, from the command line (cut down from nxnative's nx.py: docs/PROVENANCE.md).
 
   python nx.py install <title ID> <package>...   a game's packages -> NX_HOME/game, ready for koi_engine (NX_KEYS: prod.keys)
+  python nx.py add <game> <package>...           the packages' add-ons, into a game already installed (its files folder)
   python nx.py engine                            builds build/engine/koi_engine and build/hub/nxshader/nxxlate
 """
 import argparse
@@ -17,12 +18,12 @@ def py(*args, **kw):
     return subprocess.run([config.PYTHON, '-E', '-s', *args], **kw)
 
 
-def unpack(title, packages):
+def unpack(title, packages, *more):
     keys = config.KEYS
     if not keys or not os.path.exists(keys):
         sys.exit('NX_KEYS: no such file')
     out = os.path.join(config.DATA, title)
-    r = py(os.path.join(ROOT, 'tools', 'unpack', 'nxunpack.py'), keys, out, *packages)
+    r = py(os.path.join(ROOT, 'tools', 'unpack', 'nxunpack.py'), keys, out, *packages, *more)
     if r.returncode:
         sys.exit(r.returncode)
     return out
@@ -81,6 +82,10 @@ def cmd_install(a):
     nce.install(a.title_id, a.packages, new)
 
 
+def cmd_add(a):
+    unpack(a.game, a.packages, '--add')
+
+
 def cmd_engine(a):
     import nce
     print(nce.engine())
@@ -93,6 +98,10 @@ def main():
     p.add_argument('title_id')
     p.add_argument('packages', nargs='+')
     p.set_defaults(fn=cmd_install)
+    p = sub.add_parser('add')
+    p.add_argument('game')
+    p.add_argument('packages', nargs='+')
+    p.set_defaults(fn=cmd_add)
     sub.add_parser('engine').set_defaults(fn=cmd_engine)
     a = ap.parse_args()
     a.fn(a)
