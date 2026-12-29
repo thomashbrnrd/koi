@@ -1,4 +1,4 @@
-"""Unpack a Switch game package (XCI / NSP, base + update + DLC) into the layout the pipeline reads.
+"""Unpack a Switch game package (XCI / NSP, or compressed: XCZ / NSZ; base + update + DLC) into the layout the pipeline reads.
 
 Usage: nxunpack.py <prod.keys> <out dir> <package> [<package> ...] [--keep-ncas] [--no-dlc]
        nxunpack.py <prod.keys> <out dir> <package> ... --add     the packages' DLC only, into a game already unpacked
@@ -84,12 +84,107 @@ def list_package(path):
             if not sec:
                 raise ValueError("XCI without a secure partition")
             return hfs0(f, sec[0][1])
-    raise ValueError(
-        f"{path}: not an XCI or NSP (.xcz/.nsz are not supported: decompress them first)"
-    )
+    raise ValueError(f"{path}: not an XCI or NSP")
 
 
-IN_PACKAGE = {}  # sparse NCA copy -> (package, the NCA's offset in it): where Section reads
+class Ncz:
+    """A compressed NCA (.ncz), read as the NCA it was made from: its first 0x4000 bytes as they are, then zstd data of
+    its decrypted sections, in blocks or (solid) in one piece, which is only read forward."""
+
+    def __init__(self, f, off):
+        self.f, self.off, self.pos, self.cache = f, off, 0, {}
+        f.seek(off + 0x4000)
+        if f.read(8) != b"NCZSECTN":
+            raise ValueError("not a compressed NCA")
+        n = struct.unpack("<Q", f.read(8))[0]
+        self.sections = [
+            struct.unpack("<QQQ8x16s16s", f.read(0x40)) for _ in range(n)
+        ]  # offset, size, crypto, key, counter
+        self.data = f.tell()
+        self.solid = f.read(8) != b"NCZBLOCK"
+        if self.solid:
+            self.size = max(s[0] + s[1] for s in self.sections)
+            return
+        exponent, count, size = struct.unpack("<3xBIQ", f.read(16))
+        self.block, self.size = 1 << exponent, 0x4000 + size
+        self.at = [f.tell() + 4 * count]
+        for z in struct.unpack(f"<{count}I", f.read(4 * count)):
+            self.at.append(self.at[-1] + z)
+
+    def close(self):
+        self.f.close()
+
+    def seek(self, pos):
+        self.pos = pos
+
+    def _encrypt(self, pos, data):
+        out = bytearray(data)
+        for off, size, crypto, key, ctr in self.sections:
+            a, b = max(pos, off), min(pos + len(data), off + size)
+            if a < b and crypto in (3, 4):
+                skip = a & 15
+                aes = AES.new(key, AES.MODE_CTR, nonce=ctr[:8], initial_value=a >> 4)
+                out[a - pos : b - pos] = aes.encrypt(
+                    bytes(skip) + data[a - pos : b - pos]
+                )[skip:]
+        return bytes(out)
+
+    def _block(self, i):
+        import zstandard
+
+        if i not in self.cache:
+            while len(self.cache) > 3:
+                del self.cache[next(iter(self.cache))]
+            size = min(self.block, self.size - 0x4000 - i * self.block)
+            self.f.seek(self.at[i])
+            data = self.f.read(self.at[i + 1] - self.at[i])
+            self.cache[i] = (
+                data
+                if len(data) == size
+                else zstandard.ZstdDecompressor().decompress(data, max_output_size=size)
+            )
+        return self.cache[i]
+
+    def read(self, size):
+        out, end = b"", min(self.pos + size, self.size)
+        if self.pos < 0x4000:
+            self.f.seek(self.off + self.pos)
+            out = self.f.read(min(end, 0x4000) - self.pos)
+            self.pos += len(out)
+        start, plain = self.pos, bytearray()
+        while self.pos < end:
+            i, at = divmod(self.pos - 0x4000, self.block)
+            plain += self._block(i)[at : at + end - self.pos]
+            self.pos = start + len(plain)
+        return out + self._encrypt(start, bytes(plain))
+
+    def unpack(self, dst):
+        """The whole NCA, written to dst: a solid one cannot be read here and there."""
+        import zstandard
+
+        with open(dst, "wb") as o:
+            self.f.seek(self.off)
+            o.write(self.f.read(0x4000))
+            self.f.seek(self.data)
+            stream = zstandard.ZstdDecompressor().stream_reader(self.f)
+            while o.tell() < self.size:
+                data = stream.read(min(self.size - o.tell(), 16 << 20))
+                if not data:
+                    raise ValueError(f"{os.path.basename(dst)}: cut short")
+                o.write(self._encrypt(o.tell(), data))
+
+
+def unpacked_size(path, temporary=False):
+    """The bytes of a package's files once decompressed; temporary: with the copies made while it is unpacked."""
+    total = 0
+    with open(path, "rb") as f:
+        for name, off, size in list_package(path):
+            z = Ncz(f, off) if name.endswith(".ncz") else None
+            total += (z.size if z else size) * (2 if temporary and z and z.solid else 1)
+    return total
+
+
+IN_PACKAGE = {}  # sparse NCA copy -> (package, the NCA's offset in it, compressed): where Section reads
 
 
 def sparse_nca(f, off, size, dst):
@@ -139,11 +234,23 @@ def copy_out(pkg, entries, workdir):
     with open(pkg, "rb") as f:
         for name, off, size in entries:
             dst = os.path.join(workdir, name)
-            if sparse_nca(f, off, size, dst):
-                IN_PACKAGE[dst] = (pkg, off)
+            z = None
+            if name.endswith(".ncz"):
+                z, dst = Ncz(f, off), dst[:-4] + ".nca"
+                if z.solid:
+                    z.unpack(dst)
+                    out.append(dst)
+                    continue
+            if sparse_nca(z or f, 0 if z else off, z.size if z else size, dst):
+                IN_PACKAGE[dst] = (pkg, off, bool(z))
                 out.append(dst)
                 continue
-            if not (os.path.exists(dst) and os.path.getsize(dst) == size):
+            if z:
+                z.seek(0)
+                with open(dst, "wb") as o:
+                    while b := z.read(64 << 20):
+                        o.write(b)
+            elif not (os.path.exists(dst) and os.path.getsize(dst) == size):
                 f.seek(off)
                 with open(dst, "wb") as o:
                     left = size
@@ -162,8 +269,10 @@ class Section:
     """A decrypted view of one NCA section (offsets relative to the section start)."""
 
     def __init__(self, path, nca, i):
-        src, self.nca_off = IN_PACKAGE.get(path, (path, 0))
+        src, self.nca_off, compressed = IN_PACKAGE.get(path, (path, 0, False))
         self.f = open(src, "rb")  # noqa: SIM115 (close() does it)
+        if compressed:
+            self.f, self.nca_off = Ncz(self.f, self.nca_off), 0
         t = nca.header.sectionTables[i]
         self.start, self.size = t.offset, t.endOffset - t.offset
         self.hdr = bytes(nca.sectionFilesystems[i].buffer)
@@ -290,20 +399,28 @@ def write_patched_romfs(base_path, base, upd_path, upd, i, dst):
     starts = [e[0] for e in ind]
     lv_off, lv_size = ivfc_level(p.hdr)
 
-    def read(pos, n):
-        out = bytearray()
-        while n > 0:
-            k = bisect.bisect_right(starts, pos) - 1
-            v, phys, storage = ind[k]
-            nxt = ind[k + 1][0] if k + 1 < len(ind) else virt_end
-            m = min(n, nxt - pos)
-            out += (p if storage == 1 else b).read(phys + (pos - v), m)
-            pos += m
-            n -= m
-        return bytes(out)
-
+    # In the order of the packages, 1 GB at a time: an update takes from everywhere in its game, and each jump in a
+    # compressed one unpacks 16 MB
     with open(dst, "wb") as o:
-        copy_range(read, lv_off, lv_off + lv_size, o, "romfs.bin")
+        for start in range(0, lv_size, 1 << 30):
+            pos, end, pieces = (
+                lv_off + start,
+                lv_off + min(start + (1 << 30), lv_size),
+                [],
+            )
+            while pos < end:
+                k = bisect.bisect_right(starts, pos) - 1
+                v, phys, storage = ind[k]
+                m = min(end, ind[k + 1][0] if k + 1 < len(ind) else virt_end) - pos
+                pieces.append((storage, phys + pos - v, pos - lv_off, m))
+                pos += m
+            for storage, at, to, m in sorted(pieces):
+                o.seek(to)
+                o.writelines(
+                    (p if storage == 1 else b).read(at + done, min(m - done, 8 << 20))
+                    for done in range(0, m, 8 << 20)
+                )
+            print(f"  romfs.bin: {end - lv_off >> 20}/{lv_size >> 20} MB", flush=True)
     return lv_size
 
 
@@ -363,7 +480,7 @@ def main():
     part = os.path.join(out, "dlc.part") if args.add else out + ".part"
     work = os.path.join(part, ".work")
     os.makedirs(work, exist_ok=True)
-    need = sum(os.path.getsize(p) for p in args.packages) * 21 // 20
+    need = sum(unpacked_size(p, temporary=True) for p in args.packages) * 21 // 20
     free = shutil.disk_usage(os.path.dirname(out)).free
     if free < need:
         sys.exit(f"need about {need >> 30} GB free next to {out}, have {free >> 30} GB")
@@ -387,7 +504,9 @@ def main():
                 t.key = b[0x180:0x190].hex()
                 Titles.set(b[0x2A0:0x2A8].hex().upper(), t)
         want = [
-            e for e in ents if e[0].endswith(".nca") and not e[0].endswith(".cnmt.nca")
+            e
+            for e in ents
+            if e[0].endswith((".nca", ".ncz")) and not e[0].endswith(".cnmt.nca")
         ]
         print(f"{os.path.basename(pkg)}: {len(want)} NCAs", flush=True)
         got = copy_out(pkg, want, os.path.join(work, "nca"))

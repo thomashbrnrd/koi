@@ -99,18 +99,20 @@ struct Span {
   uint64_t at, size;
 };
 
-// The files of a PFS0: an .nsp itself, or a section of one of its contents. `load` reads a part of it.
+// The files of a PFS0 (an .nsp itself, or a section of one of its contents) or of an HFS0 (a part of a cartridge, at `base`).
+// `load` reads a part of it.
 template <class Load>
-static std::map<std::string, Span> list_files(Load load) {
-  const std::string head = load(0, 16);
-  if (head.compare(0, 4, "PFS0")) throw std::runtime_error("not a package");
-  const uint64_t count = number<uint32_t>(head, 4), names_size = number<uint32_t>(head, 8);
-  const std::string table = load(16, count * 24 + names_size);
+static std::map<std::string, Span> list_files(Load load, uint64_t base = 0) {
+  const std::string head = load(base, 16);
+  const bool cartridge = !head.compare(0, 4, "HFS0");
+  if (!cartridge && head.compare(0, 4, "PFS0")) throw std::runtime_error("not a package");
+  const uint64_t count = number<uint32_t>(head, 4), names_size = number<uint32_t>(head, 8), entry = cartridge ? 64 : 24;
+  const std::string table = load(base + 16, count * entry + names_size);
   std::map<std::string, Span> files;
   for (uint64_t i = 0; i < count; i++) {
-    const size_t name = count * 24 + number<uint32_t>(table, i * 24 + 16);
-    files[part(table, name, table.size() - name).c_str()] = {16 + table.size() + number<uint64_t>(table, i * 24),
-                                                             number<uint64_t>(table, i * 24 + 8)};
+    const size_t name = count * entry + number<uint32_t>(table, i * entry + 16);
+    files[part(table, name, table.size() - name).c_str()] = {base + 16 + table.size() + number<uint64_t>(table, i * entry),
+                                                             number<uint64_t>(table, i * entry + 8)};
   }
   return files;
 }
@@ -229,10 +231,15 @@ struct Found {  // a game, while its files are read
   uint32_t version = 0;  // of the newest file that described it
 };
 
-static void read_package(const fs::path& path, const Keys& keys, bool french, std::map<uint64_t, Found>& found) {
+// `known`: the titles and versions read so far. The same one in a second file (an .nsp and its .xcz) is left out.
+static void read_package(const fs::path& path, const Keys& keys, bool french, std::map<uint64_t, Found>& found,
+                         std::set<std::pair<uint64_t, uint32_t>>& known) {
   std::ifstream file(path, std::ios::binary);
-  const auto files = list_files([&](uint64_t at, uint64_t size) { return read(file, at, size); });
-  std::set<uint64_t> counted;  // a file with a game and its update counts once
+  const auto load = [&](uint64_t at, uint64_t size) { return read(file, at, size); };
+  const bool cartridge = load(0x100, 4) == "HEAD";
+  const auto files = cartridge ? list_files(load, list_files(load, number<uint64_t>(load(0x130, 8), 0)).at("secure").at) : list_files(load);
+  std::set<std::pair<uint64_t, uint32_t>> here;  // known once the whole file is read: a damaged one does not hide a good one
+  std::set<uint64_t> counted;                    // a file with a game and its update counts once
   for (const auto& [name, span] : files) {
     if (!name.ends_with(".cnmt.nca")) continue;
     const std::string section = open_content(file, files, name, keys);
@@ -243,6 +250,8 @@ static void read_package(const fs::path& path, const Keys& keys, bool french, st
     const uint32_t version = number<uint32_t>(meta, 8);
     const int type = number<uint8_t>(meta, 12);
     if (type < 0x80 || type > 0x82) continue;  // neither a game, an update nor an add-on
+    if (known.contains({title, version})) continue;
+    here.insert({title, version});
     const uint64_t id = type == 0x80 ? title : number<uint64_t>(meta, 0x20);
     Found& entry = found[id];
     entry.game.id = hex(id);
@@ -264,6 +273,7 @@ static void read_package(const fs::path& path, const Keys& keys, bool french, st
       break;
     }
   }
+  known.merge(here);
 }
 
 static Keys read_keys(const fs::path& path) {
@@ -291,7 +301,7 @@ Library find_games(const std::vector<fs::path>& folders, bool french) {
       if (!at->is_regular_file(gone) || at->path().filename().string().starts_with("._")) continue;
       std::string end = at->path().extension().string();
       std::transform(end.begin(), end.end(), end.begin(), ::tolower);
-      if (end == ".nsp") packages.push_back(at->path());
+      if (end == ".nsp" || end == ".nsz" || end == ".xci" || end == ".xcz") packages.push_back(at->path());
       if (at->path().filename() == "prod.keys") key_files.push_back(at->path());
     }
   }
@@ -310,9 +320,10 @@ Library find_games(const std::vector<fs::path>& folders, bool french) {
 
   std::sort(packages.begin(), packages.end());
   std::map<uint64_t, Found> found;
+  std::set<std::pair<uint64_t, uint32_t>> known;
   for (const fs::path& path : packages) {
     try {
-      read_package(path, keys, french, found);
+      read_package(path, keys, french, found, known);
     } catch (const std::exception& problem) {
       library.unread++;
       fprintf(stderr, "%s: %s\n", path.filename().string().c_str(), problem.what());

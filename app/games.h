@@ -1,4 +1,4 @@
-// Reads the player's games: their names, versions and icons, from the .nsp files themselves.
+// Reads the player's games: their names, versions and icons, from the .nsp, .nsz, .xci and .xcz files themselves.
 #pragma once
 
 #include <filesystem>

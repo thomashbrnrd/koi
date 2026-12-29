@@ -7,7 +7,7 @@ description: How to install Koï on Mac, Windows and Linux.
 ---
 # Install Koï
 
-Koï is at an early stage. It contains no games: you need your own copies, as .nsp files, and the `prod.keys` file of your console.
+Koï is at an early stage. It contains no games: you need your own copies, as .nsp, .nsz, .xci or .xcz files, and the `prod.keys` file of your console.
 
 ## On a Mac
 
@@ -44,7 +44,7 @@ Plug in your controller, or pair it in the Bluetooth settings of your computer. 
 
 ## A game does not appear
 
-- **Its format:** Koï reads .nsp files. The .xci and .nsz formats are not read yet.
+- **Its format:** Koï reads .nsp, .nsz, .xci and .xcz files.
 - **Your keys:** Koï looks for `prod.keys` in the folder of your games, then in those of Ryujinx and Eden. If a recent game is missing, your keys may be older than the game.
 - **Its base game:** an update alone cannot be played. Add the game itself too.
 

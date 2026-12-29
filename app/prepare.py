@@ -27,9 +27,12 @@ if not adding and not os.path.isdir(
 ):  # else a second try, with the files already there
     shutil.rmtree(os.path.join(work, "data"), ignore_errors=True)
     room = 8 if os.name == "nt" else 3  # (GB besides the game's files)
+    sys.path.insert(0, os.path.join(engine, "tools", "unpack"))
+    from nxunpack import unpacked_size
+
     if (
         shutil.disk_usage(data).free
-        < sum(map(os.path.getsize, files)) * 1.05 + room * 1e9
+        < sum(unpacked_size(file, temporary=True) for file in files) * 1.05 + room * 1e9
     ):
         sys.exit(11)
 programs = os.path.join(engine, "bin")

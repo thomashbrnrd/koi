@@ -498,7 +498,10 @@ def install(title_id, packages, new):
         ).read_text(encoding="utf-8"):
             shutil.copytree(os.path.join(known, t), profile, dirs_exist_ok=True)
     files = os.path.join(config.DATA, title)
-    size = sum(os.path.getsize(p) for p in packages)
+    sys.path.insert(0, os.path.join(config.TOOLS, "unpack"))
+    import nxunpack
+
+    size = sum(nxunpack.unpacked_size(p) for p in packages)
     with watch(
         progress,
         "unpack",

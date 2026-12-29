@@ -120,8 +120,8 @@ const words = {
     'Add them': 'Les ajouter',
     'No new games': 'Aucun nouveau jeu',
     'Your console’s keys are missing': 'Il manque les clés de ta console',
-    'Koï reads .nsp files. Those in this folder are already on the home screen, or there are none.':
-      'Koï lit les fichiers .nsp. Ceux de ce dossier sont déjà sur l’accueil, ou il n’y en a pas.',
+    'Koï reads .nsp, .nsz, .xci and .xcz files. Those in this folder are already on the home screen, or there are none.':
+      'Koï lit les fichiers .nsp, .nsz, .xci et .xcz. Ceux de ce dossier sont déjà sur l’accueil, ou il n’y en a pas.',
     'Copy your console’s prod.keys file to the folder of your games, then choose it again.':
       'Copie le fichier prod.keys de ta console dans le dossier de tes jeux, puis choisis-le à nouveau.',
     'Back to the home screen': 'Retour à l’accueil',

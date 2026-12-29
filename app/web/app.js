@@ -149,7 +149,7 @@ const screens = {
             ? `<h3>${t('Looking for games')}</h3><p class="lead">${t('Koï is going through the folder.')}</p>`
             : step === 2
               ? `<h3>${count(found.length, 'new game')}</h3><p class="lead">${t('Console keys found.')}${unread ? ` ${count(unread, 'unreadable file')}${lang === 'fr' ? ' :' : ':'} ${t('damaged, or newer than your keys.')}` : ''}</p><div class="grid" style="margin-bottom:3rem">${found.map(g => `<div><div class="tile">${picture(g)}</div><p>${esc(g.name)}<br><span style="color:var(--soft)">${size(g)}</span></p></div>`).join('')}</div><button class="main" data-k="d2" data-act="take">${t('Add them')}</button>`
-              : `<h3>${t(keys ? 'No new games' : 'Your console’s keys are missing')}</h3><p class="lead">${t(keys ? 'Koï reads .nsp files. Those in this folder are already on the home screen, or there are none.' : 'Copy your console’s prod.keys file to the folder of your games, then choose it again.')}</p><button class="main" data-k="d1" data-act="scan">${t('Choose a folder')}</button><button class="main alt" data-k="d3" data-act="back">${t('Back to the home screen')}</button>`
+              : `<h3>${t(keys ? 'No new games' : 'Your console’s keys are missing')}</h3><p class="lead">${t(keys ? 'Koï reads .nsp, .nsz, .xci and .xcz files. Those in this folder are already on the home screen, or there are none.' : 'Copy your console’s prod.keys file to the folder of your games, then choose it again.')}</p><button class="main" data-k="d1" data-act="scan">${t('Choose a folder')}</button><button class="main alt" data-k="d3" data-act="back">${t('Back to the home screen')}</button>`
       }</div>`,
       [],
     ];

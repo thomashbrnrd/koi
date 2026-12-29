@@ -29,14 +29,14 @@ Few games work today:
 - **One is on its way:** a large adventure game runs from its opening to the outdoors, close to 60 frames per second on an M4 or on a PC with a GeForce RTX 4060. The rest has not been tried.
 - **The others** mostly stop before you can play, and 32-bit games do not start.
 
-Add-ons are read too: put their .nsp files with your games, and Koï adds them, even to a game already installed. Only the racing game's have been tried.
+Add-ons are read too: put their files with your games, and Koï adds them, even to a game already installed. Only the racing game's have been tried.
 
 Not supported yet in any game: motion controls.
 
 ## Before you start
 
 - **Computer**<br>A Mac with Apple silicon (M1 or later) and macOS 15 or later. Or a PC with Windows 10 or 11, a processor from 2015 or later (with AVX2) and a graphics card with an up-to-date driver: [which PC do you need?](https://thomashbrnrd.github.io/koi/performance.html) So far, only one has been tried, with an RTX 4060. There is nothing else to install.
-- **Games**<br>Your own copies, as .nsp files, with their updates and add-ons. The .xci and .nsz formats are not read yet.
+- **Games**<br>Your own copies, as .nsp or .xci files, or compressed ones (.nsz, .xcz), with their updates and add-ons.
 - **Keys**<br>The `prod.keys` file of your own console. Koï does not provide it.
 - **Privacy**<br>Your games are read on your computer and never leave it. Koï only downloads their covers, from Nintendo's servers, and its own new versions, from GitHub.
 
@@ -54,7 +54,7 @@ Koï is not an emulator: a Switch game is ARM code, which an Apple silicon Mac c
 
 ## What comes next
 
-More games, motion controls, the .xci and .nsz formats, and running games on Linux.
+More games, motion controls, and running games on Linux.
 
 ## About the project
 
