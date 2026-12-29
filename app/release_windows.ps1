@@ -1,4 +1,4 @@
-# Builds what is given to players: build/Koi-Windows.exe, of the version $env:KOI_VERSION. Needs Visual Studio, vcpkg, ImageMagick and Inno Setup.
+# Builds what is given to players: build/Koi-Windows.exe, of the version $env:KOI_VERSION. Needs what engine/build.ps1 does, ImageMagick and Inno Setup.
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 Set-Location "$PSScriptRoot/.."
@@ -22,5 +22,7 @@ cl /nologo /std:c++20 /utf-8 /EHsc /O2 /W3 /MT /D_CRT_SECURE_NO_WARNINGS /Fobuil
   /link /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup /MANIFEST:EMBED /MANIFESTINPUT:app/windows/koi.manifest `
   build/win/webview2/build/native/x64/WebView2LoaderStatic.lib $zlib `
   d3d11.lib dcomp.lib dxgi.lib user32.lib gdi32.lib shell32.lib shlwapi.lib ole32.lib advapi32.lib urlmon.lib winmm.lib version.lib windowsapp.lib
-Copy-Item -Recurse -Force app/web, app/covers.txt build/Koi/
+Copy-Item -Recurse -Force app/web, app/covers.txt, app/prepare.py build/Koi/
+engine/build.ps1 build/Koi/engine
+Set-Location "$PSScriptRoot/.."
 & "${env:ProgramFiles(x86)}/Inno Setup 6/ISCC.exe" /Qp "/DVersion=$version" app/windows/koi.iss

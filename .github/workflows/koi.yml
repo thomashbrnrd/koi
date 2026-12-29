@@ -53,11 +53,29 @@ jobs:
   windows:
     needs: version
     runs-on: windows-2025
-    timeout-minutes: 30
+    timeout-minutes: 90  # (the engine's libraries, when they change: 40)
     env:
       KOI_VERSION: ${{ needs.version.outputs.number }}
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with: { python-version: '3.13' }
+      - uses: actions/cache/restore@v5
+        id: libraries
+        with:
+          path: ~/AppData/Local/vcpkg/archives
+          key: vcpkg-${{ hashFiles('engine/vcpkg.json') }}
+          restore-keys: vcpkg-
+      - name: Libraries of the engine
+        shell: bash
+        run: |
+          cd "$(cygpath "$VCPKG_INSTALLATION_ROOT")" && git fetch -q origin "$(jq -r '."builtin-baseline"' "$GITHUB_WORKSPACE/engine/vcpkg.json")"
+          cd "$GITHUB_WORKSPACE/engine" && vcpkg install --triplet x64-windows-release --x-install-root=build/vcpkg
+      - uses: actions/cache/save@v5  # here, not at the end: a build that fails keeps them too
+        if: steps.libraries.outputs.cache-hit != 'true'
+        with:
+          path: ~/AppData/Local/vcpkg/archives
+          key: vcpkg-${{ hashFiles('engine/vcpkg.json') }}
       - run: app/release_windows.ps1
         shell: pwsh
       - name: Install and start
