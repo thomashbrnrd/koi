@@ -205,6 +205,30 @@ void *hle_alloc(uint64_t size) {
     return G2H(a);
 }
 
+#ifndef NX_CPU_NCE
+// Indirect calls into the game's own modules: one word per guest instruction, the host function's offset from the lowest one
+// (0: not called yet, dispatch_other fills it in). A hashed cache per thread cost Zelda's main thread 9% of its time.
+static uint32_t *flat;
+static uint64_t flat_lo, flat_size, flat_fns;
+static void flat_init(void) {
+    uint64_t lo = ~0ull, hi = 0, f0 = ~0ull, f1 = 0;
+    for (int t = 0; t < ntables; t++) {
+        if (tables[t].lo < lo) lo = tables[t].lo;
+        if (tables[t].hi > hi) hi = tables[t].hi;
+        for (uint64_t i = 0; i < tables[t].count; i++) {
+            uint64_t f = (uint64_t)(uintptr_t)tables[t].fns[i];
+            if (f < f0) f0 = f;
+            if (f > f1) f1 = f;
+        }
+    }
+    if (!ntables || hi - lo > (1ull << 30) || f1 - f0 >= UINT32_MAX) return;
+    flat_fns = f0 - 1;  // (no offset is 0)
+    flat_lo = lo;
+    flat = calloc((hi - lo) / 4 + 1, sizeof *flat);
+    if (flat) flat_size = hi - lo + 4;
+}
+#endif
+
 void dispatch_init(void) {
     for (int i = 0; i < g_game_nmodules; i++) {
         const GameModule *g = &g_game_modules[i];
@@ -213,6 +237,9 @@ void dispatch_init(void) {
         tables[ntables++] = (FnTable){g->fn_addrs, g->fn_ptrs, n, g->fn_addrs[0], g->fn_addrs[n - 1]};
         LOG("recompiled functions: %-7s %llu\n", g->name, (unsigned long long)n);
     }
+#ifndef NX_CPU_NCE
+    flat_init();
+#endif
 }
 
 // A module's code that arrived later (services/ro64.c: an NRO's DLL). Lookups run concurrently: the entry is
@@ -373,6 +400,10 @@ static GuestFn dispatch_slow_impl(Cpu *c) {
         FATAL("no function at %llx (lr=%llx %s+%llx)\n", (unsigned long long)pc, (unsigned long long)c->x[30],
               s ? s : "?", (unsigned long long)off);
     }
+    if (pc - flat_lo < flat_size) {
+        __atomic_store_n(&flat[(pc - flat_lo) >> 2], (uint32_t)((uint64_t)(uintptr_t)f - flat_fns), __ATOMIC_RELAXED);
+        return f;
+    }
     unsigned h = (unsigned)(pc >> 2) & (DCACHE - 1);
     dcache[h].addr = pc;
     dcache[h].fn = f;
@@ -380,8 +411,7 @@ static GuestFn dispatch_slow_impl(Cpu *c) {
     return f;
 }
 
-// Always tail-calls, so chains of indirect jumps don't grow the host stack.
-void rt_dispatch(Cpu *c) {
+static __attribute__((noinline)) void dispatch_other(Cpu *c) {
     unsigned h = (unsigned)(c->pc >> 2) & (DCACHE - 1);
     GuestFn f;
     if (dcache[h].addr == c->pc && c->pc) {
@@ -395,6 +425,16 @@ void rt_dispatch(Cpu *c) {
         f = dispatch_slow(c);
     }
     __attribute__((musttail)) return f(c);
+}
+
+// Always tail-calls, so chains of indirect jumps don't grow the host stack.
+void rt_dispatch(Cpu *c) {
+    uint64_t at = c->pc - flat_lo;
+    if (__builtin_expect(at < flat_size, 1)) {
+        uint32_t f = __atomic_load_n(&flat[at >> 2], __ATOMIC_RELAXED);
+        if (__builtin_expect(f != 0, 1)) __attribute__((musttail)) return ((GuestFn)(uintptr_t)(flat_fns + f))(c);
+    }
+    __attribute__((musttail)) return dispatch_other(c);
 }
 
 void guest_call(Cpu *c, uint64_t addr) {

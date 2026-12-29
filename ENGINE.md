@@ -191,6 +191,8 @@ The hitches came from elsewhere: one of the game's threads gives up its turn up 
 
 **Tiny numbers are now rounded to zero by the processor itself.** Zelda asks for it on every thread, and each of its floating-point calculations was a call into the engine to do it by hand. The first one now turns on the processor's own mode (`simd_host_fz` in `simd.h`), and the game's fast code does the rest, with nothing to install again. The game's main thread works 20 % less (46.8 to 37.6 % of a core, one profile of 18 s each). The hitches that remain have not clearly changed.
 
+**Calls made through an address** (`rt_dispatch`) read one table for the whole game, a word per instruction, instead of a small cache per thread that often missed. They went from 8.8 to 3.6 % of that thread, now at 36.1 % of a core.
+
 Zelda draws its scenes at 1600x900, so its 4K is a scene of 3200x1800 shown at 3840x2160. Every image sent reached the screen.
 
 How it works:
