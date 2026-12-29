@@ -860,6 +860,7 @@ static NvnTexture *texture_from_builder(uint64_t b) {
 // GPU image and contents included; otherwise the image is released a few presents later, and the small
 // struct is kept, so a stale reference finds no image (recreated from storage if used) but never freed memory.
 #define GRAVE_FRAMES 8
+static uint32_t grave_frames = GRAVE_FRAMES;
 static uint32_t g_presents = 1;
 uint32_t nvn_present_count(void) { return __atomic_load_n(&g_presents, __ATOMIC_RELAXED) - 1; }  // (vi64.c)
 static OsMutex grave_lock = OS_MUTEX_INIT;
@@ -946,9 +947,11 @@ NvnTexture *nvn_texture_drawn_alias(NvnTexture *t, bool (*drawn)(NvnTexture *)) 
 // that submits: another guest thread (a loader initializing textures) must never free an image a command list
 // being executed still uses.
 static void grave_reap(void) {
-    static uint32_t frames;  // NX_GRAVE_FRAMES=<n>: (debug) keep a dead texture's image n presents
-    if (!frames) frames = getenv("NX_GRAVE_FRAMES") ? (uint32_t)atol(getenv("NX_GRAVE_FRAMES")) : GRAVE_FRAMES;
+    static bool asked;  // NX_GRAVE_FRAMES=<n>: (debug) keep a dead texture's image n presents
     os_mutex_lock(&grave_lock);
+    if (!asked && getenv("NX_GRAVE_FRAMES")) grave_frames = (uint32_t)atol(getenv("NX_GRAVE_FRAMES"));
+    asked = true;
+    uint32_t frames = grave_frames;
     uint32_t now = __atomic_load_n(&g_presents, __ATOMIC_RELAXED);
     for (uint32_t i = 0; i < ngrave; i++)
         if (grave[i]->backend && now - grave[i]->dead_at > frames) BACKEND(backend_texture_destroyed(grave[i]));
@@ -1018,7 +1021,7 @@ NVN(nvnTextureInitialize) {
         for (uint32_t i = ngrave; i-- > 0;) {
             NvnTexture *d = grave[i];
             if (same_texture(d, t)) {  // revive (newest first)
-                grave[i] = grave[--ngrave];
+                memmove(&grave[i], &grave[i + 1], (--ngrave - i) * sizeof *grave);  // (kept by date: nvn_texture_storage_siblings)
                 d->dead_at = 0;
                 d->pool = t->pool;
                 d->pool_id = t->pool_id;
@@ -1070,8 +1073,11 @@ int nvn_texture_storage_siblings(NvnTexture *t, NvnTexture **out, int max) {
         NvnTexture *o = live_tex[b].e[i].t;
         if (o != t && o->backend && same_storage(o, t)) out[n++] = o;
     }
-    for (uint32_t i = ngrave; i-- > 0 && n < max;)
+    uint32_t now = __atomic_load_n(&g_presents, __ATOMIC_RELAXED);
+    for (uint32_t i = ngrave; i-- > 0 && n < max;) {
+        if (!grave[i]->backend && now - grave[i]->dead_at > grave_frames) break;  // (the older ones have no image left either)
         if (grave[i] != t && grave[i]->backend && same_storage(grave[i], t)) out[n++] = grave[i];
+    }
     os_mutex_unlock(&grave_lock);
     return n;
 }

@@ -151,7 +151,9 @@ static int ngpu_writes, cap_gpu_writes;
 // (the same until its submission is done: what is read of it before then is read on the GPU's timeline, not copied)
 static struct { uint64_t lo, hi, seq; } *gw_live;
 static int ngw_live, cap_gw_live;
+static uint64_t gw_lo = UINT64_MAX, gw_hi;  // (what they span: most reads are outside)
 static bool gpu_writing(uint64_t addr, uint64_t size) {
+    if (addr >= gw_hi || addr + size <= gw_lo) return false;
     for (int i = ngw_live - 1; i >= 0; i--) if (gw_live[i].lo < addr + size && addr < gw_live[i].hi) return true;
     return false;
 }
@@ -169,6 +171,8 @@ static void gpu_wrote(uint64_t addr, uint64_t size) {
     gw_live[ngw_live].lo = addr;
     gw_live[ngw_live].hi = addr + size;
     gw_live[ngw_live++].seq = submit_seq + 1;
+    gw_lo = MIN(gw_lo, addr);
+    gw_hi = MAX(gw_hi, addr + size);
 }
 
 static void submit_with(id<CAMetalDrawable> d) {
@@ -185,6 +189,9 @@ static void submit_with(id<CAMetalDrawable> d) {
     int live = 0;
     for (int i = 0; i < ngw_live; i++) if (gw_live[i].seq > atomic_load(&completed_seq)) gw_live[live++] = gw_live[i];
     ngw_live = live;
+    gw_lo = UINT64_MAX;
+    gw_hi = 0;
+    for (int i = 0; i < live; i++) { gw_lo = MIN(gw_lo, gw_live[i].lo); gw_hi = MAX(gw_hi, gw_live[i].hi); }
     [cb addCompletedHandler:^(id<MTLCommandBuffer> b) {
         for (int i = 0; i < ngw; i++) os_wtrack_touch(gw[i].addr, gw[i].size);
         free(gw);
@@ -3116,13 +3123,15 @@ static void draw_inner(CmdRec *r, bool indexed) {
     set_scissor(e, scissor_rect());
 
     // ---- resources
-    Cbufs vcb = {.stage = 0}, fcb = {.stage = 1};
+    Cbufs vcb, fcb;  // (not cleared, 7 KB a draw: cbuf_drv and cbuf_tex fill their tables when read)
+    vcb.stage = 0; vcb.have_drv = vcb.have_tex = false;
+    fcb.stage = 1; fcb.have_drv = fcb.have_tex = false;
     Binder vb_ = {.r = e, .which = 0}, fb_ = {.r = e, .which = 1};
     stage_textures(&vcb, pr->vi, &vb_);
     stage_textures(&fcb, pr->fi, &fb_);
     float frag[4] = {pass_sx, pass_sy, 0, 0};
     SupportBuf sup;
-    support_fill(&sup, pr->vi, pr->fi, frag);
+    if ((pr->vi && pr->vi->uses_support) || (pr->fi && pr->fi->uses_support)) support_fill(&sup, pr->vi, pr->fi, frag);
     stage_buffers(&vcb, pr->vi, &vb_, &sup);
     stage_buffers(&fcb, pr->fi, &fb_, &sup);
     if (pr->fi) {  // (the alpha test's reference; its comparison: the fragment function's NX_FC_ALPHA_OP)
