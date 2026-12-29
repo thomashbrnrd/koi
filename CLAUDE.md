@@ -5,14 +5,14 @@
 ## Objectif
 - Jouer à ses jeux Switch sur la télé, à la manette, sans mot technique : le plus simple possible pour un débutant.
 - Koï est séparé de Mako, et a son propre moteur (`engine/`, embarqué dans l'app), qui installe et lance les jeux (`app/prepare.py`) sans jamais avoir besoin de Xcode.
-- L'état du moteur et ses défauts : `ENGINE.md` (en anglais), à tenir à jour.
+- L'état du moteur et ses défauts : `ENGINE.md` (en anglais), pour ce qui sert à tous les jeux. Chaque jeu travaillé a sa fiche, `engine/games/<jeu>/NOTES.md` : mesures datées, optimisations, fausses pistes. À tenir à jour.
 - **Tout documenter**, en restant humain, lisible et simple : le fonctionnement et son schéma dans `docs/how-it-works.md` et `docs/images/how-it-works.svg`
   (mots de tous les jours, aucun nom de jeu), les détails et mesures dans `ENGINE.md`. Mettre à jour dans le même commit que le changement.
 
 ## Règles non négociables
 - **Aucun contenu de jeu dans le dépôt** : ni jeu, ni clé, ni pochette. `app/covers.txt` ne contient que des adresses. Les clés ne sont jamais affichées.
 - Pas de marque ni de logo Nintendo dans l'interface. Exception : les pochettes des jeux du joueur.
-- **Site, README et notes de version : aucun nom de jeu ni pochette** ; dire « a racing game ». Les noms restent dans `ENGINE.md` et la page performance du site.
+- **Site, README et notes de version : aucun nom de jeu ni pochette** ; dire « a racing game ». Les noms restent dans `ENGINE.md`, les fiches des jeux et la page performance du site.
 - **Versions** : construites et publiées par GitHub Actions, jamais depuis un Mac. **Un push sur `main` qui contient un `feat`, un `fix` ou un `perf` publie une version** :
   ne pousser que ce qui est vérifié ; un essai se pousse sur une autre branche.
   Chaque version sort pour Mac, Windows et Linux, ou ne sort pas. Ne pas pousser de changement de `koi.yml` pendant une publication : GitHub la refuse.

@@ -1,0 +1,109 @@
+# The Legend of Zelda: Breath of the Wild
+
+What is known about this game: its state, its figures, what made it faster, and what was tried for nothing. What serves every game is in [ENGINE.md](../../../ENGINE.md). **Update it in the same commit as the change; date the figures and name the version.**
+
+*Last updated: 2026-12-29, Koï 0.12.2, game version 1.9.0.*
+
+## State
+
+From the opening to the Great Plateau, outdoors, in French, at the right speed and 60 fps on a walk.
+
+Still open:
+
+- Only the opening and the first outdoor area were tried: no village, no large forest, no fight, no add-on (they hold real files).
+- A slight crackle: about one small break per second, where two 5 ms blocks of sound meet. The game's own effect often comes back late, and old sound is played instead. Two short gaps as well in 98 seconds.
+- No motion control: motion puzzles should not be playable (not reached).
+- 15 shaders in 15,574 are not translated.
+- On the PC, a first visit stops for up to 0.3 s now and then (0.8, not measured again).
+- On the PC, a few images of 22 to 28 ms in the busiest views. No single cause found.
+- The fix for the hitch of every second serves the Mac too, but was measured on the PC only.
+
+## How it works
+
+- **60 fps is ours**: the console's game runs at 30. It scales its time step by the vsyncs the last frame took, but never counts under 2. `patches.py` gives it the real count, so its speed stays right at 60, and when a frame is late.
+- **Its scenes are 1600x900**, as on the console. "4K" draws them at 3200x1800, shown at 3840x2160.
+- **Frames overlap** (`NX_ASYNC_SUBMIT=1`, `NX_ASYNC_FENCE=early` in `game.toml`): the game prepares one while the card draws the one before.
+- **On the PC the processor sets the pace**: the card is about 40 % busy in 4K. Threads to know in a trace: 80 is the main one (core 0), 87 and 88 its helpers on cores 1 and 2, 120 to 122 workers of one priority (48) that share core 2.
+- **Every thread asks for tiny numbers to be rounded to zero** (FPCR.FZ).
+
+## Figures
+
+### PC: Ryzen 5 5600, RTX 4060, Windows 11
+
+A walk on the Great Plateau, the camera turning.
+
+| Version | Case | Mean | P50 | P95 | P99 | Longest | CPU | Video memory |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 0.12.2, 30 s | 1080p | 60.0 fps | 16.6 ms | 18.2 ms | 19.7 ms | 24.5 ms | 238 % | 724 MB |
+| 0.12.2, 30 s | 4K, the worse of two | 60.0 fps | 16.7 ms | 18.2 ms | 19.7 ms | 28.2 ms | 241 % | 1,165 MB |
+| 0.8, 49 s | 1080p | 59.2 fps | 16.6 ms | 20.6 ms | 27.4 ms | 49.8 ms | 388 % | 0.9 GB |
+| 0.8, 49 s | 4K | 59.2 fps | 16.6 ms | 20.6 ms | 29.8 ms | 38.4 ms | 365 % | 1.2 GB |
+
+CPU: 100 % is one core. Memory: 3 GB. With the card held at 600 MHz (0.8): 59 fps at 1080p, 46 in 4K. With two cores and four threads: 50 fps at 1080p.
+
+Against Ryujinx 1.4.0, the same day, 1080p, full screen, same save and inputs, caches ready, 20 s, two runs each:
+
+| | Here | Ryujinx |
+| --- | --- | --- |
+| Frame rate | 60 | 30 (the game's own limit) |
+| P99 | 20 ms | 35 ms |
+| Longest frame | 23 to 33 ms | 160 ms |
+| CPU | 236 % | 208 % |
+| Memory | 3.0 GB | 6.6 GB |
+| Video memory | 724 MB | 716 MB |
+
+"Here" for P99 and the longest frame: after the fix of the hitch of every second, three runs of 30 s or more.
+
+### Mac
+
+60 fps at 1080p on a walk, 18 to 23 ms at worst, two frames near 50. Overlapping the frames, in the first room (about 3,380 draws a frame):
+
+| | Runs | Median |
+| --- | --- | --- |
+| Without | 47.6, 52.6, 54.0 fps | 52.6 fps |
+| With | 51.5, 57.0, 57.5, 58.5 fps | 57.3 fps |
+
+## What made it better
+
+| What was wrong | Cause and fix | Gain |
+| --- | --- | --- |
+| A frame of 30 ms every second (PC) | The main thread waited for 6 µs of work by thread 122, queued on core 2 behind a 22 ms job of thread 120, of the same priority. A thread now waits 1 ms at most behind an equal (`EQUAL_WAIT_NS`, `kernel64.c`) | over 30 s, frames above 25 ms: 12 to 17, now 0 to 2; P99 22-23 to 20 ms |
+| Late images (PC) | One thread gives up its turn up to 1,900 times a frame, and each time a less important one was woken, only to be stopped again. A turn is now given up only to threads as important (`kernel64.c`) | 6 to 10 late images in 1,690, now 2 or 3; P95 20.4 to 18.6 ms |
+| Tiny numbers (PC) | Each calculation was a call into the engine. The processor's own mode does it (`simd_host_fz`, `simd.h`) | main thread 46.8 to 37.6 % of a core. The hitches of the time did not clearly change |
+| Calls through an address (PC) | One table for the whole game instead of a small cache per thread (`rt_dispatch`) | 8.8 to 3.6 % of the main thread, now at 36.1 % of a core |
+| One 64 KB buffer copied whole 222 times a frame (PC) | The game changes 256 bytes of it between draws, and fills 431. The copy stops after the last byte in use, and an update drops only the copies it touches (`nvn/vulkan/exec.c`) | was 14.6 of the 15.6 MB copied a frame |
+| 350 passes a frame closed and opened again (PC) | A draw reads what the one before drew. A barrier inside the pass is enough with `VK_KHR_dynamic_rendering_local_read`; `NX_VK_NO_PASS_BARRIER=1` goes back | 500 to 180 passes, 15 % less work for the card |
+| The drawing thread (PC) | The two above, and nothing to search when the pipeline is the last draw's | 13.6 to 11.1 ms a frame |
+| Video memory (PC) | Empty reserves | 924 to 725 MB |
+| Freezes of 40 to 125 ms every second or two (Mac) | The lock of its job queue was free all along: each core's `ldaxr` broke the others' `stxr`. `patches.py` takes it with `casa`. 457 loops of that kind are in the game's code: only this one was seen to stall | gone |
+| Each draw (Mac) | Tables no shader read, ranges and dead textures gone through each time | 6.4 to 5.1 ms a frame standing still, 8.5 to 6.1 walking |
+| Slower minute after minute | A texture closed twice was filed twice, in a list searched at every draw. The bug is in stonejing/nxnative too | level |
+| 18 fps at first | A texture copied for every draw; the copy is reused until the next barrier | – |
+| Crash at start | The version of the graphics API depends on the game's SDK: 1.9.0 needs 55.15 (`NX_NVN_API`) | fixed |
+| An effect missing after loading (Mac) | A compute shader needed more than 14 buffer slots | fixed |
+
+Before Koï, in stonejing's engine (their version 1.6.0, their PCs), useful to know:
+
+- **13 to 30 fps**: a faster way for tiny numbers, and ground and grass that read the targets they are drawn to, copied 695 times a frame. They now read them directly (`NX_VK_FEEDBACK=direct`).
+- **30 to 60 fps**: the drawing work taken off the game's own thread, then the Vulkan calls off that one, and Windows told not to slow a process whose window is hidden.
+- **The hero sank to the knees in grass**: the game draws its terrain maps with the graphics card, then reads them with the processor. Such pictures are now copied back (`linear_rt_writeback`).
+- **Dark picture, black hero**: a cube read as an array of cubes gave zeros, and the automatic exposure stopped. **Holes in the ground**: the smaller levels of the height map read as zero. **Black half of the inventory**: two textures over the same memory, one never drawn.
+
+## Tried for nothing
+
+For the frame of 30 ms every second (0.12.1):
+
+- **The engine's own list of threads, made each second** (`slow64.c`): removed in a trial, the rhythm stayed.
+- **Our `nvidia-smi`, called each second to read the card's load**: removed, the rhythm stayed.
+- What found it: a trace of who runs on each of the three cores. Its first version was full before the walk began, and showed nothing: check the time a trace covers.
+
+For the frame rate:
+
+- `NX_ASYNC_FENCE=ahead`: the right picture, but no faster than `early`. It once lost the fog.
+- (stonejing) Push descriptors: the card was lost after a while. Descriptor sets eight at a time: slower. More submissions in flight, a thread for the copies, dynamic state kept between passes, pipeline keys cached by state, waiting for the vsync at another moment: no gain, or slower.
+- (stonejing) One texture for two objects that differ only by the order of their channels: mends the inventory, but blackens the blurred background of the menus.
+- (stonejing) For the hero in the grass: the rounding of numbers, the speed of frames, `memcpy`, the code translator. None was the cause.
+
+## Measuring again
+
+Same save each time. From the title: A, 3 s, A, 5 s, A, 19 s of loading, then forward with the camera turning for 34 s. 30 s in the middle, full screen, every image timed by Windows' own trace. List the long images **with their moment**: a regular rhythm says more than a P99. `NX_VK_PROF=1 NX_HITCH_MS=24` tells, for each, whether the drawing or the game was late ("other"). Nothing else may run on the PC.

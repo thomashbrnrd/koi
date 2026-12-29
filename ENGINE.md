@@ -1,6 +1,6 @@
 # Engine notes
 
-Where Koï's own engine stands. It is in [`engine/`](engine/README.md), and inside the app since the version after 0.2.0, which used seedds/nxnative.
+Where Koï's own engine stands: what serves every game. Each game worked on has its own notes, with its figures, what made it faster and what was tried for nothing: [Mario Kart](engine/games/mk8d/NOTES.md), [Zelda](engine/games/botw/NOTES.md). The engine is in [`engine/`](engine/README.md), and inside the app since the version after 0.2.0, which used seedds/nxnative.
 
 *Last updated: 2026-12-29.*
 
@@ -28,40 +28,19 @@ On the same Mac, with the new engine. Sound and controller: see [below](#sound-a
 
 | Game | State | Still open |
 | --- | --- | --- |
-| Mario Kart 8 Deluxe | Playable: a whole race, its results and the start of the next one, 60 fps for most of it | Slower views on battery (44 fps at worst); one kart drawn black once |
-| Zelda: Breath of the Wild 1.9.0 | In French, from the opening to the Great Plateau, outdoors: 60 fps at 1080p on a walk (18 to 23 ms at worst, two frames near 50), at the right speed | a slight crackle; no motion control |
+| [Mario Kart 8 Deluxe](engine/games/mk8d/NOTES.md) | Playable: a whole race, its results and the start of the next one, 60 fps for most of it | Slower views on battery (44 fps at worst); one kart drawn black once |
+| [Zelda: Breath of the Wild 1.9.0](engine/games/botw/NOTES.md) | In French, from the opening to the Great Plateau, outdoors: 60 fps at 1080p on a walk (18 to 23 ms at worst, two frames near 50), at the right speed | a slight crackle; no motion control |
 | GRID Autosport | Intro movies and menus at about 60 fps, right colours; 18 two-minute sessions without a crash | Stuck on the name screen, so no race yet |
 | New Super Mario Bros. U Deluxe | Does not start: 32-bit game | Needs 32-bit support |
 | Fire Emblem Engage | Cannot be tried: our file holds only the update, not the game | The base game |
 
-Mario Kart 8 Deluxe, measured before the latest graphics and thread changes:
-
-| | Frame rate | CPU (one core = 100 %) | Memory |
-| --- | --- | --- | --- |
-| seedds/nxnative | 59.8 to 60 fps | 60 % | 2.8 GB |
-| New engine, direct | 59.9 fps | 66 % | 2.6 GB |
-| New engine, translated (the way PCs need) | 60.0 fps | 82 % | 2.7 GB |
-
 All three games that start were run again on 2026-12-28 with the engine as it is now. The Mac was on battery in low power mode for these runs, which makes both the processor and the graphics about 1.7 times slower: compare frame rates only between runs made in the same conditions.
-
-### Against the emulators
-
-Mario Kart 8 Deluxe 3.0.4, the title's demo race, one run each (the circuit is random, so this gives an order of magnitude):
-
-| | Frame rate | CPU (one core = 100 %) | Memory | Before the first race |
-| --- | --- | --- | --- | --- |
-| New engine | 60 fps | 52 % | 2.7 GB | one pause of 3 to 4 seconds, since cut to 0.3 to 0.5 (see below) |
-| Ryujinx 1.4.0 | 60 fps | 132 % | 7.9 GB | 6 min 30 of shader preparation |
-| Eden v0.2.1, almost empty cache | 1 to 60 fps | 200 to 300 % | 2.1 GB | freezes of 30 to 40 seconds, then a crash |
 
 ## Overlapping the frames
 
 With `NX_ASYNC_SUBMIT=1` and `NX_ASYNC_FENCE=early`, the game prepares a frame while the graphics chip draws the one before. Zelda's `game.toml` asks for it; earlier measurements started the engine without that file, so without it.
 
-| Zelda, first room, about 3,380 draws a frame | Runs | Median |
-| --- | --- | --- |
-| Without overlap | 47.6, 52.6, 54.0 fps | 52.6 fps |
-| With overlap | 51.5, 57.0, 57.5, 58.5 fps | 57.3 fps |
+In Zelda's first room: 57.3 fps instead of 52.6.
 
 - **The mode was not safe on the Mac.** The Vulkan side copies what a draw reads; the Metal side lets the chip read the game's memory in place, and the game was already writing the next frame there. In Zelda, 6 % of the constants and 27 % of the storage buffers changed before they were read. The more aggressive `ahead` mode lost the fog this way.
 - **Now** data is copied until its pages have stayed unwritten for 4 frames; meshes are then read in place, and so is what the chip itself is writing. A trial check found nothing overwritten in 519,213 reads of Zelda and 126,989 of a Mario Kart race. One case remains possible: data still for a long time, then rewritten, can be wrong for one frame.
@@ -114,7 +93,6 @@ Longest frame in Mario Kart this way: 9.0 s before, 0.53 s in a real race right 
 - **Updating a game** installs it again next to the old one, which it replaces at the end; the saves are elsewhere. Koï offers it when the player's files hold a newer version than the `version` line of `pack/game.txt`, and requires it when the `recipe` line there is below `pipeline/recipe`. **Add one to that file when the engine can no longer play the games installed before.**
 - **In Koï's window.** With `NX_LAUNCHER=1` the engine opens no window. It draws in four images shared between processes (IOSurface) and prints `frame <number>` for each; Koï shows them under its page, which turns transparent. 60 fps, no copy. Koï sends `size <w> <h>`, `focus 0` or `1`, and `key <scancode> <0 or 1>`. The shorter way, a layer of ours hosted in Koï's window (`CAContext`), stays empty on macOS 27.
 - **1080 lines, as on the docked console**, unless the player asks for more in Koï's settings: Koï sends `res 1` (1080), `res 13` (1440) or `res 2` (4K, whatever the screen), also during a game. At 3840x2160, a real race on an M4 still falls to 35-50 fps, held back by the GPU, even with the next point. At 2560x1440, races stay at 60 fps but for a few stretches of seconds at 49-57.
-- **A lock no core could take.** Zelda froze for 40 to 125 ms every second or two outdoors, its three cores full. Its job queue's lock was free all along: each core's `ldaxr` broke the others' `stxr`, until something interrupted one of them. `games/botw/patches.py` takes it with `casa` instead. 457 loops of that kind are in the game's code, 4 in Mario Kart's: only this one was seen to stall.
 - **Less work for each draw.** The graphics thread cleared 7 KB of tables no shader read, went through every range the GPU had written for each buffer, and through up to 4,096 dead textures for each shared target. Without that, it spends 5.1 ms a frame instead of 6.4 on Zelda's plateau standing still, 6.1 instead of 8.5 walking (two runs each, 1080p; worst frame 65 to 68 ms instead of 77 to 146).
 - **Compute shaders** may use Metal's 31 buffer slots: those the runtime keeps for drawing are free there. One of Zelda's effects was skipped at 14.
 - **Compressed render targets.** The GPU may not compress a texture made with `MTLTextureUsagePixelFormatView`, and every one was. Its screen-sized targets now do without; the RGB10A2 normals it reads as RGBA8 are copied through a buffer. With the GPU saturated (3240 lines), the same menus and loading scenes go from 35-46 fps to 50-60. Textures read with their channels moved keep the flag: without it, the text mask of the title screen came out as a white box, and Apple's validation said nothing. The rule now holds for every game that follows the resolution setting: a target read as another format, or with its channels moved, is made again without compression before it is next drawn to, and its shape is remembered. Zelda, 2400x1350: 1,920 to 1,400 ms of GPU per 2 s. Only these two games were checked.
@@ -141,91 +119,34 @@ Defects found:
 
 ## What we fixed
 
-- **Zelda crashed at start**: the graphics API version depends on the SDK the game was built with. SDK 11 and later need 55.15, which `nx.py new` now writes by itself.
-- **Zelda at 18 fps**: a texture was copied for every draw. The copy is now reused until the next barrier.
 - **GPU faults**: a texture was freed while the GPU was still reading it. It is now released once the GPU is done. None seen since.
 - **Freeze at start (GRID, 2 starts in 8)**: a thread waiting on the clock held the only core another one could use. It now moves to a free core; 14 starts in 14 were fine afterwards.
 - **Wrong colours**: the BGR texture formats were numbered one too low, and copies into 3D textures ignored the depth plane. RGB565 pictures had red and blue swapped: Mario Kart's cup icons and countdown were blue instead of yellow. RGBA4 and RGB5A1 may have the same mistake: Mario Kart does not use them, the other games were not checked.
-- **Walls bright blue on some tracks (PC)**: Mario Kart draws 2 of the 5 levels of its light cubes, and shades with a little of the third. In memory only the graphics card sees, that level held what an older picture had left. Such pictures now start cleared, as on the console.
 - **Intro movies**: the picture layout was not filled in for one form of the call, and the end marker was decoded as a picture.
 - **GRID crashed in its intro movies** (about one two-minute session in four): two mistakes in the game's own movie code, harmless with the console's timing. A sound buffer was too small for what was written into it, and a stream was read before its queue existed. Both are corrected in the game's code as it is prepared (`WORDS` in `games/grid/patches.py`; the translated build has only the first one).
-- **Zelda slowed down minute after minute**: a texture the game closes twice was filed twice, in a list that grew without end and was searched at every draw. It could also lose its picture when used again. The frame rate now stays level. The bug is in stonejing/nxnative too.
 - **Fences inside command lists were never signaled**: the wrong field of the record was read, on Metal and on Vulkan. Mario Kart stayed on its title screen when frames overlapped. The bug is in stonejing/nxnative too.
-- **Mario Kart's multiplayer menus were stuck**: the game waits for the system's controller screen to take the focus and give it back. Our answer came without either. GRID's name screen may be waiting for the same thing.
 - **On-screen keyboard inside a game**: a simple version accepts the suggested name, or "Koi" when there is none.
 
 ## Open problems
 
-1. **GRID, name screen**: the name is filled in, but no button works afterwards. Keeping the keyboard open longer, or closing it more slowly, changes nothing.
+1. **GRID, name screen**: the name is filled in, but no button works afterwards. Keeping the keyboard open longer, or closing it more slowly, changes nothing. It may be waiting for the focus to leave and come back, as Mario Kart's multiplayer menus were.
 2. **32-bit games**: seedds/nxnative translates them ahead of time. Its approach is the one to study; older versions of stonejing/nxnative also had some support.
 3. **Not tested**: a physical controller, sound by ear, sessions longer than a few minutes.
-4. **Zelda**: 15 shaders in 15,574 are not translated.
-5. **A crash seen once** on Windows, as Mario Kart started in Koï with a trial engine and four simulated controllers: in the window's own loop (`ui_run`), its cause unknown. 41 more starts did not bring it back. Koï now keeps the log of the game started before: `run/log.previous.txt`.
 
 ## Windows
 
 Tried on 2026-12-29 on one PC: Ryzen 5 5600, 16 GB, GeForce RTX 4060, Windows 11.
 
-| | 1080p | 4K | First visit |
-| --- | --- | --- | --- |
-| Mario Kart 8 Deluxe, a race | 60 fps, 6 ms of work a frame | 60 fps | one stop of 0.3 to 0.9 s when a race loads |
-| Zelda 1.9.0, a walk on the Great Plateau | 56 to 60 fps, 13 to 16 ms | 58 to 60 fps, 13 to 14.5 ms | stops of up to 0.3 s now and then |
+Both games hold 60 fps up to 4K, for far less memory than Ryujinx on the same PC. The figures and the comparison are in the notes of [Mario Kart](engine/games/mk8d/NOTES.md#figures) and of [Zelda](engine/games/botw/NOTES.md#figures).
 
-With 0.8, time between two images over 49 s of play, once each, with every image timed ([the site](docs/performance.md) has the rest):
+What made it faster, for every game (causes and gains are in those notes):
 
-| | Mean | P50 | P95 | P99 | Longest | Game's video memory |
-| --- | --- | --- | --- | --- | --- | --- |
-| Mario Kart, alone, 1080p | 60.0 fps | 16.7 ms | 17.2 ms | 17.4 ms | 23.1 ms | 1.1 GB |
-| Mario Kart, alone, 4K | 60.0 fps | 16.7 ms | 17.2 ms | 17.4 ms | 20.5 ms | 1.5 GB |
-| Mario Kart, four players, 1440p | 60.0 fps | 16.7 ms | 18.2 ms | 18.8 ms | 24.8 ms | 1.1 GB |
-| Zelda, outdoors, 1080p | 59.2 fps | 16.6 ms | 20.6 ms | 27.4 ms | 49.8 ms | 0.9 GB |
-| Zelda, outdoors, 4K | 59.2 fps | 16.6 ms | 20.6 ms | 29.8 ms | 38.4 ms | 1.2 GB |
-
-With 0.12.2, 30 s, full screen (timed by Windows' own trace; Zelda in 4K twice, the run with the longest frame):
-
-| | Mean | P50 | P95 | P99 | Longest | CPU | Game's video memory |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Mario Kart, alone, 1080p | 60.0 fps | 16.7 ms | 17.3 ms | 17.6 ms | 20.5 ms | 64 % | 628 MB |
-| Mario Kart, alone, 4K | 60.0 fps | 16.7 ms | 17.2 ms | 17.5 ms | 18.4 ms | 69 % | 1,069 MB |
-| Zelda, outdoors, 1080p | 60.0 fps | 16.6 ms | 18.2 ms | 19.7 ms | 24.5 ms | 238 % | 724 MB |
-| Zelda, outdoors, 4K | 60.0 fps | 16.7 ms | 18.2 ms | 19.7 ms | 28.2 ms | 241 % | 1,165 MB |
-
-In 4K, Zelda keeps the card about 40 % busy: the processor sets the pace.
-
-Between the two, Zelda's drawing thread, the one that sets the pace on a PC, went from 13.6 to 11.1 ms of work a frame (same walk, one 30 s run each). Three causes, all in `nvn/vulkan/exec.c`:
-
-- **One 64 KB buffer copied whole 222 times a frame**, 14.6 of the 15.6 MB copied. The game changes 256 bytes of it between draws, and fills 431. The copy now stops after the last byte in use. A small update also threw away every copy draws were sharing; it now drops only those it touches, as the Mac side already did.
-- **350 passes a frame closed and opened again** because a draw reads what the one before it drew. A barrier inside the pass is enough where the driver has `VK_KHR_dynamic_rendering_local_read`: 180 passes instead of 500, and 15 % less work for the card. `NX_VK_NO_PASS_BARRIER=1` goes back.
-- **The pipeline of each draw** is found faster: nothing to search when it is the last draw's.
-
-The hitches came from elsewhere: one of the game's threads gives up its turn up to 1,900 times a frame, and each time a less important thread was woken, only to be stopped again. As on the console, a turn is now given up only to threads as important (`kernel64.c`). On the same walk (30 s runs: four before, two after), 2 or 3 images in 1,690 come late instead of 6 to 10, P95 goes from 20.4 to 18.6 ms, and P99 from about 26.5 to 22-25 ms. What is left is that thread's own work, 14 to 26 ms in one go now and then.
-
-**Tiny numbers are now rounded to zero by the processor itself.** Zelda asks for it on every thread, and each of its floating-point calculations was a call into the engine to do it by hand. The first one now turns on the processor's own mode (`simd_host_fz` in `simd.h`), and the game's fast code does the rest, with nothing to install again. The game's main thread works 20 % less (46.8 to 37.6 % of a core, one profile of 18 s each). The hitches that remain have not clearly changed.
-
-**Calls made through an address** (`rt_dispatch`) read one table for the whole game, a word per instruction, instead of a small cache per thread that often missed. They went from 8.8 to 3.6 % of that thread, now at 36.1 % of a core.
-
-**Video memory** was partly empty reserves: five 64 MB upload buffers kept from the first loading on, and a 256 MB block opened for a few images. The upload buffers are now 16 MB and given back when idle, the blocks 64 MB. Mario Kart went from 1,149 to 631 MB, Zelda from 924 to 725 MB, at the same pace.
-
-**The start of a race** stood still for 0.46 s: every texture of the track was sent at its first draw, plus three times the same 32 MB of zeros (a shadow target read before it is drawn). Zeros are now a clear on the card, and a level's compressed textures go a few at a time while it loads (`upload_ahead`). It is down to 0.12 s, then 0.13 to 0.17 s where the card draws the whole track for the first time.
-
-### Against Ryujinx, on the PC
-
-Ryujinx 1.4.0 and this engine on 2026-12-29: Ryzen 5 5600, RTX 4060, 1080p, full screen, same saves and inputs, caches ready, 20 s, two runs each. One scene a game, so an order of magnitude.
-
-| | Mario Kart, here | Ryujinx | Zelda, here | Ryujinx |
-| --- | --- | --- | --- | --- |
-| Frame rate | 60 | 60 | 60 | 30 (the game's own limit) |
-| P99 | 17.8 ms | 17.5 ms | 20 ms | 35 ms |
-| Longest frame | 19 ms | 35 ms | 23 to 33 ms | 160 ms |
-| CPU (one core = 100 %) | 65 % | 150 % | 236 % | 208 % |
-| Memory in use | 2.4 GB | 6.1 GB | 3.0 GB | 6.6 GB |
-| Video memory | 631 MB | 716 MB | 724 MB | 716 MB |
-
-From launch to the title screen, Mario Kart: 4.5 s here (the engine alone, the game already installed), 22 s in Ryujinx. First launch without caches, longest pause: 182 ms here, 172 ms in Ryujinx.
-
-Zelda had one frame of 30 ms every second: its main thread waited for 6 µs of work, queued on a core behind a 22 ms job of the same priority. A thread now waits 1 ms at most behind an equal, then takes its turn (`EQUAL_WAIT_NS`, `kernel64.c`, for every system). Over 30 s of walking, frames above 25 ms went from 12 to 17 down to 0 to 2. Measured on the PC only.
-
-Zelda draws its scenes at 1600x900, so its 4K is a scene of 3200x1800 shown at 3840x2160. Every image sent reached the screen.
+- **Drawing** (`nvn/vulkan/exec.c`): buffers copied only up to the last byte in use, barriers inside a pass instead of a new pass (`VK_KHR_dynamic_rendering_local_read`), nothing to search for a pipeline used twice in a row.
+- **Turns** (`kernel64.c`, for every system): a thread gives up its turn only to one as important, as on the console, and waits 1 ms at most behind an equal (`EQUAL_WAIT_NS`), unlike the console.
+- **Tiny numbers** rounded to zero by the processor's own mode (`simd_host_fz` in `simd.h`), with nothing to install again.
+- **Calls made through an address** (`rt_dispatch`): one table for the whole game, a word per instruction.
+- **Video memory**: upload buffers of 16 MB, given back when idle, and blocks of 64 MB, instead of 64 and 256.
+- **Loading**: zeros are a clear on the card, and a level's compressed textures go a few at a time (`upload_ahead`).
 
 How it works:
 
