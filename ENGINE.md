@@ -109,7 +109,7 @@ Longest frame in Mario Kart this way: 9.0 s before, 0.53 s in a real race right 
 
 `app/prepare.sh` runs `nx.py install <title ID> <packages>` with `NX_HOME` set to a work folder, then moves the result to `games/<title ID>`: `files` (the game's own), `sysdata`, `pack` and `run`. The player's saves are apart, in `saves/<title ID>`. Mario Kart from its two packages: 6 min 30 (unpacking 2, translating 1, compiling 3 and a half), with Xcode and the network blocked by a sandbox. It takes 11.5 GB, and 3 more while it works.
 
-- **No firmware needed.** Mario Kart aborts at start without the console's Mii models. `tools/unpack/blankmii.py` writes blank ones, in the layout found by seedds/nxnative: a Mii then has no head.
+- **No firmware needed.** Mario Kart aborts at start without the console's Mii models. `tools/unpack/blankmii.py` writes blank ones, in the layout found by seedds/nxnative: a Mii then has no head. Without the models, a Mii has no head: when Ryujinx or Eden holds the player's console system on the same computer, `tools/unpack/mii.py` takes the real ones from it, as the game is installed. There is no Mii editor: "Create a Mii" does nothing.
 - **In Koï's window.** With `NX_LAUNCHER=1` the engine opens no window. It draws in four images shared between processes (IOSurface) and prints `frame <number>` for each; Koï shows them under its page, which turns transparent. 60 fps, no copy. Koï sends `size <w> <h>`, `focus 0` or `1`, and `key <scancode> <0 or 1>`. The shorter way, a layer of ours hosted in Koï's window (`CAContext`), stays empty on macOS 27.
 - **1080 lines, as on the docked console**, unless the player asks for more in Koï's settings: Koï sends `res 1` (1080), `res 13` (1440) or `res 0` (the window's own size, so 4K on a 4K screen), also during a game. At 3840x2160, a real race on an M4 still falls to 35-50 fps, held back by the GPU, even with the next point. At 2560x1440, races stay at 60 fps but for a few stretches of seconds at 49-57.
 - **A lock no core could take.** Zelda froze for 40 to 125 ms every second or two outdoors, its three cores full. Its job queue's lock was free all along: each core's `ldaxr` broke the others' `stxr`, until something interrupted one of them. `games/botw/patches.py` takes it with `casa` instead. 457 loops of that kind are in the game's code, 4 in Mario Kart's: only this one was seen to stall.
@@ -158,6 +158,7 @@ Defects found:
 2. **32-bit games**: seedds/nxnative translates them ahead of time. Its approach is the one to study; older versions of stonejing/nxnative also had some support.
 3. **Not tested**: a physical controller, sound by ear, sessions longer than a few minutes.
 4. **Zelda**: 15 shaders in 15,574 are not translated.
+5. **A crash seen once** on Windows, as Mario Kart started in Koï with a trial engine and four simulated controllers: in the window's own loop (`ui_run`), its cause unknown. 41 more starts did not bring it back. Koï now keeps the log of the game started before: `run/log.previous.txt`.
 
 ## Windows
 

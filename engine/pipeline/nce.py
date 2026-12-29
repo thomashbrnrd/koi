@@ -351,8 +351,8 @@ def install(title_id, packages, new):
     for src, name in ((g['root'], 'files'), (os.path.join(g['out'], 'pack'), 'pack'), (g['rundir'], 'run')):
         os.rename(src, os.path.join(game, name))
     sys.path.insert(0, os.path.join(config.TOOLS, 'unpack'))
-    import blankmii
-    blankmii.write(os.path.join(game, 'sysdata'))
+    import mii
+    mii.write(config.KEYS, os.path.join(game, 'sysdata'))
 
 
 def verify(title, jobs=None):
