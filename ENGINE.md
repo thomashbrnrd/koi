@@ -168,6 +168,18 @@ Tried on 2026-12-29 on one PC: Ryzen 5 5600, 16 GB, GeForce RTX 4060, Windows 11
 | Mario Kart 8 Deluxe, a race | 60 fps, 6 ms of work a frame | 60 fps | one stop of 0.3 to 0.9 s when a race loads |
 | Zelda 1.9.0, a walk on the Great Plateau | 56 to 60 fps, 13 to 16 ms | 58 to 60 fps, 13 to 14.5 ms | stops of up to 0.3 s now and then |
 
+Time between two images over 49 s of play, once each, with every image timed ([the site](docs/performance.md) has the rest):
+
+| | Mean | P50 | P95 | P99 | Longest | Game's video memory |
+| --- | --- | --- | --- | --- | --- | --- |
+| Mario Kart, alone, 1080p | 60.0 fps | 16.7 ms | 17.2 ms | 17.4 ms | 23.1 ms | 1.1 GB |
+| Mario Kart, alone, 4K | 60.0 fps | 16.7 ms | 17.2 ms | 17.4 ms | 20.5 ms | 1.5 GB |
+| Mario Kart, four players, 1440p | 60.0 fps | 16.7 ms | 18.2 ms | 18.8 ms | 24.8 ms | 1.1 GB |
+| Zelda, outdoors, 1080p | 59.2 fps | 16.6 ms | 20.6 ms | 27.4 ms | 49.8 ms | 0.9 GB |
+| Zelda, outdoors, 4K | 59.2 fps | 16.6 ms | 20.6 ms | 29.8 ms | 38.4 ms | 1.2 GB |
+
+Zelda draws its scenes at 1600x900, so its 4K is a scene of 3200x1800 shown at 3840x2160. Every image sent reached the screen.
+
 How it works:
 
 - **The game's code** cannot run on a PC as it is: `pipeline/ir.py` translates it to LLVM's language and compiles it, with the clang that comes with Koï, into one library per game, `game.dll`. `koi_engine.exe` is the same for every game. About 10 minutes on this PC, and up to 7 GB while it lasts; a try that stopped resumes where it was.

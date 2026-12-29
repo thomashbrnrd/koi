@@ -33,7 +33,7 @@ Not supported yet in any game: add-on content and motion controls.
 
 ## Before you start
 
-- **Computer**<br>A Mac with Apple silicon (M1 or later) and macOS 15 or later. Or a PC with Windows 10 or 11, a processor from 2015 or later (with AVX2) and a graphics card with an up-to-date driver: so far, only one PC has been tried, with an RTX 4060. There is nothing else to install.
+- **Computer**<br>A Mac with Apple silicon (M1 or later) and macOS 15 or later. Or a PC with Windows 10 or 11, a processor from 2015 or later (with AVX2) and a graphics card with an up-to-date driver: [which PC do you need?](https://thomashbrnrd.github.io/koi/performance.html) So far, only one has been tried, with an RTX 4060. There is nothing else to install.
 - **Games**<br>Your own copies, as .nsp files, with their updates. The .xci and .nsz formats are not read yet.
 - **Keys**<br>The `prod.keys` file of your own console. Koï does not provide it.
 - **Privacy**<br>Your games are read on your computer and never leave it. Koï only downloads their covers, from Nintendo's servers.
@@ -48,7 +48,7 @@ Koï is not an emulator: a Switch game is ARM code, which an Apple silicon Mac c
 | Processor (one core = 100%) | 52% | 132% |
 | Memory | 2.7 GB | 7.9 GB |
 
-*The title screen's demo race, on the same Mac. One run each, on a random circuit: an order of magnitude, not a benchmark. In 4K, a race runs at 35 to 45 frames per second on an M4, and at 60 on a PC with a Ryzen 5 5600 and an RTX 4060. [All measurements and known defects](https://github.com/thomashbrnrd/koi/blob/main/ENGINE.md)*
+*The title screen's demo race, on the same Mac. One run each, on a random circuit: an order of magnitude, not a benchmark. In 4K, a race runs at 35 to 45 frames per second on an M4, and at 60 on a PC with a Ryzen 5 5600 and an RTX 4060. [Each game in detail, on a PC](https://thomashbrnrd.github.io/koi/performance.html) · [All measurements and known defects](https://github.com/thomashbrnrd/koi/blob/main/ENGINE.md)*
 
 ## What comes next
 
