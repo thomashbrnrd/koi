@@ -1312,29 +1312,39 @@ typedef struct {
     struct { uint32_t k; float ps; id<MTLFunction> f; } vs[8];  // by (depth -1..1, flipped y, point size): made
     int nvs;                                                   // with the pipeline that first needs them
     id<MTLFunction> fs[9];  // by the alpha test's comparison (1 never .. 8 always), as vs
+    struct { uint16_t fetch; uint8_t op, comps; id<MTLFunction> f; } ffs[8];  // the same with own pixels fetched
+    int nffs, nown;
+    struct { int tex; uint32_t at, len; } own[4];  // fi's textures only read at the pixel drawn, and where in its text
     pthread_mutex_t vs_lock;
     _Atomic int state;      // 0 building, 1 ready, 2 failed / not translated
     _Atomic bool taken;     // someone is at it: whoever needs it first builds it, the others wait
 } Prog;
 
+static id<MTLLibrary> source_library(NSString *src) {
+    MTLCompileOptions *o = [[MTLCompileOptions alloc] init];
+    o.languageVersion = MTLLanguageVersion3_1;
+    o.mathMode = MTLMathModeSafe;  // (as -fno-fast-math)
+    NSError *err = nil;
+    id<MTLLibrary> lib = [g_mtl.dev newLibraryWithSource:src options:o error:&err];
+    [o release];
+    if (!lib) LOG("[shader] library failed: %s\n", err ? [[err localizedDescription] UTF8String] : "?");
+    return lib;
+}
+
 static id<MTLLibrary> program_library(const NxStage *s) {
     size_t len = (size_t)s->nwords * 4;
-    NSError *err = nil;
-    id<MTLLibrary> lib;
     if (len >= 4 && !memcmp(s->spv, "MTLB", 4)) {
+        NSError *err = nil;
         dispatch_data_t data = dispatch_data_create(s->spv, len, NULL, DISPATCH_DATA_DESTRUCTOR_DEFAULT);
-        lib = [g_mtl.dev newLibraryWithData:data error:&err];
+        id<MTLLibrary> lib = [g_mtl.dev newLibraryWithData:data error:&err];
         dispatch_release(data);
-    } else {  // (MSL, padded with zeros: a game prepared without Xcode, pipeline/shaders_msl.py)
-        NSString *src = [[NSString alloc] initWithBytes:s->spv length:strnlen((const char *)s->spv, len) encoding:NSUTF8StringEncoding];
-        MTLCompileOptions *o = [[MTLCompileOptions alloc] init];
-        o.languageVersion = MTLLanguageVersion3_1;
-        o.mathMode = MTLMathModeSafe;  // (as -fno-fast-math)
-        lib = [g_mtl.dev newLibraryWithSource:src options:o error:&err];
-        [src release];
-        [o release];
+        if (!lib) LOG("[shader] library failed: %s\n", err ? [[err localizedDescription] UTF8String] : "?");
+        return lib;
     }
-    if (!lib) LOG("[shader] library failed: %s\n", err ? [[err localizedDescription] UTF8String] : "?");
+    // (MSL, padded with zeros: a game prepared without Xcode, pipeline/shaders_msl.py)
+    NSString *src = [[NSString alloc] initWithBytes:s->spv length:strnlen((const char *)s->spv, len) encoding:NSUTF8StringEncoding];
+    id<MTLLibrary> lib = source_library(src);
+    [src release];
     return lib;
 }
 
@@ -1365,9 +1375,91 @@ static id<MTLLibrary> entry_library(const NxProgram *e) {
     return lib;
 }
 
+// ---- own pixels: a texture read exactly where the draw writes can be a target of the pass, and Apple's GPUs hand that
+// pixel to the shader (a [[color(n)]] input): no copy, and the pass goes on. Proved on the text of both stages, for the
+// form games use: the clip position made 0..1 by the vertex stage, divided by w in the fragment one.
+// NX_MTL_NO_FETCH=1: off.
+static const char *only(const char *src, const char *fmt, ...) {  // (NULL: not there, or more than once)
+    char s[160];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(s, sizeof s, fmt, ap);
+    va_end(ap);
+    const char *p = strstr(src, s);
+    return p && !strstr(p + 1, s) ? p + strlen(s) : NULL;
+}
+static bool writes_own_uv(const char *vs, int attr) {
+    int x, y, w, w2;
+    const char *px = only(vs, "out.out_attr%d.x = ", attr), *py = only(vs, "out.out_attr%d.y = ", attr);
+    return px && py && sscanf(px, "spvFMul(spvFAdd(_%d, _%d), 0.5);", &x, &w) == 2 &&
+           sscanf(py, "spvFMul(spvFAdd(-_%d, _%d), 0.5);", &y, &w2) == 2 && w == w2 &&
+           only(vs, "out.out_attr%d.w = ", attr) && only(vs, "out.out_attr%d.w = _%d;", attr, w) &&
+           only(vs, "out.gl_Position.x = ") && only(vs, "out.gl_Position.x = _%d;", x) &&
+           only(vs, "out.gl_Position.y = _") && only(vs, "out.gl_Position.y = _%d;", y) &&
+           only(vs, "out.gl_Position.w = ") && only(vs, "out.gl_Position.w = _%d;", w);
+}
+static void find_own_pixels(Prog *p) {
+    static int on = -1;
+    if (on < 0) on = !getenv("NX_MTL_NO_FETCH") && [g_mtl.dev supportsFamily:MTLGPUFamilyApple7];
+    if (!on || !p->fi || !memcmp(p->fi->spv, "MTLB", 4) || !memcmp(p->vi->spv, "MTLB", 4)) return;
+    char *fs = strndup((const char *)p->fi->spv, (size_t)p->fi->nwords * 4), *vs = strndup((const char *)p->vi->spv, (size_t)p->vi->nwords * 4);
+    for (int i = 0; i < p->fi->ntex && p->nown < 4; i++) {
+        const char *e = only(fs, " [[texture(%d)]]", p->fi->tex[i].binding), *b;
+        if (!e) continue;
+        while (strncmp(e, " [[", 3)) e--;
+        for (b = e; b > fs && b[-1] != ' '; b--) {}
+        char name[48];
+        if (e - b >= (long)sizeof name) continue;
+        snprintf(name, sizeof name, "%.*s", (int)(e - b), b);
+        int u, v, ax, ay, rx, ry, n = 0;
+        const char *at = only(fs, "%s.", name), *uv = only(fs, "%s.sample(%sSmplr, float2(", name, name);
+        if (!at || !uv || sscanf(uv, "_%d, _%d))%n", &u, &v, &n) != 2 || !n) continue;
+        const char *du = only(fs, "float _%d = ", u), *dv = only(fs, "float _%d = ", v);
+        if (!du || !dv || sscanf(du, "spvFMul(in.in_attr%d.x, _%d);", &ax, &rx) != 2 ||
+            sscanf(dv, "spvFMul(in.in_attr%d.y, _%d);", &ay, &ry) != 2 || ax != ay || rx != ry ||
+            !only(fs, "float _%d = 1.0 / in.in_attr%d.w;", rx, ax) || !only(fs, "float4 in_attr%d [[user(locn%d)]];", ax, ax) ||
+            !writes_own_uv(vs, ax)) continue;
+        uint32_t start = (uint32_t)(at - fs - strlen(name) - 1), len = (uint32_t)(uv + n - fs) - start;
+        int j = p->nown++;
+        for (; j > 0 && p->own[j - 1].at < start; j--) p->own[j] = p->own[j - 1];  // (the last in the text first)
+        p->own[j] = (typeof(p->own[0])){i, start, len};
+    }
+    free(fs);
+    free(vs);
+}
+static int format_comps(MTLPixelFormat f) {  // (0: not fetched)
+    switch (f) {
+    case MTLPixelFormatR8Unorm: case MTLPixelFormatR16Float: case MTLPixelFormatR32Float: return 1;
+    case MTLPixelFormatRG8Unorm: case MTLPixelFormatRG16Float: return 2;
+    case MTLPixelFormatRG11B10Float: return 3;
+    case MTLPixelFormatRGBA8Unorm: case MTLPixelFormatRGBA8Unorm_sRGB: case MTLPixelFormatRGB10A2Unorm: case MTLPixelFormatRGBA16Float: return 4;
+    default: return 0;
+    }
+}
+// fi with own[j] read from colour target (fetch >> 4j & 15) - 1, which has (comps >> 2j & 3) + 1 components
+static id<MTLLibrary> fetch_library(Prog *p, uint32_t fetch, uint32_t comps) {
+    static const char *const pad[4] = {"float4(nx_own%d.x, 0.0, 0.0, 1.0)", "float4(nx_own%d.xy, 0.0, 1.0)", "float4(nx_own%d.xyz, 1.0)", "nx_own%d"};
+    NSMutableString *src = [[NSMutableString alloc] initWithBytes:p->fi->spv length:strnlen((const char *)p->fi->spv, (size_t)p->fi->nwords * 4)
+                                                         encoding:NSASCIIStringEncoding];
+    NSMutableString *args = [NSMutableString string];
+    for (int j = 0; j < p->nown; j++) {  // (own: from the end of the text, the places before stay right)
+        uint32_t c = fetch >> (4 * j) & 15;
+        if (!c) continue;
+        [src replaceCharactersInRange:NSMakeRange(p->own[j].at, p->own[j].len)
+                           withString:[NSString stringWithFormat:[NSString stringWithUTF8String:pad[comps >> (2 * j) & 3]], j]];
+        [args appendFormat:@"float4 nx_own%d [[color(%u)]], ", j, c - 1];
+    }
+    NSRange m = [src rangeOfString:@" fs_main("];
+    if (m.length) [src insertString:args atIndex:NSMaxRange(m)];
+    id<MTLLibrary> lib = source_library(src);
+    [src release];
+    return lib;
+}
+
 static void compile_program(void *arg) {
     Prog *p = arg;
     if (atomic_exchange(&p->taken, true)) return;
+    find_own_pixels(p);
     p->lib = entry_library(p->np);
     p->flib = p->fp ? entry_library(p->fp) : nil;
     bool fs = p->flib && [[p->flib functionNames] containsObject:@"fs_main"];
@@ -1375,16 +1467,26 @@ static void compile_program(void *arg) {
     atomic_store(&p->state, p->lib && (!p->fi || fs) ? 1 : 2);
 }
 
-static id<MTLFunction> program_fs(Prog *p, uint32_t alpha_op) {
+static id<MTLFunction> program_fs(Prog *p, uint32_t alpha_op, uint16_t fetch, const MTLPixelFormat color[8]) {
     if (!p->flib) return nil;
     if (alpha_op < 1 || alpha_op > 8) alpha_op = 8;
+    uint8_t comps = 0;
+    for (int j = 0; j < 4; j++) if (fetch >> (4 * j) & 15) comps |= (uint8_t)(((format_comps(color[(fetch >> (4 * j) & 15) - 1]) - 1) & 3) << (2 * j));
     pthread_mutex_lock(&p->vs_lock);
-    id<MTLFunction> f = p->fs[alpha_op];
+    id<MTLFunction> f = fetch ? nil : p->fs[alpha_op];
+    for (int i = 0; fetch && i < p->nffs; i++)
+        if (p->ffs[i].fetch == fetch && p->ffs[i].op == alpha_op && p->ffs[i].comps == comps) f = p->ffs[i].f;
     if (!f) {
+        id<MTLLibrary> lib = fetch ? fetch_library(p, fetch, comps) : p->flib;
         MTLFunctionConstantValues *cv = [[MTLFunctionConstantValues alloc] init];
         [cv setConstantValue:&alpha_op type:MTLDataTypeUInt atIndex:NX_FC_ALPHA_OP];
         NSError *err = nil;
-        f = p->fs[alpha_op] = [p->flib newFunctionWithName:@"fs_main" constantValues:cv error:&err];
+        f = [lib newFunctionWithName:@"fs_main" constantValues:cv error:&err];
+        if (!fetch) p->fs[alpha_op] = f;
+        else {
+            [lib release];
+            if (f && p->nffs < 8) p->ffs[p->nffs++] = (typeof(p->ffs[0])){fetch, (uint8_t)alpha_op, comps, f};
+        }
         if (!f) LOG("[shader] program %016llx: fragment function: %s\n", (unsigned long long)p->key,
                     err ? [[err localizedDescription] UTF8String] : "?");
         [cv release];
@@ -1742,7 +1844,8 @@ typedef struct {
     uint32_t attr_mask;
     uint32_t stride[17], divisor[17], used_streams;
     uint8_t blend[8][8];
-    uint8_t blend_on, a2c, topo_class, depth_m1, flip_y, alpha_op, pad[2];
+    uint8_t blend_on, a2c, topo_class, depth_m1, flip_y, alpha_op;
+    uint16_t fetch;         // own pixels: 4 bits for each of prog's own[], the colour target + 1
     uint32_t write_mask[8];
     float point_size;       // (points; 1 otherwise)
 } PipeKey;
@@ -1766,7 +1869,7 @@ static void build_pipeline(void *arg) {
     if (!await_built(&k->prog->state)) { atomic_store(&pp->state, 2); return; }
     MTLRenderPipelineDescriptor *d = [[MTLRenderPipelineDescriptor alloc] init];
     d.vertexFunction = program_vs(k->prog, k->depth_m1, k->flip_y, k->point_size);
-    d.fragmentFunction = k->prog->fi ? program_fs(k->prog, k->alpha_op) : nil;
+    d.fragmentFunction = k->prog->fi ? program_fs(k->prog, k->alpha_op, k->fetch, k->color) : nil;
     MTLVertexDescriptor *vd = [MTLVertexDescriptor vertexDescriptor];
     for (int i = 0; i < 32; i++) {
         if (!(k->attr_mask & (1u << i))) continue;
@@ -1893,8 +1996,44 @@ static bool rt_part_of_pass(void) {
     return any;
 }
 
+// Which of the program's own pixels (find_own_pixels) are targets bound now, drawn as they are read (PipeKey.fetch)
+static uint16_t fetch_slots(Prog *pr) {
+    uint16_t m = 0;
+    if (!pr->nown || nvn_window_origin() == 0) return 0;
+    for (int j = 0; j < pr->nown; j++) {
+        const NxTexture *nt = &pr->fi->tex[pr->own[j].tex];
+        NvnTexture *t = shader_texture_object(1, nt);
+        int c = 0;
+        while (c < st.rt.ncolor && c < 8 && st.rt.color[c] != t) c++;
+        if (!t || c >= st.rt.ncolor || c >= 8 || !t->backend || ((TexBackend *)t->backend)->samples > 1) continue;
+        const float *vp = st.viewport[0];
+        if (vp[0] != 0 || vp[1] != 0 || vp[2] != t->width || vp[3] != t->height) continue;
+        bool elsewhere = false;  // (read by another texture of the draw too: a snapshot serves both)
+        const NxStage *infos[2] = {pr->vi, pr->fi};
+        for (int sg = 0; sg < 2; sg++)
+            for (int i = 0; i < infos[sg]->ntex; i++)
+                elsewhere |= !(sg && i == pr->own[j].tex) && shader_texture_object(sg, &infos[sg]->tex[i]) == t;
+        if (elsewhere) continue;
+        NvnTexEntry *te = &((NvnTexEntry *)st.tpool->entries)[st.tex[1][((int)nt->offset * 4 - TEX_HANDLE_BASE) / 8] & 0xFFFFF];
+        uint32_t lv, sl;
+        id<MTLTexture> v = mtl_view(t, &te->view, te->has_view, false, nt->textype, NULL, NULL);
+        id<MTLTexture> a = mtl_view(t, &st.rt.cview[c], st.rt.has_cview[c], true, TEXTYPE_2D, &lv, &sl);
+        int n = a ? format_comps(a.pixelFormat) : 0;
+        if (!v || !n || lv || v.parentRelativeLevel || v.pixelFormat != a.pixelFormat || v.textureType != MTLTextureType2D ||
+            !view_covers(v, t->backend, lv, sl)) continue;
+        MTLTextureSwizzleChannels z = v.swizzle;
+        const MTLTextureSwizzle has[4] = {z.red, z.green, z.blue, z.alpha};
+        bool plain = true;
+        for (int i = 0; i < 4; i++)
+            plain &= has[i] == MTLTextureSwizzleRed + i || (i >= n && has[i] == (i == 3 ? MTLTextureSwizzleOne : MTLTextureSwizzleZero));
+        if (plain) m |= (uint16_t)((c + 1) << (4 * j));
+    }
+    return m;
+}
+
 static void resolve_feedback(Prog *pr) {
     nfeedback = 0;
+    uint16_t fetch = fetch_slots(pr);
     const NxStage *infos[2] = {pr->vi, pr->fi};
     for (int sg = 0; sg < 2; sg++)
         for (int i = 0; i < (infos[sg] ? infos[sg]->ntex : 0); i++) {
@@ -1923,9 +2062,15 @@ static void resolve_feedback(Prog *pr) {
                 else stat_feedback_mips++;
                 continue;
             }
-            bool have = false;
+            bool have = false, own = false;
+            for (int j = 0; sg && j < pr->nown; j++) own |= pr->own[j].tex == i && (fetch >> (4 * j) & 15);
             for (int k = 0; k < nfeedback; k++) have |= feedback_tex[k] == t;
             if (have || nfeedback == 4) continue;
+            if (own) {  // (the shader does not read the texture)
+                feedback_tex[nfeedback] = t;
+                feedback_view[nfeedback++] = mtl_dummy(TEXTYPE_2D);
+                continue;
+            }
             TexBackend *src = mtl_tex(t, true);
             Snap *s = NULL;
             for (int k = 0; k < nsnaps; k++) if (snaps[k].key == t) s = &snaps[k];
@@ -2805,6 +2950,7 @@ static void pipe_key(PipeKey *k, Prog *pr, uint8_t cls, bool flip_y) {
     k->depth_m1 = nvn_depth_mode() == 0;
     k->flip_y = flip_y;
     k->alpha_op = pr->fi && st.color_state[2] >= 1 && st.color_state[2] <= 8 ? st.color_state[2] : 8;  // (AlphaTestOp)
+    k->fetch = fetch_slots(pr);
     k->topo_class = cls;
     k->point_size = cls == 0 ? st.point_size : 1.0f;
 }
