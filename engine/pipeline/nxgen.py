@@ -19,6 +19,7 @@ import bisect
 import json
 import os
 import re
+import struct
 import sys
 import time
 
@@ -410,6 +411,11 @@ def main():
 
     t0 = time.time()
     m = las.Module(args.name, args.nso, args.base, 'c')
+    for a, patch in list(las.PATCHES.items()):
+        try:
+            patch(m, a)
+        except (AssertionError, struct.error):  # (written for another version of the game)
+            del las.PATCHES[a]
     hle = {}
     if args.hle and os.path.exists(args.hle):
         want = {l.strip() for l in open(args.hle) if l.strip() and not l.startswith('#')}

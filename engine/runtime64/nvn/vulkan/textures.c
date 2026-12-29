@@ -22,7 +22,7 @@ typedef struct { VkFormat vf; uint8_t expand_rgb, alpha_one; } VkFmt;
 // DEPTH24_STENCIL8 as itself where the GPU has it for everything the game does with depth (NVIDIA, Intel): half the
 // bytes of D32_SFLOAT_S8_UINT (4 instead of 8 per pixel) for every depth test, clear and copy - the game copies its
 // full-size depth twice a frame. AMD has no D24S8 attachments: D32S8 there (and on Metal). NX_VK_D24=0: D32S8.
-static VkFormat depth24_stencil8(void) {
+VkFormat vk_depth24_stencil8(void) {
     static VkFormat f;
     if (!f) {
         const char *e = getenv("NX_VK_D24");
@@ -81,7 +81,7 @@ static VkFmt fmt_of(uint32_t f) {
     case 0x32: return (VkFmt){VK_FORMAT_D16_UNORM};
     case 0x33: return (VkFmt){VK_FORMAT_D32_SFLOAT};  // DEPTH24 (as on Metal: no 24-bit depth there)
     case 0x34: return (VkFmt){VK_FORMAT_D32_SFLOAT};
-    case 0x35: return (VkFmt){depth24_stencil8()};
+    case 0x35: return (VkFmt){vk_depth24_stencil8()};
     case 0x36: return (VkFmt){VK_FORMAT_D32_SFLOAT_S8_UINT};
     case 0x37: return (VkFmt){VK_FORMAT_R8G8B8A8_SRGB, 0, 1};
     case 0x38: return (VkFmt){VK_FORMAT_R8G8B8A8_SRGB};

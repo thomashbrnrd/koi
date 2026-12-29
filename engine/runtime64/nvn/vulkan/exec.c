@@ -2097,6 +2097,8 @@ static Prog *warm_prog(const WarmRec *r) {  // a program from its stages' keys, 
     return p;
 }
 
+static void known_pipelines(void);
+
 static void warm_thread(void *arg) {
     (void)arg;
     os_thread_set_name("vk program warm-up");
@@ -2120,6 +2122,7 @@ static void warm_thread(void *arg) {
     }
     free(recs);
     LOG("[vk] programs made ahead: %d of %zu in %.0f ms\n", made, n, (SDL_GetTicksNS() - t0) / 1e6);
+    known_pipelines();
 }
 
 static void warm_start(void) {  // (the first get_program: the pak and the device are there)
@@ -2134,7 +2137,7 @@ static void warm_start(void) {  // (the first get_program: the pak and the devic
         pthread_mutex_unlock(&warm_lock);
         fclose(f);
     }
-    if (warm_n) os_thread_create(warm_thread, NULL, 1 << 20);
+    os_thread_create(warm_thread, NULL, 1 << 20);
 }
 
 static Prog *warm_take(uint64_t h, bool tint) {  // a program made ahead, ready (else NULL: made here as before)
@@ -2665,6 +2668,124 @@ static void build_pipeline(void *arg) {
     }
     atomic_fetch_add(&stat_compiles, 1);
     atomic_store(&pp->state, r == VK_SUCCESS ? 1 : 2);
+}
+
+// ---- known pipelines (mtl_pipelines.bin, which comes with a game): what earlier runs drew with, noted by the Metal back
+// end (metal/exec.m AheadRec: the same state but for its formats). Built once in the background, into the pipeline
+// cache: a first visit no longer stops for them. NX_VK_NO_KNOWN=1: off.
+typedef struct {
+    uint64_t vk, fk, cs, prog, color[8], depth, stencil;
+    uint32_t ncolor, samples, attr_fmt[32], attr_off[32], attr_bind[32], attr_mask, stride[17], divisor[17], used_streams;
+    uint8_t blend[8][8], blend_on, a2c, topo_class, depth_m1, flip_y, alpha_op, pad[2];
+    uint32_t write_mask[8];
+    float point_size;
+} KnownRec;
+_Static_assert(sizeof(KnownRec) == 760, "metal/exec.m AheadRec");
+static Pipe *known;
+static _Atomic size_t known_next, known_left;
+static size_t known_n;
+static uint64_t known_t0;
+
+static VkFormat known_format(uint64_t mtl) {
+    switch (mtl) {
+    case 10: return VK_FORMAT_R8_UNORM;
+    case 20: return VK_FORMAT_R16_UNORM;
+    case 25: return VK_FORMAT_R16_SFLOAT;
+    case 30: return VK_FORMAT_R8G8_UNORM;
+    case 55: return VK_FORMAT_R32_SFLOAT;
+    case 70: return VK_FORMAT_R8G8B8A8_UNORM;
+    case 71: return VK_FORMAT_R8G8B8A8_SRGB;
+    case 90: return VK_FORMAT_A2B10G10R10_UNORM_PACK32;
+    case 92: return VK_FORMAT_B10G11R11_UFLOAT_PACK32;
+    case 105: return VK_FORMAT_R32G32_SFLOAT;
+    case 110: return VK_FORMAT_R16G16B16A16_UNORM;
+    case 113: return VK_FORMAT_R16G16B16A16_UINT;
+    case 115: return VK_FORMAT_R16G16B16A16_SFLOAT;
+    case 123: return VK_FORMAT_R32G32B32A32_UINT;
+    case 125: return VK_FORMAT_R32G32B32A32_SFLOAT;
+    case 250: return VK_FORMAT_D16_UNORM;
+    case 252: return VK_FORMAT_D32_SFLOAT;
+    case 260: return vk_depth24_stencil8();
+    default: return VK_FORMAT_UNDEFINED;
+    }
+}
+
+static bool known_key(PipeKey *k, const KnownRec *r) {
+    static const uint8_t nvn[56] = {  // (the NVN vertex format of each of Metal's)
+        0,    0x0F, 0x1B, 0x27, 0x10, 0x1C, 0x28, 0x0D, 0x19, 0x25, 0x0E, 0x1A, 0x26, 0x14, 0x20, 0x2C, 0x15, 0x21, 0x2D,
+        0x12, 0x1E, 0x2A, 0x13, 0x1F, 0x2B, 0x11, 0x1D, 0x29, 0x0A, 0x16, 0x22, 0x2E, 0x0C, 0x18, 0x24, 0x30, 0x0B, 0x17,
+        0x23, 0x2F, 0x69, 0x3D, 0,    0,    0,    0x03, 0x04, 0x01, 0x02, 0x08, 0x09, 0x06, 0x07, 0x05, 0x3F, 0x40};
+    memset(k, 0, sizeof *k);
+    k->ncolor = r->ncolor, k->samples = r->samples;
+    for (int i = 0; i < 8; i++)
+        if (r->color[i] && !(k->color[i] = known_format(r->color[i]))) return false;
+    if (r->depth && !(k->depth = known_format(r->depth))) return false;
+    if (r->stencil) k->stencil = k->depth;
+    k->attr_mask = r->attr_mask, k->used_streams = r->used_streams;
+    for (int i = 0; i < 32; i++) {
+        if (!(r->attr_mask & (1u << i))) continue;
+        if (r->attr_fmt[i] >= 56 || !nvn[r->attr_fmt[i]]) return false;
+        k->attr_fmt[i] = r->attr_bind[i] == ZERO_BINDING ? VK_FORMAT_R32G32B32A32_SFLOAT : vertex_format_supported(vertex_format(nvn[r->attr_fmt[i]]));
+        k->attr_off[i] = r->attr_off[i], k->attr_bind[i] = r->attr_bind[i];
+    }
+    memcpy(k->stride, r->stride, sizeof k->stride);
+    for (int i = 0; i < 17; i++) k->divisor[i] = r->divisor[i] > 1 && !g_vk.divisor ? 1 : r->divisor[i];
+    memcpy(k->blend, r->blend, sizeof k->blend);
+    k->blend_on = r->blend_on, k->a2c = r->a2c, k->topo_class = r->topo_class, k->depth_m1 = r->depth_m1, k->alpha_op = r->alpha_op;
+    k->poly_fill = 1;
+    memcpy(k->write_mask, r->write_mask, sizeof k->write_mask);
+    k->point_size = r->point_size;
+    return true;
+}
+
+static void known_builder(void *arg) {
+    (void)arg;
+    os_thread_set_name("vk known pipelines");
+    for (size_t i; (i = atomic_fetch_add(&known_next, 1)) < known_n;) {
+        Pipe *p = &known[i];
+        p->cache_only = g_vk.cache_control;  // (there from an earlier run: no more to do, and not a new one to save)
+        build_pipeline(p);
+        p->cache_only = false;
+        if (atomic_load(&p->state) == 0) build_pipeline(p);
+        if (p->pipe) vkDestroyPipeline(g_vk.dev, p->pipe, NULL);  // (the draws take it from the cache)
+        if (atomic_fetch_sub(&known_left, 1) == 1) {
+            LOG("[vk] known pipelines: %zu in %.0f ms\n", known_n, (SDL_GetTicksNS() - known_t0) / 1e6);
+            free(known);
+        }
+    }
+}
+
+static void known_pipelines(void) {  // (the warm-up's thread)
+    FILE *f = getenv("NX_VK_NO_KNOWN") ? NULL : fopen("mtl_pipelines.bin", "rb");
+    if (!f) return;
+    known_t0 = SDL_GetTicksNS();
+    uint32_t head[2] = {0};
+    static struct { uint64_t h; Prog *p; } progs[WARM_TAB];
+    size_t cap = 0;
+    KnownRec r;
+    if (fread(head, sizeof head, 1, f) == 1 && head[0] == 0x4B504C01u && head[1] == sizeof r)
+        while (fread(&r, sizeof r, 1, f) == 1) {
+            PipeKey k;
+            if (r.cs || !known_key(&k, &r)) continue;
+            uint64_t h = r.vk * 0x9E3779B97F4A7C15ull ^ (r.fk ? r.fk : 0x5f5f);  // (as get_program)
+            uint32_t s = (uint32_t)(h ^ (h >> 31)) & (WARM_TAB - 1);
+            while (progs[s].h && progs[s].h != h) s = (s + 1) & (WARM_TAB - 1);
+            if (!progs[s].h) {
+                progs[s].h = h;
+                progs[s].p = warm_prog(&(WarmRec){.h = h, .vk = r.vk, .fk = r.fk});
+                if (progs[s].p) compile_program(progs[s].p);
+            }
+            if (!progs[s].p || atomic_load(&progs[s].p->state) != 1) continue;
+            k.prog = progs[s].p;
+            if (known_n == cap) known = realloc(known, (cap = cap ? cap * 2 : 1024) * sizeof *known);
+            memset(&known[known_n], 0, sizeof *known);
+            known[known_n++].k = k;
+        }
+    fclose(f);
+    if (!known_n) return;
+    atomic_store(&known_left, known_n);
+    int n = SDL_GetNumLogicalCPUCores() / 2;
+    for (int i = 0; i < (n < 2 ? 2 : n); i++) os_thread_create(known_builder, NULL, 1 << 20);
 }
 
 // ================================================================== feedback snapshots (renderer.m resolve_feedback)

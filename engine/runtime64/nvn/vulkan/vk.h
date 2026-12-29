@@ -164,3 +164,4 @@ VkShaderModule vk_builtin_shader(const char *name);  // internal shaders (clear,
 void vk_save_png(const char *path, const uint8_t *rgba, uint32_t w, uint32_t h);
 
 VkPipelineCache vk_pcache(void);  // the pipeline cache, once loaded (device.c: waits for it at start)
+VkFormat vk_depth24_stencil8(void);  // (textures.c)

@@ -19,7 +19,8 @@ import config
 
 CPU_IR = os.path.join(config.RT64, 'cpu_ir')
 # Called by the generated code (tools/gen.py, pipeline/a64ir.py), besides the native versions of the game's own functions
-RUNTIME = ('hle_libunwind_jumpto rt_dispatch rt_svc rt_brk rt_udf rt_ticks rt_lp_filter rt_setjmp_slot rt_hle_check fnprof_hit '
+RUNTIME = ('hle_libunwind_jumpto rt_dispatch rt_svc rt_brk rt_udf rt_wfe rt_ticks rt_frame_vblanks rt_frame_ratio '
+           'rt_fixed_frame_rate rt_frame_step_rate rt_sync_interval rt_lp_filter rt_setjmp_slot rt_hle_check fnprof_hit '
            'simd_d2s_slow@@16 simd_fix_d@@40 simd_fix_s@@40 simd_fromint_slow_d@@40 simd_fromint_slow_s@@40 simd_fzop_d@@40 '
            'simd_fzop_s@@40 simd_nan1_d@@16 simd_nan1_s@@16 simd_nan2_d@@24 simd_nan2_s@@24 simd_vfzop_s@@64 simd_vfzop_d@@64 '
            'simd_vslow_s@@64 simd_vslow_d@@64 memcpy memmove memset memcmp strlen __chkstk __C_specific_handler _setjmp').split()
@@ -42,7 +43,7 @@ def tool(name):
 def compile_all(jobs, progress):
     """jobs: (size, [commands]) - the largest first, or they end alone."""
     jobs.sort(key=lambda j: -j[0])
-    total, done = sum(j[0] for j in jobs), 0
+    total, done = sum(j[0] for j in jobs) or 1, 0
 
     def one(job):
         for cmd in job[1]:
@@ -69,8 +70,7 @@ def library(title, progress=lambda done: None):
     build.gen(title)
     progress(0.1)
     obj = os.path.join(g['out'], 'obj')
-    shutil.rmtree(obj, ignore_errors=True)
-    os.makedirs(obj)
+    os.makedirs(obj, exist_ok=True)  # (still there: a try that stopped, whose objects are good)
     mods = sorted(((m['name'], int(m['base'])) for m in g['modules']), key=lambda m: m[1])
     clang = tool('clang')
     include = ['-nostdlibinc', '-I', os.path.join(CPU_IR, 'include'), '-I', config.RT64]
@@ -79,7 +79,8 @@ def library(title, progress=lambda done: None):
 
     def add(src, name, commands):
         objects.append(os.path.join(obj, name + '.o'))
-        jobs.append((os.path.getsize(src), [[*cmd, '-o', out] for cmd, out in commands(objects[-1])]))
+        if not (os.path.exists(objects[-1]) and os.path.getmtime(objects[-1]) > os.path.getmtime(src)):
+            jobs.append((os.path.getsize(src), [[*cmd, '-o', out] for cmd, out in commands(objects[-1])]))
     add(os.path.join(CPU_IR, 'game.c'), 'game', lambda o: [([*c, '-O2', os.path.join(CPU_IR, 'game.c')], o)])
     for name, _ in mods:
         folder = os.path.join(g['gen'], name)
