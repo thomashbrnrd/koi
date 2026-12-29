@@ -1664,6 +1664,15 @@ static void linear_target_from_storage(NvnTexture *t, TexBackend *b) {
         upload_texture(t, b);
         return;
     }
+    // Memory only the GPU sees: nothing to read, but cleared on the console. Mario Kart 8 Deluxe draws 2 of the 5 levels of its
+    // light cubes and shades with a little of the third: recycled VRAM there turned walls bright blue.
+    if (t->addr && t->pool && ((t->pool->flags & 1) || !(t->pool->flags & 6)) && b->image && !b->unbacked && b->samples <= 1 &&
+        b->levels > 1 && b->aspect == VK_IMAGE_ASPECT_COLOR_BIT && t->layout.fmt && t->layout.fmt->bw == 1) {
+        VkClearColorValue zero = {0};
+        VkImageSubresourceRange all = {VK_IMAGE_ASPECT_COLOR_BIT, 0, VK_REMAINING_MIP_LEVELS, 0, VK_REMAINING_ARRAY_LAYERS};
+        vkCmdClearColorImage(vk_upload_cmd(), b->image, VK_IMAGE_LAYOUT_GENERAL, &zero, 1, &all);
+        return;
+    }
     static int off = -1;  // NX_NO_RT_FROM_STORAGE=1: block-linear targets start from a fresh image, as before
     if (off < 0) off = getenv("NX_NO_RT_FROM_STORAGE") != NULL;
     if (off || !t->addr || (t->pool && ((t->pool->flags & 1) || !(t->pool->flags & 6))) || b->scalable || b->samples > 1 ||
