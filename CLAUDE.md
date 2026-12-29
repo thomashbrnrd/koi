@@ -12,7 +12,7 @@
 ## Règles non négociables
 - **Aucun contenu de jeu dans le dépôt** : ni jeu, ni clé, ni pochette. `app/covers.txt` ne contient que des adresses. Les clés ne sont jamais affichées.
 - Pas de marque ni de logo Nintendo dans l'interface. Exception : les pochettes des jeux du joueur.
-- **Site, README et notes de version : aucun nom de jeu ni pochette** ; dire « a racing game ». Les noms restent dans `ENGINE.md`.
+- **Site, README et notes de version : aucun nom de jeu ni pochette** ; dire « a racing game ». Les noms restent dans `ENGINE.md` et la page performance du site.
 - **Versions** : construites et publiées par GitHub Actions, jamais depuis un Mac. **Un push sur `main` qui contient un `feat`, un `fix` ou un `perf` publie une version** :
   ne pousser que ce qui est vérifié ; un essai se pousse sur une autre branche.
   Chaque version sort pour Mac, Windows et Linux, ou ne sort pas. Ne pas pousser de changement de `koi.yml` pendant une publication : GitHub la refuse.

@@ -171,7 +171,7 @@ Tried on 2026-12-29 on one PC: Ryzen 5 5600, 16 GB, GeForce RTX 4060, Windows 11
 | Mario Kart 8 Deluxe, a race | 60 fps, 6 ms of work a frame | 60 fps | one stop of 0.3 to 0.9 s when a race loads |
 | Zelda 1.9.0, a walk on the Great Plateau | 56 to 60 fps, 13 to 16 ms | 58 to 60 fps, 13 to 14.5 ms | stops of up to 0.3 s now and then |
 
-Time between two images over 49 s of play, once each, with every image timed ([the site](docs/performance.md) has the rest):
+With 0.8, time between two images over 49 s of play, once each, with every image timed ([the site](docs/performance.md) has the rest):
 
 | | Mean | P50 | P95 | P99 | Longest | Game's video memory |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -181,7 +181,18 @@ Time between two images over 49 s of play, once each, with every image timed ([t
 | Zelda, outdoors, 1080p | 59.2 fps | 16.6 ms | 20.6 ms | 27.4 ms | 49.8 ms | 0.9 GB |
 | Zelda, outdoors, 4K | 59.2 fps | 16.6 ms | 20.6 ms | 29.8 ms | 38.4 ms | 1.2 GB |
 
-Since then, Zelda's drawing thread, the one that sets the pace on a PC, went from 13.6 to 11.1 ms of work a frame (same walk, one 30 s run each). Three causes, all in `nvn/vulkan/exec.c`:
+With 0.12.2, 30 s, full screen (timed by Windows' own trace; Zelda in 4K twice, the run with the longest frame):
+
+| | Mean | P50 | P95 | P99 | Longest | CPU | Game's video memory |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Mario Kart, alone, 1080p | 60.0 fps | 16.7 ms | 17.3 ms | 17.6 ms | 20.5 ms | 64 % | 628 MB |
+| Mario Kart, alone, 4K | 60.0 fps | 16.7 ms | 17.2 ms | 17.5 ms | 18.4 ms | 69 % | 1,069 MB |
+| Zelda, outdoors, 1080p | 60.0 fps | 16.6 ms | 18.2 ms | 19.7 ms | 24.5 ms | 238 % | 724 MB |
+| Zelda, outdoors, 4K | 60.0 fps | 16.7 ms | 18.2 ms | 19.7 ms | 28.2 ms | 241 % | 1,165 MB |
+
+In 4K, Zelda keeps the card about 40 % busy: the processor sets the pace.
+
+Between the two, Zelda's drawing thread, the one that sets the pace on a PC, went from 13.6 to 11.1 ms of work a frame (same walk, one 30 s run each). Three causes, all in `nvn/vulkan/exec.c`:
 
 - **One 64 KB buffer copied whole 222 times a frame**, 14.6 of the 15.6 MB copied. The game changes 256 bytes of it between draws, and fills 431. The copy now stops after the last byte in use. A small update also threw away every copy draws were sharing; it now drops only those it touches, as the Mac side already did.
 - **350 passes a frame closed and opened again** because a draw reads what the one before it drew. A barrier inside the pass is enough where the driver has `VK_KHR_dynamic_rendering_local_read`: 180 passes instead of 500, and 15 % less work for the card. `NX_VK_NO_PASS_BARRIER=1` goes back.
