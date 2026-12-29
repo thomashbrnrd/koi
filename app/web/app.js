@@ -48,8 +48,8 @@ const game = id => games.find(g => g.id === id);
 const ready = g => g.prep === undefined;
 const progress = g => (queue.includes(g.id) && queue[0] !== g.id ? t('Waiting') : t('Installing {0}%', Math.floor(g.prep)));
 const problems = {
-  11: 'There is not enough space on your computer: it takes the size of the game, plus 3 GB.',
-  12: 'Koï does not run games on this system yet: only on a Mac for now.',
+  11: 'There is not enough space on your computer: it takes the size of the game, plus 8 GB.',
+  12: 'Koï does not run games on this system yet: only on a Mac or on Windows for now.',
 };
 
 // ---- Sons, faits sur place
@@ -111,7 +111,7 @@ const screens = {
       g.name,
       `<div class="split"><div class="art">${picture(g)}</div><div>${
         g.prep < 0
-          ? `<h3>${t(g.problem ? 'The installation stopped' : 'To install only once')}</h3><p class="lead">${t(g.problem ?? 'Koï adapts the game to your computer. It takes 5 to 10 minutes; you can play something else in the meantime.')}</p>
+          ? `<h3>${t(g.problem ? 'The installation stopped' : 'To install only once')}</h3><p class="lead">${t(g.problem ?? 'Koï adapts the game to your computer. It takes 5 to 15 minutes; you can play something else in the meantime.')}</p>
       <button class="main" data-k="p1" data-act="prepare">${t(g.problem ? 'Try again' : 'Install the game')}</button><button class="main alt" data-k="p2" data-act="back">${t('Later')}</button>`
           : `<h3>${t('Almost ready')}</h3><p class="lead">${t('Koï is adapting the game to your computer. This is done only once, and you can play something else in the meantime. Leave Koï open.')}</p>
       <p data-t="${g.id}">${progress(g)}</p><div class="progress"><i data-w="${g.id}" style="width:${g.prep}%"></i></div>

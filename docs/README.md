@@ -1,10 +1,10 @@
-# Koï: play your Switch games on your Mac
+# Koï: play your Switch games on your computer
 
 Koï brings the games you own together in a menu made for the TV and a controller. Choose one, install it once, and play it in the same window, alone or with up to four players.
 
-**[Download for Mac](https://github.com/thomashbrnrd/koi/releases/latest/download/Koi-Mac.dmg)** **[How to install](https://thomashbrnrd.github.io/koi/install.html)**
+**[Download for Mac](https://github.com/thomashbrnrd/koi/releases/latest/download/Koi-Mac.dmg)** **[Download for Windows](https://github.com/thomashbrnrd/koi/releases/latest/download/Koi-Windows.exe)** **[How to install](https://thomashbrnrd.github.io/koi/install.html)**
 
-*For Mac today: macOS 15 or later, on Apple silicon. On Windows and Linux, Koï opens and shows your games, but does not run them yet. No games included. Koï is at an early stage: one game is fully playable, [most others are not yet](#games). The menus are in English or French.*
+*For Mac (macOS 15 or later, on Apple silicon) and for Windows 10 or 11. On Linux, Koï opens and shows your games, but does not run them yet. No games included. Koï is at an early stage: one game is fully playable, [most others are not yet](#games). The menus are in English or French.*
 
 <picture><source srcset="images/koi-menu-dark.webp" media="(prefers-color-scheme: dark)"><img src="images/koi-menu.webp" alt="Koï's menu, with made-up games"></picture>
 
@@ -12,7 +12,7 @@ Koï brings the games you own together in a menu made for the TV and a controlle
 
 <table>
 <tr>
-<td width="50%" valign="top"><picture><source srcset="images/koi-install-dark.webp" media="(prefers-color-scheme: dark)"><img src="images/koi-install.webp" alt="A game being installed, with its progress" width="100%"></picture><br><b>Install, then play</b><br>Choose the folder with your games: their names and covers come by themselves. Each game is installed once, in 5 to 10 minutes.</td>
+<td width="50%" valign="top"><picture><source srcset="images/koi-install-dark.webp" media="(prefers-color-scheme: dark)"><img src="images/koi-install.webp" alt="A game being installed, with its progress" width="100%"></picture><br><b>Install, then play</b><br>Choose the folder with your games: their names and covers come by themselves. Each game is installed once, in 5 to 15 minutes.</td>
 <td width="50%" valign="top"><picture><source srcset="images/koi-pause-dark.webp" media="(prefers-color-scheme: dark)"><img src="images/koi-pause.webp" alt="The menu with a paused game, which can be resumed or closed" width="100%"></picture><br><b>Home button</b><br>Press Home on the controller to pause the game and come back to Koï, then resume or close it.</td>
 </tr>
 <tr>
@@ -26,21 +26,21 @@ Koï brings the games you own together in a menu made for the TV and a controlle
 Few games work today:
 
 - **One is fully playable:** a racing game, alone or with up to four players on a split screen.
-- **One is on its way:** a large adventure game runs from its opening to the outdoors, close to 60 frames per second on an M4. The rest has not been tried.
+- **One is on its way:** a large adventure game runs from its opening to the outdoors, close to 60 frames per second on an M4 or on a PC with a GeForce RTX 4060. The rest has not been tried.
 - **The others** mostly stop before you can play, and 32-bit games do not start.
 
 Not supported yet in any game: add-on content and motion controls.
 
 ## Before you start
 
-- **Computer**<br>A Mac with Apple silicon (M1 or later) and macOS 15 or later. There is nothing else to install.
+- **Computer**<br>A Mac with Apple silicon (M1 or later) and macOS 15 or later. Or a PC with Windows 10 or 11, a processor from 2015 or later (with AVX2) and a graphics card with an up-to-date driver: so far, only one PC has been tried, with an RTX 4060. There is nothing else to install.
 - **Games**<br>Your own copies, as .nsp files, with their updates. The .xci and .nsz formats are not read yet.
 - **Keys**<br>The `prod.keys` file of your own console. Koï does not provide it.
-- **Privacy**<br>Your games are read on your Mac and never leave it. Koï only downloads their covers, from Nintendo's servers.
+- **Privacy**<br>Your games are read on your computer and never leave it. Koï only downloads their covers, from Nintendo's servers.
 
 ## Performance
 
-Koï is not an emulator: a Switch game is ARM code, which an Apple silicon Mac can run directly. Koï prepares that code when you install the game, translates its graphics for Metal, and replaces the console's system.
+Koï is not an emulator: a Switch game is ARM code, which an Apple silicon Mac can run directly. For a PC, Koï translates that code once, when you install the game, into a program made for its processor. It also translates the game's graphics, for Metal or Vulkan, and replaces the console's system.
 
 | The racing game | Koï | Ryujinx 1.4.0 |
 | :-- | --: | --: |
@@ -48,11 +48,11 @@ Koï is not an emulator: a Switch game is ARM code, which an Apple silicon Mac c
 | Processor (one core = 100%) | 52% | 132% |
 | Memory | 2.7 GB | 7.9 GB |
 
-*The title screen's demo race, on the same Mac. One run each, on a random circuit: an order of magnitude, not a benchmark. In 4K, a race runs at 35 to 45 frames per second on an M4. [All measurements and known defects](https://github.com/thomashbrnrd/koi/blob/main/ENGINE.md)*
+*The title screen's demo race, on the same Mac. One run each, on a random circuit: an order of magnitude, not a benchmark. In 4K, a race runs at 35 to 45 frames per second on an M4, and at 60 on a PC with a Ryzen 5 5600 and an RTX 4060. [All measurements and known defects](https://github.com/thomashbrnrd/koi/blob/main/ENGINE.md)*
 
 ## What comes next
 
-More games, add-on content, motion controls, the .xci and .nsz formats, and running games on Windows and Linux.
+More games, add-on content, motion controls, the .xci and .nsz formats, and running games on Linux.
 
 ## About the project
 
@@ -76,7 +76,7 @@ The menu alone, `app/web/index.html`, also opens in a browser, with made-up game
 
 1. Turn on the check of commit messages: `git config core.hooksPath tools/hooks`.
 2. Lay out the code with `app/check.sh --fix` (it needs Node.js).
-3. Write [conventional commits](https://www.conventionalcommits.org) in French, with their [gitmoji](https://gitmoji.dev). On `main`, a `feat`, a `fix` or a `perf` publishes a new version, and its text becomes the release note: write what a player will notice.
+3. Write [conventional commits](https://www.conventionalcommits.org) in English, with their [gitmoji](https://gitmoji.dev). On `main`, a `feat`, a `fix` or a `perf` publishes a new version, and its text becomes the release note: write what a player will notice.
 
 Nothing from a game may enter the repository: no game, key or cover.
 

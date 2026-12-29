@@ -16,20 +16,26 @@ You need a Mac with Apple silicon (M1 or later) and macOS 15 or later.
 1. Download [Koï for Mac](https://github.com/{{ site.repository }}/releases/latest/download/Koi-Mac.dmg), open it, and drag Koï into Applications.
 2. Open Koï. The first time, macOS blocks it, because Koï is not signed with an Apple developer account. Go to System Settings > Privacy & Security, scroll down, and click "Open Anyway" next to Koï.
 3. Choose "Add games", then the folder with your games. The covers come by themselves.
-4. Choose a game, then "Install the game". It takes 5 to 10 minutes, once per game. Then choose "Play".
+4. Choose a game, then "Install the game". It takes 5 to 15 minutes, once per game. Then choose "Play".
 
 Installing a game needs free space: about twice the size of the game, plus 5 GB.
 
-## On Windows or Linux
+## On Windows
+
+You need Windows 10 or 11, a processor from 2015 or later (with AVX2), and a graphics card with an up-to-date driver. This version is young: only one PC has been tried, with a GeForce RTX 4060.
+
+1. Download [Koï for Windows](https://github.com/{{ site.repository }}/releases/latest/download/Koi-Windows.exe) and open it. Windows warns you, because Koï is not signed: choose "More info", then "Run anyway".
+2. Then do as on a Mac, from step 3. Installing a game takes about twice its size, plus 8 GB.
+
+## On Linux
 
 **Games do not run there yet.** Koï opens, finds your games and shows their covers. It is an early version, for those who want to follow along.
 
-- **Windows 10 or 11:** download [Koï for Windows](https://github.com/{{ site.repository }}/releases/latest/download/Koi-Windows.exe) and open it. Windows warns you, because Koï is not signed: choose "More info", then "Run anyway".
-- **Linux, 64-bit PC:** download [Koï for Linux](https://github.com/{{ site.repository }}/releases/latest/download/Koi-Linux.flatpak) and open it with your software store, or run `flatpak install Koi-Linux.flatpak`.
+On a 64-bit PC, download [Koï for Linux](https://github.com/{{ site.repository }}/releases/latest/download/Koi-Linux.flatpak) and open it with your software store, or run `flatpak install Koi-Linux.flatpak`.
 
 ## Your controller
 
-Plug in your controller, or pair it in the Bluetooth settings of your Mac. The bottom of the menu shows the controllers connected, up to four.
+Plug in your controller, or pair it in the Bluetooth settings of your computer. The bottom of the menu shows the controllers connected, up to four.
 
 - **Who plays:** when a game asks, each player presses L and R together. The first one is player 1.
 - **Pause:** the Home button brings you back to Koï, and the game waits. From there, A resumes it and X closes it. Save in the game before you close it.
@@ -50,6 +56,6 @@ Plug in your controller, or pair it in the Bluetooth settings of your Mac. The b
 
 ## Uninstall
 
-Quit Koï and move it to the Trash, then do the same with the folder `Library/Application Support/Koi` of your account. That folder holds the installed games **and your saves**. Your own game files are not touched.
+On a Mac, quit Koï and move it to the Trash, then do the same with the folder `Library/Application Support/Koi` of your account. On Windows, uninstall Koï in the settings, then delete the folder `%LOCALAPPDATA%\Koi`. That folder holds the installed games **and your saves**. Your own game files are not touched.
 
 Something wrong? [Open an issue](https://github.com/{{ site.repository }}/issues).

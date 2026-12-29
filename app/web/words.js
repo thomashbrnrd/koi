@@ -82,8 +82,8 @@ const words = {
     // Installing
     'The installation stopped': 'L’installation s’est arrêtée',
     'To install only once': 'À installer une seule fois',
-    'Koï adapts the game to your computer. It takes 5 to 10 minutes; you can play something else in the meantime.':
-      'Koï adapte le jeu à ton ordinateur. Compte de 5 à 10 minutes ; tu peux jouer à autre chose pendant ce temps.',
+    'Koï adapts the game to your computer. It takes 5 to 15 minutes; you can play something else in the meantime.':
+      'Koï adapte le jeu à ton ordinateur. Compte de 5 à 15 minutes ; tu peux jouer à autre chose pendant ce temps.',
     'Try again': 'Réessayer',
     'Install the game': 'Installer le jeu',
     Later: 'Plus tard',
@@ -91,10 +91,10 @@ const words = {
     'Koï is adapting the game to your computer. This is done only once, and you can play something else in the meantime. Leave Koï open.':
       'Koï adapte le jeu à ton ordinateur. C’est à faire une seule fois, et tu peux jouer à autre chose pendant ce temps. Laisse Koï ouvert.',
     'Back to my games': 'Revenir à mes jeux',
-    'Koï does not run games on this system yet: only on a Mac for now.':
-      'Koï ne lance pas encore les jeux sur ce système : seulement sur Mac pour le moment.',
-    'There is not enough space on your computer: it takes the size of the game, plus 3 GB.':
-      'Il n’y a pas assez de place sur ton ordinateur : il faut la taille du jeu, plus 3 Go.',
+    'Koï does not run games on this system yet: only on a Mac or on Windows for now.':
+      'Koï ne lance pas encore les jeux sur ce système : seulement sur Mac ou sur Windows pour le moment.',
+    'There is not enough space on your computer: it takes the size of the game, plus 8 GB.':
+      'Il n’y a pas assez de place sur ton ordinateur : il faut la taille du jeu, plus 8 Go.',
     'Koï could not install this game.': 'Koï n’a pas réussi à installer ce jeu.',
 
     // Adding games

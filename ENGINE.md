@@ -2,13 +2,13 @@
 
 Where Koï's own engine stands. It is in [`engine/`](engine/README.md), and inside the app since the version after 0.2.0, which used seedds/nxnative.
 
-*Last updated: 2026-12-28.*
+*Last updated: 2026-12-29.*
 
 ## Direction
 
 Decided on 2026-12-28: the player never needs Xcode. Mario Kart comes first, with up to four players.
 
-Koï moves to an engine of its own, built in, for the Mac first and Windows soon after. It is native code only: no emulator.
+Koï moves to an engine of its own, built in, for the Mac first, then Windows. It is native code only: no emulator.
 
 Two different projects are called nxnative:
 
@@ -161,22 +161,26 @@ Defects found:
 
 ## Windows
 
-Tried on 2026-12-28, on GitHub's Windows machines (`windows` branch, `.github/workflows/windows.yml`), with Clang 20 and the libraries of `engine/vcpkg.json`:
+Tried on 2026-12-29 on one PC: Ryzen 5 5600, 16 GB, GeForce RTX 4060, Windows 11.
 
-- **Builds**: the runtime for translated games, its Vulkan graphics and the shader translator, without a change to their code.
-- **Starts**: `koi_engine.exe` reserves the game's memory and starts its kernel, then stops, as no game is in it (`tools/no_game.c`).
-- **Not tried**: a game, a picture, sound, a controller. These machines have no graphics card, and no game may go there: it takes a real PC.
+| | 1080p | 4K | First visit |
+| --- | --- | --- | --- |
+| Mario Kart 8 Deluxe, a race | 60 fps, 6.5 ms of work a frame | 60 fps | one stop of 0.5 s when a race loads |
+| Zelda 1.9.0, a walk on the Great Plateau | 51 to 60 fps, 13 to 16 ms | 57 to 60 fps, 14 ms (seen before) | stops of up to 0.3 s now and then |
 
-What is left, in order:
+How it works:
 
-1. **Translating a game on the player's PC.** A PC cannot run the game's ARM64 code: it is translated to LLVM's language, then compiled. The translator is in `koi-engine` (`nxgen.py` and what it uses), and Clang has to be shipped. Today it makes one program per game; one library per game, loaded by the same engine, would suit Koï better.
-2. **Preparing the effects** for Vulkan rather than Metal.
-3. **Koï's window** (`app/shell_win`), and `prepare.sh` for Windows.
+- **The game's code** cannot run on a PC as it is: `pipeline/ir.py` translates it to LLVM's language and compiles it, with the clang that comes with Koï, into one library per game, `game.dll`. `koi_engine.exe` is the same for every game. About 10 minutes on this PC, and up to 7 GB while it lasts; a try that stopped resumes where it was.
+- **Code only reached through a pointer** can escape the translator. A run writes what it missed in `missing_entries.txt`; what is known goes in `games/<title>/entries.txt`.
+- **The picture**: the engine draws in textures shared with Koï (`hub/nxhost.h`), which shows them under its page (`app/shell_win.cpp`).
+- **The effects** are built by the graphics driver, which takes time. The list of those a game needs, noted by playing on the Mac (`mtl_pipelines.bin`), is built as the game starts: 2,353 in 6 s for Mario Kart, during its title screen. Before, its first race started with 5 seconds at 3 fps.
 
 Its linker: vcpkg's libvpx only goes through Microsoft's, not LLVM's.
+
+Not tried: a real controller, sound by ear, more than one player, an AMD or Intel graphics card, unpacking a game's .nsp on Windows (the files came unpacked from the Mac).
 
 ## Next steps
 
 1. Fix the sound and controller defects, then compare again with seedds/nxnative on mains power.
-2. More games: GRID's name screen, Zelda from Koï, 32-bit games.
-3. Windows.
+2. More games: GRID's name screen, 32-bit games.
+3. Linux: the same translated code, and Koï's window there.

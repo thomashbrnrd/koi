@@ -1,6 +1,6 @@
 # Koï's engine
 
-Runs a Switch game's own ARM64 code directly, and draws with Metal. It is a program of its own, `koi_engine`, that Koï starts; `nx.py install` prepares a game for it. What works and what does not: [ENGINE.md](../ENGINE.md).
+Runs a Switch game's own ARM64 code directly and draws with Metal on a Mac; on Windows, runs it translated for the PC's processor and draws with Vulkan. It is a program of its own, `koi_engine`, that Koï starts; `nx.py install` prepares a game for it. What works and what does not: [ENGINE.md](../ENGINE.md).
 
 It comes from [stonejing/nxnative](https://github.com/stonejing/nxnative), cut down to what Koï uses and changed since; [where its parts come from](docs/PROVENANCE.md).
 
@@ -10,6 +10,8 @@ It comes from [stonejing/nxnative](https://github.com/stonejing/nxnative), cut d
 micromamba create -y -p engine/build/env -f engine/environment.yml
 app/build.sh   # calls engine/build.sh
 ```
+
+On Windows, `build.ps1` does the same; `app/release_windows.ps1` calls it.
 
 ## Licences
 
