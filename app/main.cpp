@@ -173,6 +173,8 @@ static void heard(const std::string& line) {
     shell::script("koi.seats(" + quoted(line) + ")");
   } else if (line == "seated") {
     shell::script("koi.seated()");
+  } else if (line.starts_with("fps ")) {
+    shell::script("koi.fps(" + std::to_string(atoi(line.c_str() + 4)) + ")");
   }
 }
 
@@ -203,9 +205,13 @@ static std::array<int, 3> numbers(const std::string& version) {
 }
 
 // KOI_PRETEND=0.0.1 is an older one, to try an update. One built by hand has no version, and is left alone.
-static void look_for_update() {
+static std::string own_version() {
   const char* pretend = getenv("KOI_PRETEND");
-  const std::string mine = pretend ? pretend : load(shell::resources() + "/version").value_or("");
+  return pretend ? pretend : load(shell::resources() + "/version").value_or("");
+}
+
+static void look_for_update() {
+  const std::string mine = own_version();
   if (mine.empty()) return;
   std::thread([mine] {
     const std::string before = "/releases/tag/v";  // the latest comes first; the time, for a fresh answer
@@ -265,7 +271,7 @@ static void message(const std::string& text) {
   const std::string name = text.substr(0, space), rest = space == std::string::npos ? "" : text.substr(space + 1);
   const fs::path kept = fs::path(shell::data()) / "state.json";
   if (name == "ready") {
-    shell::script("koi.start(" + quoted(load(kept).value_or("")) + ")");
+    shell::script("koi.start(" + quoted(load(kept).value_or("")) + "," + quoted(own_version()) + ")");
     tell_pads();
     std::error_code error;
     fs::remove_all(fs::path(shell::data()) / "update", error);  // the one that has just been put in place

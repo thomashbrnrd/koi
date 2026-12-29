@@ -2,11 +2,11 @@
 
 const words = {
   fr: {
-    // Settings: the first four names are also those that versions up to 0.4 kept
+    // Settings: the first three names are also those that versions up to 0.4 kept
     Appearance: 'Apparence',
     'Menu sounds': 'Sons du menu',
     'Confirm button': 'Bouton de validation',
-    'Game resolution': 'Définition des jeux',
+    'Game resolution': 'Résolution',
     Language: 'Langue',
     Automatic: 'Automatique',
     Light: 'Claire',
@@ -15,13 +15,11 @@ const words = {
     Off: 'Coupés',
     'The one marked A': 'Celui marqué A',
     'The bottom one': 'Celui du bas',
-    '1080p, smoother': '1080p, plus fluide',
-    '1440p, balanced': '1440p, entre les deux',
-    'Same as the screen, sharper': 'Comme l’écran, plus nette',
     'Same as the system': 'Celle du système',
+    'Show FPS': 'Afficher les FPS',
     'Full screen': 'Plein écran',
-    Yes: 'Activé',
-    No: 'Coupé',
+    Yes: 'Oui',
+    No: 'Non',
     'Game folder': 'Dossier de jeux',
 
     // Home

@@ -304,7 +304,23 @@ static int listen_koi(void *unused) {
     SDL_PushEvent(&quit);
     return 0;
 }
-void front_listen(void) { SDL_DetachThread(SDL_CreateThread(listen_koi, "koi", NULL)); }
+// To Koï, on stdout: "fps <n>", each second
+static int tell_fps(void *unused) {
+    (void)unused;
+    extern uint64_t renderer_present_count(void);
+    for (uint64_t frames = renderer_present_count(), at = SDL_GetTicksNS();;) {
+        SDL_Delay(1000);
+        uint64_t now = SDL_GetTicksNS(), n = renderer_present_count();
+        printf("fps %.0f\n", (double)(n - frames) * 1e9 / (double)(now - at));
+        fflush(stdout);
+        frames = n, at = now;
+    }
+    return 0;
+}
+void front_listen(void) {
+    SDL_DetachThread(SDL_CreateThread(listen_koi, "koi", NULL));
+    SDL_DetachThread(SDL_CreateThread(tell_fps, "fps", NULL));
+}
 void front_koi_size(int *w, int *h) {
     uint64_t v = koi_size;
     *w = v >> 32, *h = (int)v;

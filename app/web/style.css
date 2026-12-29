@@ -408,6 +408,9 @@ nav button.on,
   border-bottom: 1px solid var(--line);
   border-radius: 0.4rem;
 }
+.line + .lead {
+  padding: 1.5rem 1.6rem 0;
+}
 .line em {
   font-style: normal;
   color: var(--red);
@@ -555,6 +558,18 @@ nav button.on,
   border-radius: 9rem;
   opacity: 0;
   transition: opacity 0.3s;
+}
+#fps {
+  position: absolute;
+  top: 2rem;
+  right: 2rem;
+  background: #10262cb0;
+  padding: 0.4rem 1.2rem;
+  border-radius: 9rem;
+  font-variant-numeric: tabular-nums;
+}
+#fps:empty {
+  display: none;
 }
 #play.awake button {
   opacity: 1;

@@ -18,8 +18,9 @@ const settings = [
   { name: 'Appearance', values: ['Automatic', 'Light', 'Dark'], at: 0 },
   { name: 'Menu sounds', values: ['On', 'Off'], at: 0 },
   { name: 'Confirm button', values: ['The one marked A', 'The bottom one'], at: 0 },
-  { name: 'Game resolution', values: ['1080p, smoother', '1440p, balanced', 'Same as the screen, sharper'], at: 0 },
+  { name: 'Game resolution', values: ['1080p', '1440p', '4K'], at: 0 },
   { name: 'Language', values: ['Same as the system', 'English', 'Français'], at: 0 },
+  { name: 'Show FPS', values: ['No', 'Yes'], at: 0 },
 ];
 let lang = 'en';
 let running = null,
@@ -42,6 +43,7 @@ let folders = [],
   seats = { min: 1, max: 4, names: [] },
   next = null,
   opening = false,
+  version = '',
   latest = null;
 const playing = () => !$('#play').hidden;
 const game = id => games.find(g => g.id === id);
@@ -169,7 +171,7 @@ const screens = {
   },
   settings: () => [
     t('Settings'),
-    `<div class="list">${settings.map((s, i) => `<button class="line" data-k="s-${i}" data-act="set" data-i="${i}">${t(s.name)}<em>${t(s.values[s.at])}</em></button>`).join('')}<button class="line" data-k="s-full" data-act="full">${t('Full screen')}<em>${t(full ? 'Yes' : 'No')}</em></button>${folders.map((f, i) => `<button class="line" data-k="f-${i}" data-act="forget" data-i="${i}">${t('Game folder')}<em>${esc(f)}</em></button>`).join('')}</div>`,
+    `<div class="list">${settings.map((s, i) => `<button class="line" data-k="s-${i}" data-act="set" data-i="${i}">${t(s.name)}<em>${t(s.values[s.at])}</em></button>`).join('')}<button class="line" data-k="s-full" data-act="full">${t('Full screen')}<em>${t(full ? 'Yes' : 'No')}</em></button>${folders.map((f, i) => `<button class="line" data-k="f-${i}" data-act="forget" data-i="${i}">${t('Game folder')}<em>${esc(f)}</em></button>`).join('')}${version && `<p class="lead">${t('Version {0}', version)}</p>`}</div>`,
     [],
   ],
   update: () => [
@@ -320,7 +322,7 @@ function launch() {
 // Le jeu à l'écran : dans l'app, son image est sous la page, qui devient transparente
 function enter() {
   if (!app) $('#play').innerHTML = picture(game(running), 'xMidYMid slice');
-  $('#play').innerHTML += `<button data-act="menu">${icon('home')}Menu</button>`;
+  $('#play').innerHTML += `<button data-act="menu">${icon('home')}Menu</button><p id="fps"></p>`;
   $('#play').hidden = false;
   $('#play').className = app ? '' : 'in';
   document.body.classList.toggle('game', !!app);
@@ -482,8 +484,8 @@ function speak() {
   draw();
 }
 
-// 1: the console's 1080 lines; 13: 1440; 0: the window's, so 4K on a 4K screen
-const define = () => running && tell('res', [1, 13, 0][settings[3].at]);
+// The engine's RES_*: once the console's 1080 lines, 1440, twice
+const define = () => running && tell('res', [1, 13, 2][settings[3].at]);
 
 // ---- L'app : ce qu'elle garde, et ses réponses
 function save() {
@@ -495,7 +497,8 @@ function state(g) {
   g.prep = built.includes(g.id) ? undefined : (g.prep ?? -1);
 }
 window.koi = {
-  start(kept) {
+  start(kept, own) {
+    version = own;
     try {
       ({ folders = [], hidden = [], order = [], full = false } = JSON.parse(kept));
       for (const s of settings) s.at = JSON.parse(kept).settings?.[s.name] ?? JSON.parse(kept).settings?.[words.fr[s.name]] ?? 0;
@@ -581,6 +584,9 @@ window.koi = {
     layer = null;
     back = [];
     enter();
+  },
+  fps(n) {
+    if (playing()) $('#fps').textContent = settings[5].at ? `${n} FPS` : '';
   },
   menu: () => playing() && leave(),
   ended() {
