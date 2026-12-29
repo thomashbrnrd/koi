@@ -1,11 +1,23 @@
 // Software keyboard (naming the protagonist, ...). On the Switch nn::swkbd::ShowKeyboard launches the keyboard
-// library applet, which isn't there; this answers at once with the game's own initial text (its default name), or
-// NX_SWKBD_TEXT=<UTF-8 text> when set. (LAS's runtime/hle/swkbd.c asks through its overlay; runtime64 has none.)
+// library applet, which isn't there; this answers at once with NX_SWKBD_TEXT=<UTF-8 text> when set, else the game's
+// own initial text (its default name), else "Koï": given an empty name, a game may ask again forever.
+// (LAS's runtime/hle/swkbd.c asks through its overlay; runtime64 has none.)
 #include <stddef.h>
 #include "../rt64.h"
 
+static void utf8_to_16(uint16_t *out, size_t n, const char *s) {  // (BMP; n counts the final 0)
+    for (const uint8_t *p = (const uint8_t *)s; *p && n > 1; n--) {
+        uint32_t ch = *p++;
+        int more = ch >= 0xE0 ? 2 : ch >= 0xC0 ? 1 : 0;
+        if (more) ch &= more == 2 ? 0x0F : 0x1F;
+        while (more-- && *p) ch = ch << 6 | (*p++ & 0x3F);
+        *out++ = (uint16_t)ch;
+    }
+    *out = 0;
+}
+
 // nn::swkbd::ShowKeyboard(nn::swkbd::String *out, const nn::swkbd::ShowKeyboardArg &arg) -> nn::Result
-// String = {void *ptr; size_t bufSize}; the answer is UTF-8.
+// String = {void *ptr; size_t bufSize}; the answer is UTF-16, or UTF-8 when the byte at +0x3bd is set.
 // ShowKeyboardArg (as LAS probed it, same SDK generation): +0x3ac text max length, +0x3c0 / +0x3c4 initial text
 // offset / length (UTF-16) in the work buffer at +0x4d0.
 HLE_FUNC("_ZN2nn5swkbd12ShowKeyboardEPNS0_6StringERKNS0_15ShowKeyboardArgE", swkbd_show) {
@@ -25,11 +37,12 @@ HLE_FUNC("_ZN2nn5swkbd12ShowKeyboardEPNS0_6StringERKNS0_15ShowKeyboardArgE", swk
     }
     initial[k] = 0;
     const char *text = ENV("NX_SWKBD_TEXT");
-    if (!text || !*text) text = initial;
-    LOG("[swkbd] text entry (max %d, initial \"%s\"): \"%s\"\n", max_len, initial, text);
+    if (!text || !*text) text = *initial ? initial : "Koï";
+    LOG("[swkbd] text entry (max %d, initial \"%s\", UTF-%d): \"%s\"\n", max_len, initial, LD8(arg + 0x3bd) ? 8 : 16, text);
     if (ptr && size) {
         memset(G2H(ptr), 0, size);
-        snprintf((char *)G2H(ptr), size, "%s", text);
+        if (LD8(arg + 0x3bd)) snprintf((char *)G2H(ptr), size, "%s", text);
+        else utf8_to_16((uint16_t *)G2H(ptr), size / 2, text);
     }
     c->x[0] = 0;
 }
@@ -66,11 +79,13 @@ INLINE("4Calc", "Ev", ikb_calc) {  // -> its state: 2 appears, 3 shown, 4 disapp
     int step = ikb.step;
     if (step) ikb.step--;
     if (step == 100) {
-        if (!LD16(ikb.text)) {  // (nothing given: a name of ours, or NX_SWKBD_TEXT's ASCII; told as typed - text, length at +0x3f8)
+        if (!LD16(ikb.text)) {  // (nothing given: a name of ours, or NX_SWKBD_TEXT's; told as typed - text, length at +0x3f8)
             const char *t = ENV("NX_SWKBD_TEXT");
             uint32_t n = 0;
             ikb_call(c, ikb.changed, ikb.text);
-            for (t = t && *t ? t : "Koi"; t[n] && n < 16; n++) *(uint16_t *)G2H(ikb.text + 2 * n) = (uint8_t)t[n];
+            uint16_t *out = (uint16_t *)G2H(ikb.text);
+            utf8_to_16(out, 17, t && *t ? t : "Koï");
+            while (out[n]) n++;
             ST32(ikb.text + 0x3ec, n);
             ST32(ikb.text + 0x3f8, n);
             ikb_call(c, ikb.changed, ikb.text);

@@ -31,6 +31,7 @@ On the same Mac, with the new engine. Sound and controller: see [below](#sound-a
 | [Mario Kart 8 Deluxe](engine/games/mk8d/NOTES.md) | Playable: a whole race, its results and the start of the next one, 60 fps for most of it | Slower views on battery (44 fps at worst); one kart drawn black once |
 | [Zelda: Breath of the Wild 1.9.0](engine/games/botw/NOTES.md) | In French, from the opening to the Great Plateau, outdoors: 60 fps at 1080p on a walk (18 to 23 ms at worst, two frames near 50), at the right speed | a slight crackle; no motion control |
 | GRID Autosport | Intro movies and menus at about 60 fps, right colours; 18 two-minute sessions without a crash | Stuck on the name screen, so no race yet |
+| Pokémon Sword 1.3.2 | In French, from the opening to the first talk at home: nearly 4 minutes without a crash, right colours, mostly 30 fps (the game's own rate); the first scenes stop for 1 and 3 s as they load | Saving not seen yet: the game had not tried to; walking and battles not tried; effects met for the first time are missing for a moment |
 | New Super Mario Bros. U Deluxe | Does not start: 32-bit game | Needs 32-bit support |
 | Fire Emblem Engage | Cannot be tried: our file holds only the update, not the game | The base game |
 
@@ -125,7 +126,7 @@ Defects found:
 - **Intro movies**: the picture layout was not filled in for one form of the call, and the end marker was decoded as a picture.
 - **GRID crashed in its intro movies** (about one two-minute session in four): two mistakes in the game's own movie code, harmless with the console's timing. A sound buffer was too small for what was written into it, and a stream was read before its queue existed. Both are corrected in the game's code as it is prepared (`WORDS` in `games/grid/patches.py`; the translated build has only the first one).
 - **Fences inside command lists were never signaled**: the wrong field of the record was read, on Metal and on Vulkan. Mario Kart stayed on its title screen when frames overlapped. The bug is in stonejing/nxnative too.
-- **On-screen keyboard inside a game**: a simple version accepts the suggested name, or "Koi" when there is none.
+- **On-screen keyboard**: a simple version accepts the suggested name, or "Koï" when there is none. Pokémon Sword asked again forever when given an empty name, and showed "?i" when given UTF-8: the answer is UTF-16 unless the game asks for UTF-8.
 
 ## Open problems
 
