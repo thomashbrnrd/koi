@@ -1006,6 +1006,14 @@ void rt_svc(Cpu *c, uint32_t imm, uint64_t pc) {
     KThread *t = t_cur;
     if (t) __atomic_add_fetch(&t->in_runtime, 1, __ATOMIC_SEQ_CST);  // (not preempted in the runtime)
     if (t && (t->run_core >= 0 || t->core_lost) && core_sched()) {
+        // (a yield - SleepThread <= 0 - is for equals, as on Horizon: when only lower priorities wait, the thread goes on.
+        // Zelda's PlacementMgr yields up to 1,900 times a frame: each one woke a lower thread, only to stop it again)
+        if (imm == 0x0B && (int64_t)c->x[0] <= 0 && t->run_core >= 0 &&
+            __atomic_load_n(&g_preempt_wanted[t->run_core], __ATOMIC_RELAXED) > t->prio) {
+            os_yield();
+            __atomic_sub_fetch(&t->in_runtime, 1, __ATOMIC_SEQ_CST);
+            return;
+        }
         if (svc_may_block(imm)) {  // (the core's other threads run meanwhile; a yield (SleepThread <= 0) queues it
             core_leave(t);         //  behind its equals: core_leave hands the core to a waiter first)
             t->core_lost = false;
