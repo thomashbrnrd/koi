@@ -4,8 +4,10 @@
 
 ## Objectif
 - Jouer à ses jeux Switch sur la télé, à la manette, sans mot technique : le plus simple possible pour un débutant.
-- Koï est séparé de Mako, et a son propre moteur (`engine/`, embarqué dans l'app), qui installe et lance les jeux (`app/prepare.sh`) sans jamais avoir besoin de Xcode.
+- Koï est séparé de Mako, et a son propre moteur (`engine/`, embarqué dans l'app), qui installe et lance les jeux (`app/prepare.py`) sans jamais avoir besoin de Xcode.
 - L'état du moteur et ses défauts : `ENGINE.md` (en anglais), à tenir à jour.
+- **Tout documenter**, en restant humain, lisible et simple : le fonctionnement et son schéma dans `docs/how-it-works.md` et `docs/images/how-it-works.svg`
+  (mots de tous les jours, aucun nom de jeu), les détails et mesures dans `ENGINE.md`. Mettre à jour dans le même commit que le changement.
 
 ## Règles non négociables
 - **Aucun contenu de jeu dans le dépôt** : ni jeu, ni clé, ni pochette. `app/covers.txt` ne contient que des adresses. Les clés ne sont jamais affichées.

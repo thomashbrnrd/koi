@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 796" width="560" height="796">
+<style>
+text{font:15px "Avenir Next","Segoe UI",system-ui,sans-serif;fill:#53676c;text-anchor:middle}
+.t{font-weight:600;fill:#17282d}.h{font-size:18px;font-weight:600;fill:#17282d;text-anchor:start}.l{font-size:14px;text-anchor:start}
+.c{fill:#fff}.b{fill:#fff;stroke:#a9bdc0}.k{fill:#d9ecef;stroke:#1d6573}.e{fill:#f1f5f6;stroke:#d3dee0}.a{fill:none;stroke:#1d6573;stroke-width:2}.p{fill:#1d6573}
+@media(prefers-color-scheme:dark){text{fill:#a9bdc0}.t,.h{fill:#eef4f3}.c{fill:#14262c}.b{fill:#14262c;stroke:#53737d}.k{fill:#1d4651;stroke:#7cc8d3}.e{fill:#1a3037;stroke:#33505a}.a{stroke:#7cc8d3}.p{fill:#7cc8d3}}
+</style>
+<rect class="c" width="560" height="796"/>
+<text class="h" x="20" y="36">Installing, once per game</text>
+<rect class="b" x="120" y="54" width="320" height="44" rx="8"/>
+<text class="t" x="280" y="81">Your game and your keys</text>
+<path class="a" d="M145 98V123"/><path class="p" d="M139 121h12l-6 9z"/>
+<path class="a" d="M415 98V123"/><path class="p" d="M409 121h12l-6 9z"/>
+<rect class="b" x="20" y="130" width="250" height="84" rx="8"/>
+<text class="t" x="145" y="157">The game’s code</text>
+<text x="145" y="177">Mac: kept as it is</text>
+<text x="145" y="197">PC: translated for its processor</text>
+<rect class="b" x="290" y="130" width="250" height="84" rx="8"/>
+<text class="t" x="415" y="157">Its visual effects</text>
+<text x="415" y="177">translated for the</text>
+<text x="415" y="197">graphics card</text>
+<path class="a" d="M145 214V239"/><path class="p" d="M139 237h12l-6 9z"/>
+<path class="a" d="M415 214V239"/><path class="p" d="M409 237h12l-6 9z"/>
+<rect class="b" x="120" y="246" width="320" height="44" rx="8"/>
+<text class="t" x="280" y="273">The installed game</text>
+<text class="h" x="20" y="346">Playing</text>
+<rect class="k" x="120" y="364" width="320" height="64" rx="8"/>
+<text class="t" x="280" y="391">Koï, the app</text>
+<text x="280" y="411">menu, covers, settings</text>
+<path class="a" d="M280 428V457"/><path class="p" d="M274 455h12l-6 9z"/>
+<text class="l" x="294" y="451">starts, pauses, closes</text>
+<rect class="e" x="20" y="464" width="520" height="236" rx="12"/><text class="t" x="280" y="492">The engine, a separate program</text>
+<rect class="b" x="40" y="508" width="480" height="44" rx="8"/>
+<text class="t" x="280" y="535">The installed game, running</text>
+<path class="a" d="M155 552V577"/><path class="p" d="M149 575h12l-6 9z"/>
+<path class="a" d="M405 552V577"/><path class="p" d="M399 575h12l-6 9z"/>
+<rect class="b" x="40" y="584" width="230" height="96" rx="8"/>
+<text class="t" x="155" y="617">The console’s system</text>
+<text x="155" y="637">replaced by ours: files,</text>
+<text x="155" y="657">sound, controllers, saves</text>
+<rect class="b" x="290" y="584" width="230" height="96" rx="8"/>
+<text class="t" x="405" y="617">Drawing</text>
+<text x="405" y="637">Mac: Metal</text>
+<text x="405" y="657">PC: Vulkan</text>
+<path class="a" d="M405 700V725"/><path class="p" d="M399 723h12l-6 9z"/>
+<rect class="k" x="120" y="732" width="320" height="44" rx="8"/>
+<text class="t" x="280" y="759">Koï’s window, on your screen</text>
+</svg>

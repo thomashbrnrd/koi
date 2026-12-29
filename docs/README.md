@@ -40,7 +40,7 @@ Not supported yet in any game: add-on content and motion controls.
 
 ## Performance
 
-Koï is not an emulator: a Switch game is ARM code, which an Apple silicon Mac can run directly. For a PC, Koï translates that code once, when you install the game, into a program made for its processor. It also translates the game's graphics, for Metal or Vulkan, and replaces the console's system.
+Koï is not an emulator: a Switch game is ARM code, which an Apple silicon Mac can run directly. For a PC, Koï translates that code once, when you install the game, into a program made for its processor. It also translates the game's graphics, for Metal or Vulkan, and replaces the console's system. [How it works, in one diagram](https://thomashbrnrd.github.io/koi/how-it-works.html)
 
 | The racing game | Koï | Ryujinx 1.4.0 |
 | :-- | --: | --: |
