@@ -39,6 +39,7 @@ import sys
 VB_TOP = 30    # vertex stream s binds at buffer slot VB_TOP - s (s < 16)
 ZERO_SLOT = 14
 MAX_BUF = 14   # a stage's own buffers: slots 0 .. MAX_BUF - 1
+MAX_BUF_COMPUTE = 31  # (the runtime keeps no slot there: all of Metal's)
 NX_FC_DEPTH_M1, NX_FC_FLIP_Y, NX_FC_POINT_SIZE, NX_FC_ALPHA_OP, NX_FC_PAD = 0, 1, 2, 3, 16
 NX_ALPHA_SLOT = 15  # (a fragment stage's buffers end below ZERO_SLOT)
 ENTRY = {0: 'vs_main', 1: 'fs_main', 5: 'cs_main'}
@@ -73,7 +74,7 @@ def parse_entry(e):
     return h, recs
 
 
-def rebind(spv, recs):
+def rebind(spv, recs, max_buf=MAX_BUF):
     """SPIR-V with every resource on a Metal slot -> (new SPIR-V bytes, {binding: slot}, reads the support buffer)."""
     words = list(struct.unpack(f'<{len(spv) // 4}I', spv))
     binding_at, sets = {}, {}  # (variable: where its Binding operand is; its DescriptorSet decoration's)
@@ -100,7 +101,7 @@ def rebind(spv, recs):
     for k, b, n, _ in recs:
         if k in ('texbuf', 'img'):
             slots[b], ntex = ntex, ntex + n
-    if nbuf > MAX_BUF:
+    if nbuf > max_buf:
         raise ValueError(f'{nbuf} buffers: past the slots the runtime keeps for its own')
     if nsmp > 16:
         raise ValueError(f'{nsmp} samplers: Metal has 16 per stage')
@@ -159,7 +160,7 @@ def to_msl(e, tmp, msl_version='30100'):
     stage, spv_off, nwords = h[0], h[11], h[12]
     if stage not in ENTRY:
         raise ValueError(f'stage {stage}')
-    spv, slots, support = rebind(e[spv_off:spv_off + 4 * nwords], recs)
+    spv, slots, support = rebind(e[spv_off:spv_off + 4 * nwords], recs, MAX_BUF_COMPUTE if h[0] == 5 else MAX_BUF)
     sp = tmp + '.spv'
     with open(sp, 'wb') as f:
         f.write(spv)

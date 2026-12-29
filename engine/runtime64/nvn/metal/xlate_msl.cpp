@@ -12,13 +12,13 @@
 #include <spirv_cross/spirv_cross_c.h>
 
 namespace {
-constexpr unsigned kMaxBuf = 14, kAlphaSlot = 15, kPad = 16;  // (shaders_msl.py MAX_BUF, NX_ALPHA_SLOT, NX_FC_PAD)
+constexpr unsigned kMaxBuf = 14, kMaxBufCompute = 31, kAlphaSlot = 15, kPad = 16;  // (shaders_msl.py MAX_BUF, MAX_BUF_COMPUTE, NX_ALPHA_SLOT, NX_FC_PAD)
 struct Rec { int kind; unsigned binding, n; size_t at; };     // kind: 0 constant / storage buffer, 1 sampled, 2 texel buffer / image
 
 uint16_t rd16(const uint8_t *p) { uint16_t v; memcpy(&v, p, 2); return v; }
 uint32_t rd32(const uint8_t *p) { uint32_t v; memcpy(&v, p, 4); return v; }
 
-const char *rebind(std::vector<uint32_t> &w, const std::vector<Rec> &recs, std::map<unsigned, unsigned> &slots, bool &support) {
+const char *rebind(std::vector<uint32_t> &w, const std::vector<Rec> &recs, std::map<unsigned, unsigned> &slots, bool &support, unsigned max_buf) {
     std::map<uint32_t, size_t> binding_at, sets;
     for (size_t i = 5; i < w.size();) {
         unsigned n = w[i] >> 16, op = w[i] & 0xFFFF;
@@ -36,7 +36,7 @@ const char *rebind(std::vector<uint32_t> &w, const std::vector<Rec> &recs, std::
     for (auto &r : recs) if (r.kind == 1) slots[r.binding] = ntex, ntex += r.n;  // (first: their samplers share the slot)
     unsigned nsmp = ntex;
     for (auto &r : recs) if (r.kind == 2) slots[r.binding] = ntex, ntex += r.n;
-    if (nbuf > kMaxBuf) return "more buffers than the runtime leaves";
+    if (nbuf > max_buf) return "more buffers than the runtime leaves";
     if (nsmp > 16) return "more than Metal's 16 samplers";
     for (auto &[v, a] : binding_at) {
         bool has = sets.count(v);
@@ -119,7 +119,7 @@ extern "C" uint8_t *nx_entry_to_msl(uint8_t *e, uint32_t *size, char *msg, size_
     bool support = false;
     spvc_context ctx = nullptr;
     if (stage != 0 && stage != 1 && stage != 5) err = "a stage Metal has not";
-    else err = rebind(w, recs, slots, support);
+    else err = rebind(w, recs, slots, support, stage == 5 ? kMaxBufCompute : kMaxBuf);
     if (!err && spvc_context_create(&ctx) == SPVC_SUCCESS) {
         spvc_parsed_ir ir;
         spvc_compiler c;
