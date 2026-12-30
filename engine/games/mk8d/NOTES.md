@@ -10,7 +10,7 @@ Playable, alone and with four players on the split screen. A whole race, its res
 
 Still open:
 
-- On a Mac: 35 to 50 fps at 3840x2160 on an M4, held back by the GPU; slower views on battery (44 fps at worst); one kart drawn black once.
+- On a Mac: slower views on battery (44 fps at worst); one kart drawn black once.
 - One audio effect is missing (type 3, the delay).
 - Unplugging a controller during a race does not pause it.
 - A crash seen once on Windows, as the game started in Koï with a trial engine and four simulated controllers: in the window's own loop (`ui_run`), its cause unknown. 41 more starts did not bring it back. Koï keeps the log of the game started before: `run/log.previous.txt`.
@@ -61,7 +61,16 @@ Version 3.0.4, the title's demo race, one run each (the circuit is random, so an
 | Ryujinx 1.4.0 | 60 fps | 132 % | 7.9 GB | 6 min 30 of shader preparation |
 | Eden v0.2.1, almost empty cache | 1 to 60 fps | 200 to 300 % | 2.1 GB | freezes of 30 to 40 seconds, then a crash |
 
-At 2560x1440, races stay at 60 fps but for a few stretches of seconds at 49-57.
+At 2560x1440 with 0.13.2, races stayed at 60 fps but for a few stretches of seconds at 45-57, when several karts drift, boost or burn. The game then lights each kart anew: two passes of 32x32 and 16x16 a kart, up to 66 a frame, and a pass costs the card some 40 µs however small. They are now drawn together ([ENGINE.md](../../../ENGINE.md), "Small passes"). The start on DK Summit, the same frame replayed, gives the same picture:
+
+| | Passes | GPU |
+| --- | --- | --- |
+| 0.13.2 | 85 | 4.8 ms |
+| Small passes together | 38 | 2.8 ms |
+
+A long stretch of that track after the change (3 min, driven by the game, the engine in its own window): 59.8 fps, 6.4 ms of GPU on average, 7.9 at most. At 3840x2160, 28 s of it: 59.6 fps before, 59.4 after, with the card at a lower clock (step 5.6 of 15, then 3.7). Not yet seen in Koï with a player at the wheel, where the drops were noticed. macOS lowers the card's clock when it has time to spare, so compare the milliseconds of a race with care.
+
+The game picks its own size for a race (1440x810 to 1600x900), which Koï multiplies by 1.33 for 1440p.
 
 ## What made it better
 
@@ -73,7 +82,7 @@ At 2560x1440, races stay at 60 fps but for a few stretches of seconds at 49-57.
 | Pause as a race loads (Mac) | Look-ahead, list of effects, every shader translated beforehand: [ENGINE.md](../../../ENGINE.md#removing-the-pauses) | 4.0 to 8.2 s, now 0.33 to 0.45 s |
 | Walls bright blue on some tracks (PC) | The game draws 2 of the 5 levels of its light cubes, and shades with a little of the third, which held what an older picture had left. Such pictures now start cleared, as on the console | fixed |
 | Patches of the sky flicker pink on Sky-High Sundae (Mac) | Two skies are drawn at the very end of the depth range, the blue one over the pink one. Some pixels came out just short of it, and the blue one lost there. Such draws are now pushed to the end (`find_far_plane`, `nvn/metal/exec.m`) | fixed |
-| "Start Race?" and the driver list of MKTV on a pink background instead of the blurred menu | Over 8 pictures share that memory, and only 8 were looked at to find the newest (`storage_sync`) | fixed |
+| "Start Race?" and the driver list of MKTV on a pink background instead of the blurred menu (Mac) | Over 8 pictures share that memory, and only 8 were looked at to find the newest (`storage_sync`) | fixed |
 | Cup icons and countdown blue instead of yellow | RGB565 pictures had red and blue swapped | fixed |
 | Multiplayer menus stuck | The game waits for the system's controller screen to take the focus and give it back; our answer came without either | fixed |
 | Stuck on the title when frames overlap | Fences inside command lists were never signaled: the wrong field was read | fixed; overlap stays off, 60 fps without it |

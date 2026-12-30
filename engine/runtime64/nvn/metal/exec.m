@@ -110,10 +110,15 @@ id<MTLCommandBuffer> mtl_upload_cmd(void) {
     return cur_up;
 }
 
-void mtl_end_encoders(void) {
+static void gather_flush(void);
+static void end_encoders(void) {  // (the gathered small passes go on)
     end_pass();
     if (cenc) { [cenc endEncoding]; [cenc release]; cenc = nil; }
     if (benc) { [benc endEncoding]; [benc release]; benc = nil; }
+}
+void mtl_end_encoders(void) {
+    end_encoders();
+    gather_flush();
 }
 
 id<MTLBlitCommandEncoder> mtl_blit(void) {
@@ -733,6 +738,118 @@ static void block_targets_copy(void) {
     }
 }
 
+// ---- small passes gathered: a pass costs an Apple GPU some 40 us however small it is, and a racing game lights each kart
+// with two passes of 32x32 and 16x16, the six faces of a cube at once: 66 of them took 2.5 ms a frame. Passes like
+// these are drawn side by side in one, each starting from a copy of its target, and copied to their targets after it:
+// before anything else is encoded, or one of them is read. NX_MTL_NO_GATHER=1: off (A/B).
+#define GATHER_CELL 32
+#define GATHER_W 1024
+#define GATHER_H 128
+#define GATHER_MAX (GATHER_W / GATHER_CELL * (GATHER_H / GATHER_CELL))
+static id<MTLTexture> gather_tex;
+static id<MTLRenderCommandEncoder> gather_enc;
+static struct { id<MTLTexture> to; uint32_t lv, w, h, slice[6]; } gather[GATHER_MAX];
+static int ngather;
+static bool gather_ok, gathered;     // (the next draw may be; the open pass is)
+static uint32_t gather_x, gather_y;  // where the open pass is drawn
+
+static bool gather_has(id<MTLTexture> t) {
+    for (int i = 0; i < ngather; i++) if (gather[i].to == t) return true;
+    return false;
+}
+static void gather_flush(void) {
+    if (!gather_enc) return;
+    [gather_enc endEncoding];
+    [gather_enc release];
+    gather_enc = nil;
+    id<MTLBlitCommandEncoder> e = [mtl_cmd() blitCommandEncoder];
+    for (int i = 0; i < ngather; i++)
+        for (int f = 0; f < 6; f++)
+            [e copyFromTexture:gather_tex sourceSlice:f sourceLevel:0
+                  sourceOrigin:MTLOriginMake(i % (GATHER_W / GATHER_CELL) * GATHER_CELL, i / (GATHER_W / GATHER_CELL) * GATHER_CELL, 0)
+                    sourceSize:MTLSizeMake(gather[i].w, gather[i].h, 1) toTexture:gather[i].to destinationSlice:gather[i].slice[f]
+              destinationLevel:gather[i].lv destinationOrigin:MTLOriginMake(0, 0, 0)];
+    [e endEncoding];
+    ngather = 0;
+}
+static bool gather_fits(void) {
+    static int off = -1;
+    if (off < 0) off = getenv("NX_MTL_NO_GATHER") != NULL;
+    MTLRenderPassColorAttachmentDescriptor *a = pass_rp.colorAttachments[0];
+    if (off || !gather_ok || pass_ncolor != 6 || pass_w > GATHER_CELL || pass_h > GATHER_CELL || pass_samples != 1 ||
+        pass_rp.depthAttachment.texture || pass_rp.stencilAttachment.texture || a.texture.textureType != MTLTextureTypeCube ||
+        (pass_color[0] != MTLPixelFormatRG11B10Float && pass_color[0] != MTLPixelFormatRGBA16Float)) return false;
+    for (int i = 0; i < 6; i++) {
+        MTLRenderPassColorAttachmentDescriptor *c = pass_rp.colorAttachments[i];
+        if (c.texture != a.texture || c.level != a.level || c.loadAction != MTLLoadActionLoad || !pass_tex[i] || (pass_tex[i]->flags & 0x40)) return false;
+    }
+    return true;
+}
+static id<MTLRenderPipelineState> gather_pipeline(void) {  // (draws what the target holds)
+    static id<MTLRenderPipelineState> p[2];
+    int k = pass_color[0] == MTLPixelFormatRGBA16Float;
+    if (p[k]) return p[k];
+    MTLRenderPipelineDescriptor *d = [[MTLRenderPipelineDescriptor alloc] init];
+    id<MTLFunction> vs = [mtl_builtin_library() newFunctionWithName:@"clear_vs"], fs = [mtl_builtin_library() newFunctionWithName:@"cube_load_fs"];
+    d.vertexFunction = vs;
+    d.fragmentFunction = fs;
+    for (int i = 0; i < 6; i++) d.colorAttachments[i].pixelFormat = pass_color[0];
+    NSError *err = nil;
+    p[k] = [g_mtl.dev newRenderPipelineStateWithDescriptor:d error:&err];
+    if (!p[k]) LOG("[mtl] gather pipeline failed: %s\n", [[err localizedDescription] UTF8String]);
+    [vs release];
+    [fs release];
+    [d release];
+    return p[k];
+}
+static void gather_begin(void) {
+    id<MTLTexture> to = pass_rp.colorAttachments[0].texture;
+    uint32_t lv = (uint32_t)pass_rp.colorAttachments[0].level;
+    if (ngather == GATHER_MAX || (gather_enc && gather_tex.pixelFormat != pass_color[0])) gather_flush();
+    for (int i = 0; i < ngather; i++) if (gather[i].to == to && gather[i].lv == lv) { gather_flush(); break; }
+    if (!gather_enc) {
+        if (gather_tex.pixelFormat != pass_color[0]) {
+            id<MTLTexture> old = gather_tex;  // (a submission may still use it)
+            if (old) [mtl_cmd() addCompletedHandler:^(id<MTLCommandBuffer> cb) { (void)cb; [old release]; }];
+            MTLTextureDescriptor *d = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:pass_color[0] width:GATHER_W height:GATHER_H mipmapped:NO];
+            d.textureType = MTLTextureType2DArray;
+            d.arrayLength = 6;
+            d.storageMode = MTLStorageModePrivate;
+            d.usage = MTLTextureUsageRenderTarget;
+            gather_tex = [g_mtl.dev newTextureWithDescriptor:d];
+        }
+        MTLRenderPassDescriptor *rp = [MTLRenderPassDescriptor renderPassDescriptor];
+        for (int i = 0; i < 6; i++) {
+            rp.colorAttachments[i].texture = gather_tex;
+            rp.colorAttachments[i].slice = i;
+            rp.colorAttachments[i].loadAction = MTLLoadActionDontCare;
+            rp.colorAttachments[i].storeAction = MTLStoreActionStore;
+        }
+        gather_enc = [[mtl_cmd() renderCommandEncoderWithDescriptor:rp] retain];
+        stat_passes++;
+    }
+    gather_x = ngather % (GATHER_W / GATHER_CELL) * GATHER_CELL;
+    gather_y = ngather / (GATHER_W / GATHER_CELL) * GATHER_CELL;
+    uint32_t p[12] = {gather_x, gather_y, lv};
+    gather[ngather].to = to;
+    gather[ngather].lv = lv;
+    gather[ngather].w = pass_w;
+    gather[ngather].h = pass_h;
+    for (int i = 0; i < 6; i++) gather[ngather].slice[i] = p[4 + i] = (uint32_t)pass_rp.colorAttachments[i].slice;
+    ngather++;
+    ss_forget();
+    float zero[8] = {0};
+    [gather_enc setRenderPipelineState:gather_pipeline()];
+    [gather_enc setCullMode:MTLCullModeNone];
+    [gather_enc setTriangleFillMode:MTLTriangleFillModeFill];
+    [gather_enc setViewport:(MTLViewport){gather_x, gather_y, pass_w, pass_h, 0, 1}];
+    [gather_enc setScissorRect:(MTLScissorRect){gather_x, gather_y, pass_w, pass_h}];
+    [gather_enc setVertexBytes:zero length:sizeof zero atIndex:0];
+    [gather_enc setFragmentBytes:p length:sizeof p atIndex:0];
+    [gather_enc setFragmentTexture:to atIndex:0];
+    [gather_enc drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+}
+
 static MTLStoreAction pass_store(int i) {
     if (i < 8 && block_rt[i].from) return MTLStoreActionStore;
     NvnTexture *t = pass_tex[i];
@@ -769,6 +886,7 @@ static void pend_drop(int i) {
     pend[i] = pend[--npend];
 }
 static void pend_run(int i) {  // (encoders ended by the caller)
+    gather_flush();
     PendClear *p = &pend[i];
     MTLRenderPassDescriptor *rp = [MTLRenderPassDescriptor renderPassDescriptor];
     if (p->color) {
@@ -913,8 +1031,12 @@ static void end_pass(void) {
     MTLStoreAction sa[9] = {0};
     if (!renc && tbdr_on()) {
         defer_pass_clears(sa);
+    } else if (gathered) {
+        [renc release];
+        renc = nil;
     } else {
         if (!renc) {  // a pass with load actions only (clears): it runs
+            gather_flush();
             renc_ran = true;
             renc = [[mtl_cmd() renderCommandEncoderWithDescriptor:pass_rp] retain];
             stat_passes++;
@@ -954,13 +1076,14 @@ static void end_pass(void) {
     }
     if (fc_passes) pass_row(ran, sa);
     pass_end_why = "?";
-    pass_open = false;
+    pass_open = gathered = false;
     memset(&pass_rt, 0, sizeof pass_rt);
     [pass_rp release];
     pass_rp = nil;
     if (ran) block_targets_copy();
     for (int i = 0; ran && i < nback; i++) linear_rt_writeback(back[i].t, back[i].lv, back[i].slice);
     for (int i = 0; i < 8; i++) block_rt[i].from = nil;
+    if (fc_passes && ran) gather_flush();  // (the images are of the targets)
     if (fc_passes && ran && (fc_dump_pass() < 0 || fc_dump_pass() == (int)fc_pass_no)) pass_images();
     if (g_debug_frame && st.rt.ncolor && st.rt.color[0] && st.rt.color[0]->backend) {
         char path[128];
@@ -1046,10 +1169,10 @@ static bool rt_repeated(int i) {
 static void begin_pass(void) {
     if (pass_open && !st.rt_dirty) return;
     if (pass_open) pass_end_why = "targets";
-    mtl_end_encoders();
+    end_encoders();
     bool synced[8] = {0};  // (a target over storage another format wrote: it goes on from those bytes)
     for (int i = 0; i < st.rt.ncolor && i < 8; i++) synced[i] = storage_sync(st.rt.color[i]);
-    mtl_end_encoders();
+    end_encoders();
     st.rt_dirty = false;
     pass_rt = st.rt;
     pass_rp = [[MTLRenderPassDescriptor alloc] init];
@@ -1158,6 +1281,12 @@ static void begin_pass(void) {
 static id<MTLRenderCommandEncoder> enc(void) {
     if (!renc) {
         renc_ran = true;
+        if ((gathered = gather_fits())) {
+            gather_begin();
+            return renc = [gather_enc retain];
+        }
+        gather_flush();
+        gather_x = gather_y = 0;
         renc = [[mtl_cmd() renderCommandEncoderWithDescriptor:pass_rp] retain];
         stat_passes++;  // (passes run: encoders)
         ss_forget();
@@ -1300,6 +1429,8 @@ static void clear(int index, int kind, const void *color, uint32_t mask, bool de
     if (index < 0 && !(depth && pass_depth) && !(stencil && pass_stencil)) return;
     id<MTLRenderPipelineState> p = clear_pipeline(index, kind, mask);
     if (!p) return;
+    if (gathered) { mtl_end_encoders(); st.rt_dirty = true; begin_pass(); }
+    gather_ok = false;
     id<MTLRenderCommandEncoder> e = enc();
     [e setRenderPipelineState:p];
     uint32_t f[6] = {3, 3, 3, 8, 0xFF, smask & 0xFF};  // (stencil: replace with sval, always)
@@ -2079,6 +2210,7 @@ static void resolve_feedback(Prog *pr) {
             if (npend && t && t->backend) mtl_clear_flush(t->backend);  // (sampled: its pending clear runs first)
             if (!t) continue;
             storage_sync(t);
+            if (ngather && t->backend && gather_has(((TexBackend *)t->backend)->tex)) { mtl_end_encoders(); st.rt_dirty = true; }
             if (pass_dumping() && t->width >= 960 && t->backend)
                 LOG("[smp] frame %llu %p addr %llx+%llx fmt %#x %ux%u shared %d wseq %llu wgen %llu owned %d\n", (unsigned long long)mtl_frame_counter(), (void *)t,
                     (unsigned long long)t->addr, (unsigned long long)t->pool_offset, t->format, t->width, t->height, t->shared_storage,
@@ -2086,6 +2218,7 @@ static void resolve_feedback(Prog *pr) {
             bool attached = t == st.rt.depth || t == pass_rt.depth;
             for (int c = 0; c < 8 && !attached; c++) attached = t == st.rt.color[c] || t == pass_rt.color[c];
             if (!attached) continue;
+            gather_ok = false;
             id<MTLTexture> v = nil;  // (the view it is sampled through: another level / layer than the one drawn is fine)
             {
                 int slot = nt->cbuf == 2 ? ((int)nt->offset * 4 - TEX_HANDLE_BASE) / 8 : -1;
@@ -3221,7 +3354,9 @@ static void draw_inner(CmdRec *r, bool indexed) {
     uint8_t cls;
     bool native = topology(mode, &topo, &cls);
     if (!native && mode != 6 && mode != 7 && mode != 9) { SKIP_DRAW("primitive mode not supported"); return; }
+    gather_ok = !(pr->fi && pr->fi->uses_frag_coord);
     resolve_feedback(pr);
+    if (gathered && !gather_ok) { mtl_end_encoders(); st.rt_dirty = true; }
     begin_pass();
     // (NVNface 3, FRONT_AND_BACK: every triangle culled, which Metal has no mode for)
     if (st.poly[0] == 3 && cls == 2) return;
@@ -3303,8 +3438,10 @@ static void draw_inner(CmdRec *r, bool indexed) {
 
     // ---- viewport, scissor
     float *vp = st.viewport[0];
-    set_viewport(e, vp[0] * pass_sx, vp[1] * pass_sy, vp[2] * pass_sx, vp[3] * pass_sy, st.depth_range[0][0], st.depth_range[0][1]);
-    set_scissor(e, scissor_rect());
+    set_viewport(e, vp[0] * pass_sx + gather_x, vp[1] * pass_sy + gather_y, vp[2] * pass_sx, vp[3] * pass_sy, st.depth_range[0][0], st.depth_range[0][1]);
+    MTLScissorRect sc = scissor_rect();
+    sc.x += gather_x; sc.y += gather_y;
+    set_scissor(e, sc);
 
     // ---- resources
     Cbufs vcb, fcb;  // (not cleared, 7 KB a draw: cbuf_drv and cbuf_tex fill their tables when read)

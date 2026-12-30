@@ -67,6 +67,14 @@ vertex COut clear_vs(uint vid [[vertex_id]], constant ClearP &p [[buffer(0)]]) {
     o.pos = float4(t * float2(2, -2) + float2(-1, 1), p.depth, 1);
     return o;
 }
+// what a cube's six faces hold (exec.m gather_begin)
+struct GatherP { uint2 at; uint level, pad; uint face[8]; };
+struct GOut { float4 c0 [[color(0)]], c1 [[color(1)]], c2 [[color(2)]], c3 [[color(3)]], c4 [[color(4)]], c5 [[color(5)]]; };
+fragment GOut cube_load_fs(COut x [[stage_in]], constant GatherP &p [[buffer(0)]], texturecube<float> t [[texture(0)]]) {
+    uint2 c = uint2(x.pos.xy) - p.at;
+    return {t.read(c, p.face[0], p.level), t.read(c, p.face[1], p.level), t.read(c, p.face[2], p.level),
+            t.read(c, p.face[3], p.level), t.read(c, p.face[4], p.level), t.read(c, p.face[5], p.level)};
+}
 )MSL"
 ;
 
