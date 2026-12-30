@@ -68,7 +68,16 @@ At 2560x1440 with 0.13.2, races stayed at 60 fps but for a few stretches of seco
 | 0.13.2 | 85 | 4.8 ms |
 | Small passes together | 38 | 2.8 ms |
 
-A long stretch of that track after the change (3 min, driven by the game, the engine in its own window): 59.8 fps, 6.4 ms of GPU on average, 7.9 at most. At 3840x2160, 28 s of it: 59.6 fps before, 59.4 after, with the card at a lower clock (step 5.6 of 15, then 3.7). Not yet seen in Koï with a player at the wheel, where the drops were noticed. macOS lowers the card's clock when it has time to spare, so compare the milliseconds of a race with care.
+A long stretch of that track after the change (3 min, driven by the game, the engine in its own window): 59.8 fps, 6.4 ms of GPU on average, 7.9 at most. At 3840x2160, 28 s of it: 59.6 fps before, 59.4 after, with the card at a lower clock (step 5.6 of 15, then 3.7). macOS lowers the card's clock when it has time to spare, so compare the milliseconds of a race with care.
+
+In Koï at 2560x1440, a player at the wheel on DK Summit (2026-12-30, one session each: part of the race, then all of it):
+
+| | Busiest stretches | Passes a frame, at most (over 2 s) | Longest frame in the race |
+| --- | --- | --- | --- |
+| 0.13.2 | 45 to 50 fps | 169 | 36 ms |
+| 0.13.3 | 60 fps, as the rest of the race | 45 | 25 ms |
+
+Two short dips are left before the race, in the menus and as the track loads: half a second at 44 fps, and one frame of 0.16 s.
 
 The game picks its own size for a race (1440x810 to 1600x900), which Koï multiplies by 1.33 for 1440p.
 
