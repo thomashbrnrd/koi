@@ -2,7 +2,7 @@
 
 What is known about this game: its state, its figures, what made it faster, and what was tried for nothing. What serves every game is in [ENGINE.md](../../../ENGINE.md). **Update it in the same commit as the change; date the figures and name the version.**
 
-*Last updated: 2026-12-29, Koï 0.12.2.*
+*Last updated: 2026-12-30, after Koï 0.13.2.*
 
 ## State
 
@@ -72,6 +72,7 @@ At 2560x1440, races stay at 60 fps but for a few stretches of seconds at 49-57.
 | First race at 3 fps for 5 seconds (PC) | Its effects were built as they came. The list noted on the Mac (`mtl_pipelines.bin`) is built during the title screen: 2,353 in 6 s | gone |
 | Pause as a race loads (Mac) | Look-ahead, list of effects, every shader translated beforehand: [ENGINE.md](../../../ENGINE.md#removing-the-pauses) | 4.0 to 8.2 s, now 0.33 to 0.45 s |
 | Walls bright blue on some tracks (PC) | The game draws 2 of the 5 levels of its light cubes, and shades with a little of the third, which held what an older picture had left. Such pictures now start cleared, as on the console | fixed |
+| Patches of the sky flicker pink on Sky-High Sundae (Mac) | Two skies are drawn at the very end of the depth range, the blue one over the pink one. Some pixels came out just short of it, and the blue one lost there. Such draws are now pushed to the end (`find_far_plane`, `nvn/metal/exec.m`) | fixed |
 | Cup icons and countdown blue instead of yellow | RGB565 pictures had red and blue swapped | fixed |
 | Multiplayer menus stuck | The game waits for the system's controller screen to take the focus and give it back; our answer came without either | fixed |
 | Stuck on the title when frames overlap | Fences inside command lists were never signaled: the wrong field was read | fixed; overlap stays off, 60 fps without it |

@@ -1343,6 +1343,7 @@ typedef struct {
     pthread_mutex_t vs_lock;
     _Atomic int state;      // 0 building, 1 ready, 2 failed / not translated
     _Atomic bool taken;     // someone is at it: whoever needs it first builds it, the others wait
+    bool at_far;            // draws at the far plane (find_far_plane)
 } Prog;
 
 static id<MTLLibrary> source_library(NSString *src) {
@@ -1452,6 +1453,16 @@ static void find_own_pixels(Prog *p) {
     free(fs);
     free(vs);
 }
+// A sky set at the far plane (z = w): Apple's GPUs round some of its pixels just under 1, and a second one drawn there
+// lost its depth test in places (flat pink patches in a blue sky). Its draws are biased past the end, which clamps to 1.
+static void find_far_plane(Prog *p) {
+    if (!memcmp(p->vi->spv, "MTLB", 4)) return;
+    char *vs = strndup((const char *)p->vi->spv, (size_t)p->vi->nwords * 4);
+    int z;
+    const char *pz = only(vs, "out.gl_Position.z = _");
+    p->at_far = pz && sscanf(pz, "%d;", &z) == 1 && only(vs, "out.gl_Position.w = ") && only(vs, "out.gl_Position.w = _%d;", z);
+    free(vs);
+}
 static int format_comps(MTLPixelFormat f) {  // (0: not fetched)
     switch (f) {
     case MTLPixelFormatR8Unorm: case MTLPixelFormatR16Float: case MTLPixelFormatR32Float: return 1;
@@ -1485,6 +1496,7 @@ static void compile_program(void *arg) {
     Prog *p = arg;
     if (atomic_exchange(&p->taken, true)) return;
     find_own_pixels(p);
+    find_far_plane(p);
     p->lib = entry_library(p->np);
     p->flib = p->fp ? entry_library(p->fp) : nil;
     bool fs = p->flib && [[p->flib functionNames] containsObject:@"fs_main"];
@@ -3277,6 +3289,7 @@ static void draw_inner(CmdRec *r, bool indexed) {
     {
         float db[3] = {0, 0, 0};
         if (st.poly[3] & 4) memcpy(db, st.poly_offset, sizeof db);
+        else if (pr->at_far) db[1] = 16;
         if (!ss.known_db || memcmp(ss.db, db, sizeof db)) {
             memcpy(ss.db, db, sizeof db);
             ss.known_db = true;
