@@ -30,6 +30,17 @@ Still open:
 
 One run each, on the first track. CPU: 100 % is one core. Memory: 2.4 GB, 2.5 with four players. Key press to screen, in the pause menu with 0.8: 67 ms at the median, 85 at P95.
 
+With less memory (0.13.3, 2026-12-30, 30 s a run): part of the PC's 16 GB is locked, Chrome, Discord and Steam closed.
+
+| Memory left | Case | Mean | P99 | Longest | Above 25 ms |
+| --- | --- | --- | --- | --- | --- |
+| 16 GB | 1080p | 60.0 fps | 17.6 ms | 18.8 ms | 0 |
+| 8 GB | 4K | 60.0 fps | 17.5 ms | 20.3 ms | 0 |
+| 6 GB, the worse of two | 1080p | 60.0 fps | 17.7 ms | 22.0 ms | 0 |
+| 4 GB, the worse of two | 1080p | 59.7 fps | 19.8 ms | 57.1 ms | 7 |
+
+At 4 GB, Windows keeps most of the game on the disk (150 to 540 MB of it in memory): a hard disk would do worse.
+
 Against Ryujinx 1.4.0, the same day, 1080p, full screen, same save and inputs, caches ready, 20 s, two runs each:
 
 | | Here | Ryujinx |

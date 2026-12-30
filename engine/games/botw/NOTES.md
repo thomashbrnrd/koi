@@ -40,6 +40,16 @@ A walk on the Great Plateau, the camera turning.
 
 CPU: 100 % is one core. Memory: 3 GB. With the card held at 600 MHz (0.8): 59 fps at 1080p, 46 in 4K. With two cores and four threads: 50 fps at 1080p.
 
+With less memory (0.13.3, 2026-12-30, 30 s a run): part of the PC's 16 GB is locked, Chrome, Discord and Steam closed.
+
+| Memory left | Case | Mean | P99 | Longest | Above 25 ms |
+| --- | --- | --- | --- | --- | --- |
+| 16 GB | 4K | 60.0 fps | 19.4 ms | 21.5 ms | 0 |
+| 8 GB, the worse of two | 4K | 60.0 fps | 20.3 ms | 32.3 ms | 2 |
+| 6 GB | 4K | 60.0 fps | 20.1 ms | 26.3 ms | 1 |
+| 6 GB | 1080p | 60.0 fps | 20.1 ms | 31.8 ms | 1 |
+| 4 GB | 1080p | 60.0 fps | 21.4 ms | 25.2 ms | 1 |
+
 Against Ryujinx 1.4.0, the same day, 1080p, full screen, same save and inputs, caches ready, 20 s, two runs each:
 
 | | Here | Ryujinx |
