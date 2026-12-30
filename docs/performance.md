@@ -30,7 +30,7 @@ How far each game plays, how fast, and the computer you need. [How it is measure
 | System | Windows 10 or 11, 64-bit | Windows 11 |
 | Free space | twice the size of each game, plus 8 GB | the same, on an SSD |
 
-*Only the recommended PC has really been tried: it has 16 GB of memory, part of which was locked to see that 8 GB, then 6 GB, are enough to install and to play, with no other program open. The minimum is an estimate, made by slowing that PC down. No AMD or Intel graphics card has been tried yet: [tell us how yours does](https://github.com/{{ site.repository }}/issues).*
+*Only the recommended PC has really been tried: it has 16 GB of memory, part of which was locked to see that 8 GB, then 6 GB, are enough to install and to play, with no other program open. With 4 GB, our two games installed and ran too, but more slowly to install, with a few hitches in the race and nothing left for other programs. The minimum is an estimate, made by slowing that PC down. No AMD or Intel graphics card has been tried yet: [tell us how yours does](https://github.com/{{ site.repository }}/issues).*
 
 ## Mario Kart 8 Deluxe
 
