@@ -604,7 +604,7 @@ def gen(title, force=False, quiet=False, trial=()):
         write_if_changed(pst, p_now)
         return out.splitlines()[-1] if out else name
 
-    with concurrent.futures.ThreadPoolExecutor(len(mods)) as ex:
+    with concurrent.futures.ThreadPoolExecutor(config.workers(700)) as ex:
         for msg in ex.map(gen_module, mods):
             if msg:
                 if not quiet or msg.endswith("error"):

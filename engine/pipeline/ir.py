@@ -95,10 +95,7 @@ def compile_all(jobs, progress):
             if r.returncode:
                 return f"{' '.join(cmd)}\n{(r.stdout + r.stderr)[-3000:]}"
 
-    # (two threads in three: at one each, a clang takes twice as long, and the PC is no longer usable)
-    with concurrent.futures.ThreadPoolExecutor(
-        max(2, (os.cpu_count() or 4) * 2 // 3)
-    ) as pool:
+    with concurrent.futures.ThreadPoolExecutor(config.workers(350)) as pool:
         todo = {pool.submit(one, j): j[0] for j in jobs}
         for f in concurrent.futures.as_completed(todo):
             if f.result():

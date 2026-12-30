@@ -7,6 +7,8 @@ import sys
 import tomllib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# (numpy reserves 30 MB for each thread of the processor as it loads, for matrices never used here)
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 _local = {}
 if os.path.exists(os.path.join(ROOT, "nx.local.toml")):
     with open(os.path.join(ROOT, "nx.local.toml"), "rb") as _f:
@@ -41,6 +43,20 @@ VCPKG = os.path.join(VCPKG_ROOT, "installed", VCPKG_TRIPLET)
 HOST_ARM64 = __import__("platform").machine().lower() in ("arm64", "aarch64")
 MARCH = setting("march", "NX_MARCH", "armv8.4-a" if HOST_ARM64 else "x86-64-v3")
 KEYS = setting("keys", "NX_KEYS")  # prod.keys (only nxunpack reads it)
+
+
+def workers(mb):
+    """How many programs of `mb` MB to run side by side: two threads in three (at one each, a clang takes twice as long,
+    and the PC is no longer usable), fewer on a PC short of memory."""
+    n = max(2, (os.cpu_count() or 4) * 2 // 3)
+    if os.name != "nt":
+        return n
+    import ctypes
+
+    # (MEMORYSTATUSEX: its size, then what is free)
+    status = (ctypes.c_ulonglong * 8)(64)
+    ctypes.windll.kernel32.GlobalMemoryStatusEx(status)
+    return max(1, min(n, (status[2] >> 20) // mb))
 
 
 def game_dir(title):

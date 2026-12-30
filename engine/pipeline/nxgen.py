@@ -29,7 +29,7 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 # (a worker process inherits the parent's sys.path, tools/ before pipeline/: keep that order)
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
-import config  # noqa: F401 (puts tools/ on sys.path: first)
+import config  # (puts tools/ on sys.path: first)
 
 # isort: split
 import abi as abimod
@@ -319,10 +319,7 @@ def lift_chunks(args, m, plan, entries, fast, stats, outdir, written):
         )
     fns_of = dict(todo)
     plan = todo
-    # (two threads in three, as ir.py's clangs: each holds 200 MB)
-    jobs = int(os.environ.get("NX_GEN_JOBS", "0")) or max(
-        1, (os.cpu_count() or 1) * 2 // 3
-    )
+    jobs = int(os.environ.get("NX_GEN_JOBS", "0")) or config.workers(300)
     jobs = min(jobs, len(plan))
 
     def done(res):
