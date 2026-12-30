@@ -51,7 +51,7 @@ Everything is in one folder: `Library/Application Support/Koi` on a Mac, `%LOCAL
 
 | | What it holds |
 | :-- | :-- |
-| `games` | The installed games, a folder each. If a game closes by itself, `run/log.txt` in its folder says what happened |
+| `games` | The installed games, a folder each. If a game closes by itself, `run/log.txt` in its folder says what happened; `log.1.txt` to `log.10.txt` are the times before, the latest first |
 | `saves` | Your saves, apart from the games |
 | `covers` | The covers |
 | `state.json` | Your settings |

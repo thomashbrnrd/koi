@@ -13,7 +13,7 @@ Still open:
 - On a Mac: slower views on battery (44 fps at worst); one kart drawn black once.
 - One audio effect is missing (type 3, the delay).
 - Unplugging a controller during a race does not pause it.
-- A crash seen once on Windows, as the game started in Koï with a trial engine and four simulated controllers: in the window's own loop (`ui_run`), its cause unknown. 41 more starts did not bring it back. Koï keeps the log of the game started before: `run/log.previous.txt`.
+- A crash seen once on Windows, as the game started in Koï with a trial engine and four simulated controllers: in the window's own loop (`ui_run`), its cause unknown. 41 more starts did not bring it back. Koï keeps the logs of the 10 starts before: `run/log.1.txt` is the latest.
 - Not tried: a real controller, sound by ear, an AMD or Intel graphics card.
 
 ## Figures

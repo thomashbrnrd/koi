@@ -203,7 +203,8 @@ static void play(const std::string& id) {
   const fs::path saves = fs::path(shell::data()) / "saves" / id;  // apart: they outlive the game's files
   std::error_code error;
   fs::create_directories(saves, error);
-  fs::rename(home(id) / "run/log.txt", home(id) / "run/log.previous.txt", error);  // a crash stays readable after the next start
+  const auto log = [&id](int age) { return home(id) / "run" / (age ? "log." + std::to_string(age) + ".txt" : "log.txt"); };
+  for (int age = 10; age; age--) fs::rename(log(age - 1), log(age), error);  // a crash stays readable after the next starts
   shell::open_game(
       {shell::resources() + "/engine/build/engine/koi_engine", (home(id) / "files").string()}, (home(id) / "run").string(),
       {{"NX_LAUNCHER", "1"},
