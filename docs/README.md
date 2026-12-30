@@ -39,7 +39,7 @@ Not supported yet in any game: motion controls.
 
 - **Computer**<br>A Mac with Apple silicon (M1 or later) and macOS 15 or later. Or a PC with Windows 10 or 11, a processor from 2015 or later (with AVX2) and a graphics card with an up-to-date driver: [which PC do you need?](https://thomashbrnrd.github.io/koi/performance.html) So far, only one has been tried, with an RTX 4060. There is nothing else to install.
 - **Games**<br>Your own copies, as .nsp or .xci files, or compressed ones (.nsz, .xcz), with their updates and add-ons.
-- **Keys**<br>The `prod.keys` file of your own console. Koï does not provide it.
+- **Keys**<br>The `prod.keys` file of your own console. Koï does not provide it. No firmware is needed.
 - **Privacy**<br>Your games are read on your computer and never leave it. Koï only downloads their covers, from Nintendo's servers, and its own new versions, from GitHub.
 
 ## Performance

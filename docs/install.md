@@ -7,7 +7,7 @@ description: How to install Koï on Mac, Windows and Linux.
 ---
 # Install Koï
 
-Koï is at an early stage. It contains no games: you need your own copies, as .nsp, .nsz, .xci or .xcz files, and the `prod.keys` file of your console.
+Koï is at an early stage. It contains no games: you need your own copies, as .nsp, .nsz, .xci or .xcz files, and the `prod.keys` file of your console. No firmware is needed.
 
 ## On a Mac
 
