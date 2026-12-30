@@ -29,6 +29,8 @@ Few games work today:
 - **One is on its way:** a large adventure game runs from its opening to the outdoors, close to 60 frames per second on an M4 or on a PC with a GeForce RTX 4060. The rest has not been tried.
 - **The others** mostly stop before you can play, and 32-bit games do not start.
 
+[The table of the games tried](https://thomashbrnrd.github.io/koi/performance.html#the-games) says how far each one plays, and how fast.
+
 Add-ons are read too: put their files with your games, and Koï adds them, even to a game already installed. Only the racing game's have been tried.
 
 Not supported yet in any game: motion controls.
@@ -50,7 +52,7 @@ Koï is not an emulator: a Switch game is ARM code, which an Apple silicon Mac c
 | Processor (one core = 100%) | 52% | 132% |
 | Memory | 2.7 GB | 7.9 GB |
 
-*The title screen's demo race, on the same Mac. One run each, on a random circuit: an order of magnitude, not a benchmark. In 4K, a race runs at 35 to 45 frames per second on an M4, and at 60 on a PC with a Ryzen 5 5600 and an RTX 4060. [Each game in detail, on a PC](https://thomashbrnrd.github.io/koi/performance.html) · [All measurements and known defects](https://github.com/thomashbrnrd/koi/blob/main/ENGINE.md)*
+*The title screen's demo race, on the same Mac. One run each, on a random circuit: an order of magnitude, not a benchmark. In 4K, a race runs at 60 frames per second on an M4, and on a PC with a Ryzen 5 5600 and an RTX 4060. [Each game in detail](https://thomashbrnrd.github.io/koi/performance.html) · [All measurements and known defects](https://github.com/thomashbrnrd/koi/blob/main/ENGINE.md)*
 
 ## What comes next
 

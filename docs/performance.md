@@ -2,11 +2,23 @@
 layout: page
 title: Performance
 permalink: /performance.html
-description: How fast Koï runs games on a PC, game by game, and the computer you need.
+description: Which Switch games run with Koï, how fast on a Mac and on a PC, and the computer you need.
 ---
 # Performance
 
-Every figure of the two games that work, on a PC, and the computer you need. [How it is measured](#how-it-is-measured)
+How far each game plays, how fast, and the computer you need. [How it is measured](#how-it-is-measured)
+
+## The games
+
+| Game | State | On a Mac | On a PC | What has been tried |
+| :-- | :-- | :-- | :-- | :-- |
+| [Mario Kart 8 Deluxe](#mario-kart-8-deluxe) | <span class="state playable">Playable</span> | 60 fps, up to 4K | 60 fps, up to 4K | Whole races, alone or with four players on one screen, and the added tracks |
+| [The Legend of Zelda: Breath of the Wild](#the-legend-of-zelda-breath-of-the-wild) | <span class="state">In game</span> | 60 fps, up to 4K | 60 fps, up to 4K | The opening and the first outdoor area. No motion controls |
+| Pokémon Sword | <span class="state">In game</span> | mostly 30 fps, the game's own rate | – | The first minutes, up to the first talk at home. No battle yet |
+| GRID Autosport | <span class="state">Menus</span> | about 60 fps | – | The opening movies and the menus. It stops when it asks for your name |
+| New Super Mario Bros. U Deluxe | <span class="state">Does not start</span> | – | – | A 32-bit game, which Koï cannot run yet |
+
+*Mac: Apple M4. PC: GeForce RTX 4060. fps: frames per second. A dash: not measured. Any other game can be installed too, without a promise that it runs.*
 
 ## Which PC do you need?
 
@@ -22,7 +34,7 @@ Every figure of the two games that work, on a PC, and the computer you need. [Ho
 
 ## Mario Kart 8 Deluxe
 
-Playable: a steady 60 frames per second, up to four players.
+Playable: a steady 60 frames per second, up to four players. On a PC:
 
 | | One player, 1080p | One player, 4K | Four players, 1440p* |
 | :-- | --: | --: | --: |
@@ -40,9 +52,20 @@ From a key press to the change on the screen*: 67 ms at the median, 85 ms at P95
 
 *\* Measured with Koï 0.8, not measured again since.*
 
+On a Mac, on a snowy track, with Koï 0.13.3:
+
+| | Four players, 1440p | Four players, 4K |
+| :-- | --: | --: |
+| Frames per second, average | 59.8 | 59.9 |
+| Longest frame* | 26 ms | 21 ms |
+
+With four players, the game itself draws each player's view 30 times per second.
+
+*\* Leaving out the moments when the test saved a picture.*
+
 ## The Legend of Zelda: Breath of the Wild
 
-On its way: only its opening and the first outdoor area have been tried. Large towns and forests may be slower.
+On its way: only its opening and the first outdoor area have been tried. Large towns and forests may be slower. On a PC:
 
 | | Outdoors, 1080p | Outdoors, 4K |
 | :-- | --: | --: |
@@ -57,6 +80,15 @@ On its way: only its opening and the first outdoor area have been tried. Large t
 | Graphics memory | 0.7 GB | 1.1 GB |
 
 In 4K, its scenes are drawn at 3200 × 1800 and shown at 3840 × 2160: the game itself uses 1600 × 900 on the console, and Koï doubles it.
+
+On a Mac, on the same walk, with Koï 0.13.2:
+
+| | Outdoors, 1080p | Outdoors, 1440p | Outdoors, 4K |
+| :-- | --: | --: | --: |
+| Frames per second, average | 60.0 | 59.7 | 59.6 |
+| Frame time, P95 | 17.7 ms | 18.0 ms | 19.1 ms |
+| Frame time, P99 | 18.2 ms | 19.8 ms | 23.4 ms |
+| Longest frame | 19.3 ms | 61.0 ms | 31.1 ms |
 
 ## On a weaker PC
 
@@ -77,4 +109,4 @@ Its graphics memory was not slowed down, and its cores are fast: an old computer
 - **The play:** Koï 0.12.2, full screen. A script plays, and 30 seconds are measured, once per column (Zelda in 4K twice: the run with the longest frame is shown). With Koï 0.8, it was 49 seconds. Loading is left out: a race or a new place can stop for 0.1 to 0.4 seconds the first time.
 - **Frame time:** the time between two images. 16.7 ms is a perfect 60 frames per second. P99 means that 99 images out of 100 are at least that quick: the closer to 16.7, the smoother.
 - **Key press to screen:** 60 presses on a keyboard, watched on the PC's own output. It adds up to 17 ms of its own, and leaves out the delay of your screen and controller.
-- **On a Mac:** the same detail has not been measured yet. [What is known](https://github.com/{{ site.repository }}/blob/main/ENGINE.md)
+- **The Mac:** Apple M4, 16 GB of memory, plugged in, on 29 and 30 December 2026. The walk lasts 30 seconds, the race about a minute, in the game's own window. On battery, in low power mode, it is slower. [More figures](https://github.com/{{ site.repository }}/blob/main/ENGINE.md)

@@ -52,6 +52,8 @@ th { border: 0; font-size: 14px; font-weight: 600; color: var(--soft) }
 :is(th, td):first-child { padding-left: 0 }
 td:not(:first-child) { color: var(--soft) }
 td:nth-child(2):not(:has(img)) { color: var(--ink) }
+.state { white-space: nowrap; color: var(--soft) }
+.state.playable { color: var(--accent); font-weight: 600 }
 /* The menus' pictures, side by side */
 table:has(img) :is(tbody, tr) { display: contents }
 table:has(img) { display: grid; grid-template-columns: 1fr 1fr; gap: 28px 24px }
