@@ -995,8 +995,8 @@ static void copy_through_buffer(TexBackend *s, TexBackend *d, uint32_t bpp) {
 }
 static bool storage_sync(NvnTexture *t) {  // (true: copied)
     if (!t || !t->shared_storage) return false;
-    NvnTexture *sib[8], *src = NULL;
-    int n = nvn_texture_storage_siblings(t, sib, 8);
+    NvnTexture *src = NULL, *sib[64];  // (Mario Kart 8 Deluxe has over 8 on one: the newest was missed, its "Start Race?" screen pink)
+    int n = nvn_texture_storage_siblings(t, sib, 64);
     uint64_t mine = t->backend ? ((TexBackend *)t->backend)->wseq : 0;
     for (int i = 0; i < n; i++) {
         uint64_t w = ((TexBackend *)sib[i]->backend)->wseq;
