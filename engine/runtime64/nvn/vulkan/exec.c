@@ -2148,7 +2148,7 @@ static uint32_t cbuf_use(int stage) {  // constant buffers bound to a stage (c0 
 // of making them there and then: Mario Kart 8 Deluxe's race start met ~110 new programs in one frame (~90 ms of it).
 // Programs with a geometry stage (keyed by the draw's primitive) are not. NX_VK_NO_PROG_WARM=1: off.
 typedef struct { uint64_t h, vk, fk; uint8_t tint, pad[7]; } WarmRec;
-#define WARM_TAB 8192
+#define WARM_TAB 16384
 static struct { uint64_t h; Prog *p; } warm_tab[WARM_TAB];  // made ahead, by program key (warm_lock)
 static WarmRec *warm_recs;  // what the cache file had and what this run made: saved (warm_lock)
 static size_t warm_n, warm_cap;
@@ -2253,7 +2253,7 @@ void vk_programs_save(void) {
 
 int renderer_prepare(void) { return 0; }  // (NX_PREPARE: Metal's so far; here the first run fills the cache)
 
-#define PROG_TAB 4096
+#define PROG_TAB 16384
 static struct { uint64_t key; Prog *prog; uint32_t gen; } prog_tab[PROG_TAB];
 // (programs not in the pak: their key maps here once the miss is logged, until the fallback has their stages - gen:
 // nx_shader_gen() when it last looked)
@@ -2608,7 +2608,7 @@ typedef struct {
 // state: 0 building, 1 ready, 2 failed. cache_only: build_pipeline only takes it from the pipeline cache (on the
 // translating thread, at the draw that first needs it) - else it stays 0 and goes to the background builders
 typedef struct { PipeKey k; uint64_t hash; VkPipeline pipe; _Atomic int state; bool cache_only; _Atomic bool taken; } Pipe;
-#define PIPE_TAB 8192
+#define PIPE_TAB 32768  // (never full: a game learns thousands as it is played)
 static struct { uint64_t key; Pipe *pipe; } pipe_tab[PIPE_TAB];
 
 // 8 bytes a step (PipeKey is ~700 bytes, hashed per draw); in-memory tables only - hmix values are compared with

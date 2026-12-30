@@ -1744,7 +1744,7 @@ static uint32_t cbuf_use(int stage) {
     return m;
 }
 
-#define PROG_TAB 4096
+#define PROG_TAB 16384
 static struct { uint64_t key; Prog *prog; uint32_t gen; } prog_tab[PROG_TAB];  // gen: when a stage was last found missing
 static Prog prog_missing = {.state = 2};
 static bool draw_must_wait(void);
@@ -2018,7 +2018,7 @@ typedef struct {
     float point_size;       // (points; 1 otherwise)
 } PipeKey;
 typedef struct { PipeKey k; id<MTLRenderPipelineState> pipe; _Atomic int state; _Atomic bool taken; bool noted, asked; } Pipe;
-#define PIPE_TAB 8192
+#define PIPE_TAB 32768  // (never full: a game learns thousands as it is played)
 static struct { uint64_t key; Pipe *pipe; } pipe_tab[PIPE_TAB];
 #define ZERO_STREAM 16
 
