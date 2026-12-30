@@ -109,6 +109,7 @@ The game picks its own size for a race (1440x810 to 1600x900), which Koï multip
 | Video memory (PC) | Empty reserves: upload buffers of 64 MB, now 16 and given back when idle | 1,149 to 631 MB |
 | First race at 3 fps for 5 seconds (PC) | Its effects were built as they came. The list noted on the Mac (`mtl_pipelines.bin`) is built during the title screen: 2,353 in 6 s | gone |
 | Pause as a race loads (Mac) | Look-ahead, list of effects, every shader translated beforehand: [ENGINE.md](../../../ENGINE.md#removing-the-pauses) | 4.0 to 8.2 s, now 0.33 to 0.45 s |
+| Up to 1.6 s of pause as a track loads for the first time (Mac) | The list of effects held 2,358, noted on a few tracks: some 200 were missing on each new one. It now holds those of more tracks, noted in real play (2026-12-30). On the PC, twice as many take 5.6 s once, during the title screen, and 250 to 330 MB more memory; the first race stays at 60 fps | to measure on a new installation |
 | Walls bright blue on some tracks (PC) | The game draws 2 of the 5 levels of its light cubes, and shades with a little of the third, which held what an older picture had left. Such pictures now start cleared, as on the console | fixed |
 | Patches of the sky flicker pink on Sky-High Sundae (Mac) | Two skies are drawn at the very end of the depth range, the blue one over the pink one. Some pixels came out just short of it, and the blue one lost there. Such draws are now pushed to the end (`find_far_plane`, `nvn/metal/exec.m`) | fixed |
 | "Start Race?" and the driver list of MKTV on a pink background instead of the blurred menu (Mac) | Over 8 pictures share that memory, and only 8 were looked at to find the newest (`storage_sync`) | fixed |
@@ -126,6 +127,7 @@ Before Koï, in stonejing's engine (their version 4.0.1, their PCs), useful to k
 
 ## Tried for nothing
 
+- **"texture type mismatch" in the log** (2026-12-30): some particles read a cube reflection, and the game leaves a flat picture in its place. Its strength, read during a race on the first track (PC), is 0 in both shaders: the empty picture changes nothing. Other tracks not checked.
 - **Unscrambling textures on the graphics card** (stonejing): right picture, but slower as a track loads, 388 to 580 ms against 250 to 317. Off by default, `NX_GPU_DESWIZZLE=1`.
 - **For the black road** (stonejing): conditional rendering, a tolerance on the depth test, draws lost without a word, the code translator. None was the cause.
 - **For the white signs** (stonejing): the texture pack, the automatic clears, `storage_sync`, effects still being built. A captured frame does not show the defect: it starts from a saved state.
