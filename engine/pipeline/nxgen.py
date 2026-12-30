@@ -280,7 +280,7 @@ def stable_groups(fns, size, limit, alone, layout):
 
 def lift_chunks(args, m, plan, entries, fast, stats, outdir, written):
     """Emit the IR chunks of plan [(prefix, fns)]. Chunks are independent once the function table and the fast ABI
-    are known, so they go to a pool of worker processes (NX_GEN_JOBS, default: the CPU count; 1 = in this process).
+    are known, so they go to a pool of worker processes (NX_GEN_JOBS; 1 = in this process).
     The output is the same as the serial run's: a chunk's text depends only on its own functions.
     A chunk whose key (chunk_key) matches the last run's (chunk_cache.json) and whose files are still there is kept as
     it is, with its statistics from that run (NX_GEN_FULL=1: emit everything)."""
@@ -319,7 +319,10 @@ def lift_chunks(args, m, plan, entries, fast, stats, outdir, written):
         )
     fns_of = dict(todo)
     plan = todo
-    jobs = int(os.environ.get("NX_GEN_JOBS", "0")) or os.cpu_count() or 1
+    # (two threads in three, as ir.py's clangs: each holds 200 MB)
+    jobs = int(os.environ.get("NX_GEN_JOBS", "0")) or max(
+        1, (os.cpu_count() or 1) * 2 // 3
+    )
     jobs = min(jobs, len(plan))
 
     def done(res):

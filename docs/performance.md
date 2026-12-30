@@ -26,11 +26,11 @@ How far each game plays, how fast, and the computer you need. [How it is measure
 | :-- | :-- | :-- |
 | Processor | 4 recent cores, with AVX2 | 6 cores, such as a Ryzen 5 5600 |
 | Graphics card | 4 GB, such as a GeForce GTX 1650 Super | 8 GB, such as a GeForce RTX 4060 |
-| Memory | 16 GB: installing a game takes up to 7 GB | 16 GB |
+| Memory | 8 GB | 16 GB |
 | System | Windows 10 or 11, 64-bit | Windows 11 |
 | Free space | twice the size of each game, plus 8 GB | the same, on an SSD |
 
-*Only the recommended PC has really been tried. The minimum is an estimate, made by slowing that PC down. No AMD or Intel graphics card has been tried yet: [tell us how yours does](https://github.com/{{ site.repository }}/issues).*
+*Only the recommended PC has really been tried. The minimum is an estimate, made by slowing that PC down, and by leaving it 8 GB of memory. No AMD or Intel graphics card has been tried yet: [tell us how yours does](https://github.com/{{ site.repository }}/issues).*
 
 ## Mario Kart 8 Deluxe
 

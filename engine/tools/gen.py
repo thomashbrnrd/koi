@@ -344,6 +344,9 @@ def sanitize(sym):
     return "hle_" + re.sub(r"[^A-Za-z0-9_]", "_", sym)
 
 
+CACHED = 200_000  # (instructions kept: a whole game's take gigabytes)
+
+
 class Module:
     def __init__(self, name, path, base, simd="asm"):
         self.name = name
@@ -407,6 +410,8 @@ class Module:
             except Unsupported as e:
                 self.stats["unsupported"] += 1
                 ins = Insn("trap", f"rt_udf(c, {hx(a)}); /* {e} */")
+            if len(self.cache) >= CACHED:
+                self.cache.clear()
             self.cache[a] = ins
         return ins
 
