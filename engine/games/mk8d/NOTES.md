@@ -79,6 +79,15 @@ In Koï at 2560x1440, a player at the wheel on DK Summit (2026-12-30, one sessio
 
 Two short dips are left before the race, in the menus and as the track loads: half a second at 44 fps, and one frame of 0.16 s.
 
+Four players on DK Summit with 0.13.3 (2026-12-30, one run each, 62 s of the first lap, simulated controllers with the game's driving aids, the engine in its own window):
+
+| | Frame rate | GPU, mean | GPU, at most | Longest frame, saved pictures aside |
+| --- | --- | --- | --- | --- |
+| 2560x1440 | 59.8 fps | 6.7 ms | 7.3 ms | 26 ms |
+| 3840x2160 | 59.9 fps | 7.7 ms | 8.9 ms | 21 ms |
+
+Each player sees 30 images a second: the game draws the two upper views in one frame and the two lower ones in the next (four frames in a row compared). One pause is left as the race loads: 0.14 s at 1440p, 0.36 s in 4K.
+
 The game picks its own size for a race (1440x810 to 1600x900), which Koï multiplies by 1.33 for 1440p.
 
 ## What made it better
