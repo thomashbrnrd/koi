@@ -28,6 +28,7 @@ uint64_t os_now_ns(void);  // monotonic: the guest's clock (without the time nxh
 uint64_t os_host_now_ns(void);  // monotonic, the host's own
 void os_clock_freeze(void), os_clock_thaw(void);  // stop os_now_ns / go on without the stopped time (host64.c)
 uint32_t os_random(void);
+const char *os_player_name(void);  // NX_PLAYER_NAME, in UTF-8 (getenv's is not on Windows); NULL: none
 
 bool os_reserve_guest(void);                     // claim the 4 GB guest window at GUEST_BASE
 int os_reexec(void);  // run this program again (same command line) and return its exit code

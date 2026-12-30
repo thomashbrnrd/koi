@@ -82,7 +82,8 @@ static void profile(Service *s, IpcReq *req, IpcResp *resp) {
         memset(resp->data, 0, 0x38);
         memcpy(resp->data, g_user_id, 16);
         *(uint64_t *)(resp->data + 16) = 1600000000;
-        strcpy((char *)resp->data + 24, "Toad");
+        const char *name = os_player_name();
+        snprintf((char *)resp->data + 24, 0x21, "%s", name ? name : "Toad");
         resp_size(resp, 0x38);
         if (req->cmd == 0 && out_buf(req, 0)) memset(G2H(out_buf(req, 0)->addr), 0, out_buf(req, 0)->size);
         break;

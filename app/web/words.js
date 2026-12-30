@@ -157,6 +157,12 @@ const words = {
       'La mise à jour de Koï a échoué. Vérifie ta connexion à Internet, ou prends la nouvelle version sur son site.',
     'Open its site': 'Ouvrir son site',
 
+    // The player's name
+    'Your name': 'Ton prénom',
+    Space: 'Espace',
+    Erase: 'Effacer',
+    'Games that show the name of the player will use it.': 'Les jeux qui affichent le nom du joueur l’utiliseront.',
+
     // Questions
     Cancel: 'Annuler',
     'Got it': 'Compris',
@@ -165,8 +171,6 @@ const words = {
     '{0} is still open. Close it to play {1}? Anything not saved will be lost.':
       '{0} est encore ouvert. Le fermer pour lancer {1} ? Ce qui n’est pas sauvegardé sera perdu.',
     'Close and play': 'Fermer et jouer',
-    'Soon, you will choose the player here, each with their own saves.':
-      'Tu pourras bientôt choisir ici le joueur, avec ses propres sauvegardes.',
     'Quit Koï? The installation in progress will have to be started again.': 'Quitter Koï ? L’installation en cours sera à relancer.',
     'Quit Koï?': 'Quitter Koï ?',
     Quit: 'Quitter',

@@ -157,6 +157,14 @@ int os_reexec(void) {
     return (int)code;
 }
 
+const char *os_player_name(void) {
+    static char name[64];
+    wchar_t w[32];
+    DWORD n = GetEnvironmentVariableW(L"NX_PLAYER_NAME", w, 32);
+    if (!n || n >= 32 || !WideCharToMultiByte(CP_UTF8, 0, w, -1, name, sizeof name, NULL, NULL)) return NULL;
+    return name;
+}
+
 // The player's exe (<title>.exe) runs in playdir when there is one, the agent's (<title>_priv.exe) in rundir: each its
 // own logs, caches and scratch files, so nx.py run / ctl can test while the player plays (nx.py play makes playdir).
 void os_enter_rundir(void) {

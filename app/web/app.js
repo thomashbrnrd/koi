@@ -23,6 +23,10 @@ const settings = [
   { name: 'Show FPS', values: ['No', 'Yes'], at: 0 },
 ];
 let lang = 'en';
+let name = '', // the player's, given to the games
+  typed = '';
+const longest = 10; // letters: what games leave room for
+const letters = { en: "qwertyuiopasdfghjkl'zxcvbnm-", fr: "azertyuiopqsdfghjklmwxcvbn'-" };
 let running = null,
   current = games[0]?.id,
   layer = null,
@@ -185,8 +189,22 @@ const screens = {
       <button class="main" data-k="u1" data-act="back">${t('Cancel')}</button></div>`,
     [],
   ],
+  name: () => [
+    t('Your name'),
+    `<div class="list typing"><p class="typed">${esc(typed)}<i></i></p>
+      <div class="letters">${[...letters[lang], ...'éèêëàâçîïôùü'].map((c, i) => `<button data-k="l-${i}" data-act="letter">${esc(cased(c))}</button>`).join('')}</div>
+      <button class="main alt" data-k="space" data-act="space">${t('Space')}</button><button class="main alt" data-k="erase" data-act="erase">${t('Erase')}</button><button class="main" data-k="named" data-act="named">${t('All set')}</button>
+      <p class="lead">${t('Games that show the name of the player will use it.')}</p></div>`,
+    [['Y', t('Erase'), 'erase']],
+  ],
   step: 0,
 };
+// A capital at the start of each word
+const cased = c => (/(^|[ -])$/.test(typed) ? c.toUpperCase() : c);
+function type(c) {
+  if (typed.length < longest && (c !== ' ' || /[^ ]$/.test(typed))) typed += cased(c);
+  draw();
+}
 // Les manettes connectées, chacune avec ses voyants : autant d'allumés que le numéro du joueur
 const lights = i => `<span class="lights">${[0, 1, 2, 3].map(n => `<i class="${n <= i ? 'lit' : ''}"></i>`).join('')}</span>`;
 function showPads(names) {
@@ -309,7 +327,7 @@ function launch() {
   const again = running && !opening;
   if (app && !running) {
     opening = true;
-    send('play', g.id);
+    send('play', `${g.id}\n${name}`);
   }
   running = g.id;
   g.played = 'today';
@@ -391,7 +409,22 @@ const acts = {
     save();
     home();
   },
-  me: () => ask(t('Soon, you will choose the player here, each with their own saves.'), t('Got it')),
+  me() {
+    typed = name;
+    show('name');
+  },
+  letter: e => type(e.textContent),
+  space: () => type(' '),
+  erase() {
+    typed = typed.slice(0, -1);
+    draw();
+  },
+  named() {
+    name = typed.trim();
+    save();
+    greet();
+    leaveLayer();
+  },
   update: () =>
     running || queue.length
       ? ask(t(running ? 'Close your game first, then update Koï.' : 'Wait for the installation to end, then update Koï.'), t('Got it'))
@@ -473,6 +506,10 @@ function theme() {
   document.documentElement.dataset.theme = ['', 'light', 'dark'][settings[0].at];
 }
 
+const greet = () => {
+  $('#who').textContent = name || t('Player {0}', 1);
+};
+
 // The chosen language, else the system's if Koï has it, else English
 function speak() {
   const system = navigator.language.slice(0, 2);
@@ -482,7 +519,7 @@ function speak() {
     e.dataset.say ||= e.textContent; // the English, which the first translation replaces
     e.textContent = t(e.dataset.say);
   }
-  $('#who').textContent = t('Player {0}', 1);
+  greet();
   $('#online').ariaLabel = t('Connected');
   showPads(pads);
   if (app) send('language', [lang, t('Hide Koï'), t('Full Screen'), t('Quit Koï')].join('\n'));
@@ -496,7 +533,7 @@ const define = () => running && tell('res', [1, 13, 2][settings[3].at]);
 function save() {
   if (!app) return;
   order = games.map(g => g.id);
-  send('save', JSON.stringify({ folders, hidden, order, full, settings: Object.fromEntries(settings.map(s => [s.name, s.at])) }));
+  send('save', JSON.stringify({ name, folders, hidden, order, full, settings: Object.fromEntries(settings.map(s => [s.name, s.at])) }));
 }
 function state(g) {
   if (!queue.includes(g.id)) g.prep = built.includes(g.id) ? undefined : (g.prep ?? -1);
@@ -505,7 +542,7 @@ window.koi = {
   start(kept, own) {
     version = own;
     try {
-      ({ folders = [], hidden = [], order = [], full = false } = JSON.parse(kept));
+      ({ name = '', folders = [], hidden = [], order = [], full = false } = JSON.parse(kept));
       for (const s of settings) s.at = JSON.parse(kept).settings?.[s.name] ?? JSON.parse(kept).settings?.[words.fr[s.name]] ?? 0;
     } catch {
       /* premier lancement */
@@ -719,6 +756,7 @@ const press = {
   Y() {
     if (playing() || answer) return;
     if (layer === 'all') acts.sort();
+    else if (layer === 'name') acts.erase();
     else if (!layer && document.activeElement?.dataset.game) acts.options();
   },
   X: () => !playing() && !answer && !layer && acts.close(),
@@ -748,6 +786,11 @@ document.addEventListener('keydown', event => {
     event.preventDefault();
     if (usb(event.code) && !event.repeat) tell('key', usb(event.code), 1);
     return;
+  }
+  if (layer === 'name' && !answer && (event.key === 'Backspace' || /^[\p{Script=Latin} '’-]$/u.test(event.key))) {
+    event.preventDefault();
+    event.key === 'Backspace' ? acts.erase() : type(event.key.replace('’', "'"));
+    return focusOn(find('named')); // so that Enter ends
   }
   const arrow = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
   const name = { Enter: 'A', ' ': 'A', Escape: playing() ? 'Home' : 'B', Backspace: 'B', y: 'Y', x: 'X', h: 'Home' }[event.key];

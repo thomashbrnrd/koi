@@ -27,6 +27,8 @@ The result stays in Koï's folder, ready to start.
 - **The app** is what you see: the menu, the covers, the settings. It starts the game, pauses it and closes it.
 - **The engine** runs the game. When the game asks the console to open a file, play a sound, read a controller or save, the engine answers in its place. When the game asks to draw, the engine passes it on to your graphics card, and the picture appears in Koï's window.
 
+If you typed your name, at the top left of the menu, the app gives it to the engine when a game starts. Games that show the name of the player then show yours.
+
 The two talk in short lines of text: "pause", "the Home button was pressed", "a game asks who is playing".
 
 ## Updating Koï
@@ -54,7 +56,7 @@ Everything is in one folder: `Library/Application Support/Koi` on a Mac, `%LOCAL
 | `games` | The installed games, a folder each. If a game closes by itself, `run/log.txt` in its folder says what happened; `log.1.txt` to `log.10.txt` are the times before, the latest first |
 | `saves` | Your saves, apart from the games |
 | `covers` | The covers |
-| `state.json` | Your settings |
+| `state.json` | Your settings, and your name |
 
 Your own game files are only read, never changed.
 

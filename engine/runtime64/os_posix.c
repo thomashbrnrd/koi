@@ -658,6 +658,11 @@ int os_reexec(void) {
     return 1;
 }
 
+const char *os_player_name(void) {
+    const char *name = getenv("NX_PLAYER_NAME");
+    return name && *name ? name : NULL;
+}
+
 void os_enter_rundir(void) {  // (the player's exe: playdir when there is one; os_win.c)
     char dir[4096];
     if (!os_exe_path(dir, sizeof dir - 16)) return;

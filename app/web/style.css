@@ -503,6 +503,44 @@ nav button.on,
   animation: sit 0.25s ease-out;
 }
 
+.typing {
+  text-align: center;
+}
+.typing .lead {
+  margin-inline: auto;
+}
+.typed {
+  height: 5.4rem;
+  margin-bottom: 2.4rem;
+  font-size: 4rem;
+  font-weight: 600;
+  white-space: pre;
+}
+.typed i {
+  display: inline-block;
+  width: 0.3rem;
+  height: 3.6rem;
+  margin-left: 0.4rem;
+  vertical-align: middle;
+  background: var(--red);
+}
+.letters {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 1rem;
+  margin-bottom: 2.4rem;
+}
+.letters button {
+  padding: 1rem 0;
+  border-radius: 0.6rem;
+  background: var(--panel);
+  text-align: center;
+  font-size: 2.2rem;
+}
+.letters .on {
+  outline: 0.4rem solid var(--red);
+}
+
 #ask {
   position: absolute;
   inset: 0;

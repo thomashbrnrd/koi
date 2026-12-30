@@ -198,7 +198,7 @@ static void heard(const std::string& line) {
   }
 }
 
-static void play(const std::string& id) {
+static void play(const std::string& id, const std::string& name) {
   if (!games.contains(id) || !prepared(id)) return shell::script("koi.ended()");
   const fs::path saves = fs::path(shell::data()) / "saves" / id;  // apart: they outlive the game's files
   std::error_code error;
@@ -210,7 +210,8 @@ static void play(const std::string& id) {
       {{"NX_LAUNCHER", "1"},
        {"NX_GAME_PACK", (home(id) / "pack").string()},
        {"NX_SAVE_DIR", saves.string()},
-       {"NX_LANGUAGE", french && games[id].french ? "fr" : "en-US"}},
+       {"NX_LANGUAGE", french && games[id].french ? "fr" : "en-US"},
+       {"NX_PLAYER_NAME", name}},
       [] { shell::script("koi.opened()"); }, heard, [] { shell::script("koi.ended()"); });
 }
 
@@ -322,7 +323,8 @@ static void message(const std::string& text) {
   } else if (name == "prepare") {
     prepare(rest);
   } else if (name == "play") {
-    play(rest);
+    const size_t end = rest.find('\n');  // the game, then the player's name
+    play(rest.substr(0, end), rest.substr(end + 1));
   } else if (name == "tell") {
     shell::tell_game(rest);
   } else if (name == "stop") {
