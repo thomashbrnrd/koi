@@ -22,7 +22,8 @@ rsync -a --exclude __pycache__ --exclude test --exclude idlelib --exclude tkinte
   --exclude 'config-3.13*' --exclude conda-site.pth --exclude '_tkinter*' --exclude '_test*' --exclude '/python3.13/site-packages/pip*' --exclude '/python3.13/site-packages/PIL' \
   --exclude '/python3.13/site-packages/pillow*' --exclude '/python3.13/site-packages/unicorn*' "$env/lib/python3.13" "$out/lib/"
 clang -O2 -shared -o "$out/build/texpipe/yaz0.dll" tools/texpipe/yaz0.c
-rm "$out/tools/texpipe/yaz0.c"
+clang -O2 -o "$out/build/a32" tools/a32/a32.c
+rm "$out/tools/texpipe/yaz0.c" "$out/tools/a32/a32.c"
 
 # The libraries of all these programs, and theirs
 found=1

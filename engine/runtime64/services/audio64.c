@@ -671,7 +671,7 @@ static void aux_process(Renderer *r, Effect *fx, Mix *m) {
 static uint64_t i3dl2_fn(int which) {
     static uint64_t a[3];
     static int done;
-    if (!done) {
+    if (!done && !g_arm32) {  // (32-bit code cannot take the addresses it is given here)
         done = 1;
         a[0] = loader_find_symbol("_ZN2nn5audio27InitializeI3dl2ReverbEffectEPKNS0_20I3dl2ReverbParameterEPNS0_16I3dl2ReverbStateEPv");
         a[1] = loader_find_symbol("_ZN2nn5audio32UpdateI3dl2ReverbEffectParameterEPKNS0_20I3dl2ReverbParameterEPNS0_16I3dl2ReverbStateEb");

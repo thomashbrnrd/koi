@@ -36,7 +36,8 @@ Copy-Item runtime64/hle/*.c "$out/runtime64/hle/"  # which functions of the game
 Copy-Item -Recurse runtime64/cpu_ir "$out/runtime64/"
 Copy-Item runtime64/*.h "$out/runtime64/"
 run clang -O2 -shared -o "$out/build/texpipe/yaz0.dll" tools/texpipe/yaz0.c
-Remove-Item "$out/tools/texpipe/yaz0.c", "$out/build/texpipe/*" -Exclude yaz0.dll
+run clang -O2 -D_CRT_SECURE_NO_WARNINGS -o "$out/build/a32.exe" tools/a32/a32.c
+Remove-Item "$out/tools/texpipe/yaz0.c", "$out/tools/a32/a32.c", "$out/build/texpipe/*" -Exclude yaz0.dll
 
 # What compiles a game on the player's PC
 Copy-Item "$llvm/clang.exe", "$llvm/lld-link.exe" "$out/bin/"

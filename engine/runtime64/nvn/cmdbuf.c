@@ -503,6 +503,8 @@ static CmdRec *record_copy_(Cpu *c, NvnArgs *na, uint32_t op, int arg, uint32_t 
     Snap s = snap(c);
     CmdRec *r = record(c, op, len, &s);
     if (s.x[arg] && len) memcpy(r->extra, GP(s.x[arg]), len);
+    if (g_arm32 && (op == CMD_BIND_VERTEX_BUFFERS || op == CMD_BIND_UNIFORM_BUFFERS || op == CMD_BIND_STORAGE_BUFFERS))
+        for (uint32_t i = 12; i < len; i += 16) memset((uint8_t *)r->extra + i, 0, 4);  // (the size has 4 bytes, then anything)
     return r;
 }
 #define record_copy(c, op, arg, len) record_copy_(c, na, op, arg, len)
@@ -714,10 +716,10 @@ NVN(nvnCommandBufferSetRenderTargets) {
     int n = (int)s.x[1];
     if (n > 8) n = 8;
     RtRec rt = {0};
-    const uint64_t *colors = s.x[2] ? GP(s.x[2]) : NULL, *views = s.x[3] ? GP(s.x[3]) : NULL;
     for (int i = 0; i < n; i++) {
-        rt.tex[i] = colors && colors[i] ? (uint64_t)(uintptr_t)HOST(NvnTexture, colors[i]) : 0;
-        if (views && views[i]) { rt.has_view[i] = 1; memcpy(&rt.views[i], GP(views[i]), sizeof(NvnTextureView)); }
+        uint64_t color = s.x[2] ? LDPTR(s.x[2], i) : 0, view = s.x[3] ? LDPTR(s.x[3], i) : 0;
+        rt.tex[i] = color ? (uint64_t)(uintptr_t)HOST(NvnTexture, color) : 0;
+        if (view) { rt.has_view[i] = 1; memcpy(&rt.views[i], GP(view), sizeof(NvnTextureView)); }
     }
     rt.depth = s.x[4] ? (uint64_t)(uintptr_t)HOST(NvnTexture, s.x[4]) : 0;
     if (s.x[5]) { rt.has_dview = 1; memcpy(&rt.dview, GP(s.x[5]), sizeof(NvnTextureView)); }

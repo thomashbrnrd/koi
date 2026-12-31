@@ -15,6 +15,7 @@ enum { R_ABS64 = 257, R_GLOB_DAT = 1025, R_JUMP_SLOT = 1026, R_RELATIVE = 1027 }
 
 typedef struct { uint32_t name; uint8_t info, other; uint16_t shndx; uint64_t value, size; } Elf64Sym;
 typedef struct { uint64_t off, info; int64_t addend; } Elf64Rela;
+typedef struct { uint32_t name, value, size; uint8_t info, other; uint16_t shndx; } Elf32Sym;
 
 static size_t lz4_decompress(const uint8_t *src, size_t srclen, uint8_t *dst, size_t dstlen) {
     const uint8_t *s = src, *se = src + srclen;
@@ -99,13 +100,20 @@ static void load_nso(Module *m, const char *path, uint64_t base) {
         (unsigned long long)m->nsyms);
 }
 
+static bool read_dyn(uint64_t at, uint64_t d[2]) {
+    d[0] = LDPTR(at, 0);
+    d[1] = LDPTR(at, 1);
+    return d[0] != DT_NULL;
+}
+
 // MOD0 -> the dynamic section's symbol table, init / fini (the same in NSOs and NROs)
 static void parse_dynamic(Module *m) {
+    bool a32 = arm32_module(m);
     uint64_t base = m->base;
     uint32_t mod0 = LD32(base + 4);
     uint64_t mod = base + mod0;
     m->dynamic = mod + (int32_t)LD32(mod + 4);
-    for (uint64_t *d = G2H(m->dynamic); d[0] != DT_NULL; d += 2) {
+    for (uint64_t at = m->dynamic, d[2]; read_dyn(at, d); at += a32 ? 8 : 16) {
         switch (d[0]) {
         case DT_SYMTAB: m->symtab = base + d[1]; break;
         case DT_STRTAB: m->strtab = base + d[1]; break;
@@ -155,7 +163,13 @@ void loader_remove_nro(uint64_t base) {  // (slot kept, emptied: lookups skip it
         if (g_modules[i].base == base) { g_modules[i].nsyms = 0; g_modules[i].size = 0; }
 }
 
-static Elf64Sym *sym(Module *m, uint64_t i) { return (Elf64Sym *)G2H(m->symtab) + i; }
+static Elf64Sym *sym_read(Module *m, uint64_t i, Elf64Sym *to) {
+    if (!g_arm32) return (Elf64Sym *)G2H(m->symtab) + i;
+    const Elf32Sym *s = (const Elf32Sym *)G2H(m->symtab) + i;
+    *to = (Elf64Sym){s->name, s->info, s->other, s->shndx, s->value, s->size};
+    return to;
+}
+#define sym(m, i) sym_read(m, i, &(Elf64Sym){0})
 static const char *symname(Module *m, Elf64Sym *s) { return (const char *)G2H(m->strtab + s->name); }
 
 static uint32_t elf_hash(const char *name) {
@@ -243,7 +257,30 @@ static uint64_t resolve(Module *m, uint32_t symidx) {
     return hle_register(name, NULL);
 }
 
+// 32-bit modules: Elf32_Rel, the addend in place
+static void relocate32(Module *m) {
+    uint64_t rel = 0, relsz = 0, jmprel = 0, pltsz = 0;
+    int stubs = 0, count = 0;
+    for (uint64_t at = m->dynamic, d[2]; read_dyn(at, d); at += 8) {
+        if (d[0] == 17) rel = m->base + d[1];  // DT_REL
+        if (d[0] == 18) relsz = d[1];          // DT_RELSZ
+        if (d[0] == DT_JMPREL) jmprel = m->base + d[1];
+        if (d[0] == DT_PLTRELSZ) pltsz = d[1];
+    }
+    for (int pass = 0; pass < 2; pass++)
+        for (uint64_t at = pass ? jmprel : rel, end = at + (pass ? pltsz : relsz); at < end; at += 8, count++) {
+            uint32_t *where = G2H(m->base + LD32(at)), info = LD32(at + 4), type = info & 0xFF;
+            if (type == 23) { *where += (uint32_t)m->base; continue; }  // R_ARM_RELATIVE
+            if (type != 2 && type != 21 && type != 22) FATAL("%s: reloc type %u\n", m->name, type);  // ABS32, GLOB_DAT, JUMP_SLOT
+            uint64_t s = resolve(m, info >> 8);
+            *where = s ? (uint32_t)s + (type == 2 ? *where : 0) : 0;
+            stubs += hle_is_host_addr(s);
+        }
+    LOG("relocated %-7s (%d relocations, %d imports bound to host functions)\n", m->name, count, stubs);
+}
+
 static void relocate(Module *m) {
+    if (g_arm32) { relocate32(m); return; }
     uint64_t rela = 0, relasz = 0, jmprel = 0, pltsz = 0, relr = 0, relrsz = 0;
     for (uint64_t *d = G2H(m->dynamic); d[0] != DT_NULL; d += 2) {
         if (d[0] == DT_RELA) rela = m->base + d[1];

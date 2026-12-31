@@ -19,11 +19,12 @@ const char *nvn_sig_of(const char *name);  // (by name, at run time; NULL: no en
     static void nvnbody_##name(Cpu *c, NvnArgs *na)
 
 #define GP(a) ((void *)G2H(a))  // guest address -> host pointer
+#define ADDR(a) H2G(G2H(a))      // guest pointer -> guest address, in full
 // argument helpers
 #define A(i) (na->x[(i)])
 #define AP(i) ((void *)GP(na->x[(i)]))  // (bytes: GNU void * arithmetic; only for non-null arguments: GP(0) is not NULL)
 #define AF(i) (na->f[(i)])
-#define RET(v) do { c->x[0] = (uint64_t)(v); } while (0)
+#define RET(v) do { c->x[0] = (uint64_t)(v); } while (0)  // (a 32-bit game's r1: arm32_hle_out)
 #define RETF(fl) do { float f_ = (fl); uint32_t b_; memcpy(&b_, &f_, 4); c->v[0] = b_; } while (0)
 #define HOST(T, guest) ((T *)(uintptr_t)(*(uint64_t *)GP(guest)))
 #define SET_HOST(guest, p) (*(uint64_t *)GP(guest) = (uint64_t)(uintptr_t)(p))

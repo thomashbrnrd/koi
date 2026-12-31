@@ -74,3 +74,7 @@ d2r-mobile (`~/Code/d2r-mobile`, MIT, (c) 2026 jhaizhou) runs D2R's Switch modul
 | `tools/nce/equiv.py` | `dm/verify/equiv.py` | reads `layout.json`; constant sites count as host sites |
 | `runtime64/cpu_nce/nce.S` | ideas of `dm/host/entry.S` (`_dm_gate`, `unimpl_stubs`) | rewritten for runtime64's `Cpu`: state crosses in the thread's Cpu, host code runs on the host stack |
 | `pipeline/nce.py` `write_embed_s` | `dm/ios/tools/gen_embed.py` | same three-section layout, generated with the rest of the build |
+
+## Ported from seedds/nxnative (MIT)
+
+`tools/a32/a32.c` comes from its `dm/tools/arm32_xlate.c`. Changed: it writes an uncompressed ARM64 NSO that the usual tools read, instead of the image its own loader expects.

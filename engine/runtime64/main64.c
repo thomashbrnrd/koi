@@ -98,7 +98,7 @@ static void boot_game(void *arg) {
         if (fread(meta, 1, sizeof meta, f) == sizeof meta && !memcmp(meta, "META", 4)) {
             prio = meta[0xE];
             memcpy(&stack_size, meta + 0x1C, 4);
-            if (!(meta[0xC] & 1)) FATAL("%s: a 32-bit process (runtime32 / toad32 runs those)\n", npdm_path);
+            if (!(meta[0xC] & 1) != g_arm32) FATAL("%s: a 32-bit game not converted (pipeline/arm32.py), or the reverse\n", npdm_path);
             // system resource size (svcGetInfo 16: non-zero turns on nn::os's virtual address memory manager) and the
             // program id from the ACI0 section (svcGetInfo 18)
             extern uint64_t g_system_resource_size, g_program_id;
@@ -132,6 +132,7 @@ static void boot_game(void *arg) {
     // nn::init::Start(thread handle, args, init_sdk, init_main): newer SDKs (Pikmin 4) take a fifth callback, run
     // after nnMain's setup; nothing for rtld to do there yet
     uint64_t start = loader_find_symbol("_ZN2nn4init5StartEmmPFvvES2_");
+    if (g_arm32) start = loader_find_symbol("_ZN2nn4init5StartEjjPFvvES2_");
     bool start5 = false;
     if (!start && (start = loader_find_symbol("_ZN2nn4init5StartEmmPFvvES2_S2_"))) start5 = true;
     if (!start) FATAL("nn::init::Start not found\n");
@@ -175,6 +176,7 @@ int main(int argc, char **argv) {
     g_game_root = root;
     extern void fs_prefetch_start(void);
     fs_prefetch_start();
+    arm32_init();
     if (!os_reserve_guest()) {
         // something landed in the window (address space layout randomization): start over, as LAS does
         const char *tries = getenv("NX_REEXEC");

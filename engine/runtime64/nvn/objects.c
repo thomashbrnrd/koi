@@ -108,8 +108,10 @@ NVN(nvnDeviceSetIntermediateShaderCache) { (void)c; }
 NVN(nvnDeviceGetTextureHandle) { RET((A(1) & 0xFFFFF) | ((A(2) & 0xFFF) << 20)); }
 NVN(nvnDeviceGetTexelFetchHandle) { RET(A(1) & 0xFFFFF); }
 NVN(nvnDeviceGetImageHandle) { RET(A(1) & 0xFFFFF); }
-NVN(nvnDeviceGetSeparateTextureHandle) { RET(A(1) & 0xFFFFF); }
-NVN(nvnDeviceGetSeparateSamplerHandle) { RET((A(1) & 0xFFF) << 20); }
+// (a struct: 32-bit code passes where to put it, before the arguments)
+#define RET_HANDLE(v) do { uint64_t v_ = (v); if (g_arm32) ST64(A(0), v_); else RET(v_); } while (0)
+NVN(nvnDeviceGetSeparateTextureHandle) { RET_HANDLE((g_arm32 ? c->x[2] : A(1)) & 0xFFFFF); }
+NVN(nvnDeviceGetSeparateSamplerHandle) { RET_HANDLE(((g_arm32 ? c->x[2] : A(1)) & 0xFFF) << 20); }
 NVN(nvnDeviceInstallDebugCallback) { (void)c; }
 NVN(nvnDeviceGenerateDebugDomainId) { RET(1); }
 static uint32_t window_origin, depth_mode;
@@ -586,7 +588,7 @@ NVN(nvnEventGetMemoryOffset) { RET(G(uint64_t, A(0), 16)); }
 NVN(nvnMemoryPoolBuilderSetDevice) { G(uint64_t, A(0), 0) = A(1); }
 NVN(nvnMemoryPoolBuilderSetDefaults) { memset(AP(0), 0, 0x20); G(uint32_t, A(0), 8) = 0x9; }
 NVN(nvnMemoryPoolBuilderSetFlags) { G(uint32_t, A(0), 8) = (uint32_t)A(1); }
-NVN(nvnMemoryPoolBuilderSetStorage) { G(uint64_t, A(0), 0x10) = A(1); G(uint64_t, A(0), 0x18) = A(2); }
+NVN(nvnMemoryPoolBuilderSetStorage) { G(uint64_t, A(0), 0x10) = ADDR(A(1)); G(uint64_t, A(0), 0x18) = A(2); }
 NVN(nvnMemoryPoolBuilderGetDevice) { RET(G(uint64_t, A(0), 0)); }
 NVN(nvnMemoryPoolBuilderGetFlags) { RET(G(uint32_t, A(0), 8)); }
 NVN(nvnMemoryPoolBuilderGetMemory) { RET(G(uint64_t, A(0), 0x10)); }
@@ -634,7 +636,7 @@ NVN(nvnMemoryPoolMapVirtual) {
     if (on) {
         const uint8_t *q = AP(2);
         for (uint32_t i = 0; i < (uint32_t)A(1); i++, q += 0x28) {
-            uint64_t ph = *(const uint64_t *)q;
+            uint64_t ph = LDPTR(H2G(q), 0);
             NvnPool *pp = ph ? HOST(NvnPool, ph) : NULL;
             LOG("[vmap] pool %llx virt %llx size %llx <- phys %llx (storage %llx size %llx flags %x) + %llx class %x frame %llu\n", (unsigned long long)A(0),
                 (unsigned long long)*(const uint64_t *)(q + 16), (unsigned long long)*(const uint64_t *)(q + 24), (unsigned long long)ph,
@@ -644,7 +646,7 @@ NVN(nvnMemoryPoolMapVirtual) {
     }
     const uint8_t *q = AP(2);
     for (uint32_t i = 0; i < (uint32_t)A(1); i++, q += 0x28) {
-        uint64_t ph = *(const uint64_t *)q;
+        uint64_t ph = LDPTR(H2G(q), 0);
         NvnPool *pp = ph ? HOST(NvnPool, ph) : NULL;
         {   // NX_DUMP_VMAP=<dir>: the physical memory of mappings of small pools, as it is when mapped
             static const char *dir = (const char *)1;
@@ -1512,7 +1514,7 @@ static void set_shaders(Cpu *c, NvnArgs *na, int stride) {
     p->backend = NULL;
     for (int i = 0; i < n; i++) {
         uint64_t code = *(uint64_t *)(data + i * stride);
-        const uint8_t *control = nvn_control_intern(GP(*(const uint64_t *)(data + i * stride + 8)));
+        const uint8_t *control = nvn_control_intern(GP(LDPTR(H2G(data + i * stride + 8), 0)));
         // (Switch 1's control sections have the same magic: its code starts with the 0x30-byte NVN header, 0x12345678)
         if (*(const uint32_t *)control == 0x98761234 && *(const uint32_t *)GP(code) != 0x12345678 &&
             *(const uint32_t *)(control + 0x38)) {  // (a size of 0: Switch 1 compute code, which has no NVN header either)
@@ -1579,7 +1581,7 @@ static void set_shaders(Cpu *c, NvnArgs *na, int stride) {
         if (dump == (const char *)1) dump = getenv("NX_DUMP_SHADERS");  // is mapped) and 4 KB of its control section
         if (dump) {
             char path[1024];
-            uint64_t ctl = *(const uint64_t *)(data + i * stride + 8);
+            uint64_t ctl = LDPTR(H2G(data + i * stride + 8), 0);
             for (int part = 0; part < 2; part++) {
                 uint64_t a = part ? ctl : code, n = 0;
                 while (n < (part ? 0x1000u : 0x10000u) && os_readable(a + n, 0x100)) n += 0x100;
@@ -1619,7 +1621,7 @@ NVN(nvnWindowBuilderGetNativeWindow) { RET(G(uint64_t, A(0), 8)); }
 NVN(nvnWindowBuilderGetNumTextures) { RET(G(uint32_t, A(0), 0x10)); }
 NVN(nvnWindowBuilderGetTexture) {
     int i = (int)A(1);
-    RET(i < (int)G(uint32_t, A(0), 0x10) ? ((uint64_t *)GP(G(uint64_t, A(0), 0x18)))[i] : 0);
+    RET(i < (int)G(uint32_t, A(0), 0x10) ? LDPTR(G(uint64_t, A(0), 0x18), i) : 0);
 }
 NVN(nvnWindowBuilderGetPresentInterval) { RET(G(uint32_t, A(0), 0x20)); }
 NVN(nvnWindowBuilderGetNumActiveTextures) { RET(G(uint32_t, A(0), 0x24)); }
@@ -1628,8 +1630,7 @@ NVN(nvnWindowInitialize) {
     NvnWindow *w = calloc(1, sizeof *w);
     w->num = (int)G(uint32_t, A(1), 0x10);
     if (w->num > 8) w->num = 8;
-    const uint64_t *tex = GP(G(uint64_t, A(1), 0x18));
-    for (int i = 0; i < w->num; i++) w->textures[i] = tex[i];
+    for (int i = 0; i < w->num; i++) w->textures[i] = LDPTR(G(uint64_t, A(1), 0x18), i);
     w->interval = (int)G(uint32_t, A(1), 0x20);
     w->active = G(uint32_t, A(1), 0x24) ? (int)G(uint32_t, A(1), 0x24) : w->num;
     // (the crop starts as the whole texture, as NVN has it: Unreal sizes its viewport from nvnWindowGetCrop - an
@@ -1985,7 +1986,7 @@ NVN(nvnVertexAttribStateSetStreamIndex) {
 NVN(nvnVertexAttribStateGetFormat) {
     uint32_t v = G(uint32_t, A(0), 0);
     *(uint32_t *)AP(1) = v & 0xFF;
-    *(int64_t *)AP(2) = v >> 13;
+    STPTR(A(2), v >> 13);  // (ptrdiff_t)
 }
 NVN(nvnVertexAttribStateGetStreamIndex) { RET((G(uint32_t, A(0), 0) >> 8) & 0x1F); }
 

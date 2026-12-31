@@ -34,26 +34,32 @@ def unpack(title, packages, *more):
     )
     if r.returncode:
         sys.exit(r.returncode)
+    if not more:
+        import arm32
+
+        arm32.convert(os.path.join(out, "exefs"), modules(os.path.join(out, "exefs")))
     return out
 
 
+def modules(exefs):
+    """Load order of the modules in exefs: main, subsdk0.., sdk (rtld is not loaded)"""
+    subsdk = sorted(n for n in os.listdir(exefs) if n.startswith("subsdk"))
+    return [
+        n for n in ("main", *subsdk, "sdk") if os.path.exists(os.path.join(exefs, n))
+    ]
+
+
 def module_bases(exefs):
-    """Load order and bases for the modules in exefs: main, subsdk0.., sdk (rtld is not loaded), 4 MB aligned from
-    0x7000000000 (the runtime64 window)."""
+    """Their bases: 4 MB aligned from 0x7000000000 (the runtime64 window), or from a 32-bit game's"""
+    import arm32
     from nso import Nso
 
-    order = (
-        ["main"]
-        + sorted(n for n in os.listdir(exefs) if n.startswith("subsdk"))
-        + ["sdk"]
-    )
     out, base = [], 0x7000000000
-    for n in order:
-        p = os.path.join(exefs, n)
-        if not os.path.exists(p):
-            continue
+    if arm32.head(os.path.join(exefs, "main")):
+        base = arm32.WINDOW + 0x200000
+    for n in modules(exefs):
         out.append((n, base))
-        base += (Nso(p).size + 0x3FFFFF) & ~0x3FFFFF
+        base += arm32.step(Nso(os.path.join(exefs, n)).size)
     return out
 
 

@@ -36,6 +36,7 @@ from pathlib import Path
 import lz4.block
 from capstone import CS_ARCH_ARM64, CS_MODE_ARM, Cs
 
+ARM32 = 0x3436332A  # (tools/a32/a32.c)
 PAGE = 0x4000  # (Apple's page: the key page and the patch area start on one)
 CONSTS = {
     "cntfrq": 19200000,
@@ -641,6 +642,8 @@ class Patcher:
     # ---- function boundaries (eh_frame_hdr)
     def func_starts(self):
         IMG = self.IMG
+        if struct.unpack_from("<I", IMG, 8)[0] == ARM32:
+            return []  # (only asked where x18 is used, which a32.c never does)
         m0 = struct.unpack_from("<I", IMG, 4)[0]
         assert IMG[m0 : m0 + 4] == b"MOD0"
         ehs = m0 + struct.unpack_from("<i", IMG, m0 + 16)[0]
@@ -907,8 +910,9 @@ def main():
         )
     hle = []
     if a.hle and os.path.exists(a.hle):
-        syms = module_symbols(img)
-        for n in Path(a.hle).read_text().split():
+        names = Path(a.hle).read_text().split()
+        syms = module_symbols(img) if names else {}
+        for n in names:
             if n in syms:
                 hle.append((syms[n], n))
     p = Patcher(img, segs).run(hle)

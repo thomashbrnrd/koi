@@ -5,8 +5,36 @@
 // bodies cast where they want 32 bits; 'i' is sign-extended from its low 32 bits.
 #include "nvn.h"
 
+// From 32-bit code (AAPCS32, VFP variant): 64-bit arguments ('l') in an even pair of registers or 8-aligned on the
+// stack, floats in the first free of s0-s15, then 4-byte stack slots.
+static void decode32(Cpu *c, const char *sig, NvnArgs *a) {
+    int ncrn = 0, nsrn = 0, xi = 0, fi = 0;
+    uint64_t sp = c->x[13];
+    for (const char *t = sig; *t; t++) {
+        uint32_t w;
+        uint64_t v;
+        if (*t == 'f') {
+            if (nsrn < 16) { w = (uint32_t)(c->v[nsrn / 4] >> 32 * (nsrn % 4)); nsrn++; }
+            else { w = LD32(sp); sp += 4; }
+            if (fi < 8) memcpy(&a->f[fi++], &w, 4);
+            continue;
+        }
+        if (*t == 'l') {
+            ncrn = (ncrn + 1) & ~1;
+            if (ncrn < 4) { v = c->x[ncrn + 1] << 32 | (uint32_t)c->x[ncrn]; ncrn += 2; }
+            else { sp = (sp + 7) & ~7ull; v = LD64(sp); sp += 8; }
+        } else {
+            if (ncrn < 4) w = (uint32_t)c->x[ncrn++];
+            else { w = LD32(sp); sp += 4; }
+            v = *t == 'i' ? (uint64_t)(int64_t)(int32_t)w : w;
+        }
+        if (xi < 8) a->x[xi++] = v;
+    }
+}
+
 void nvn_decode(Cpu *c, const char *sig, NvnArgs *a) {
     memset(a, 0, sizeof *a);
+    if (g_arm32) { decode32(c, sig, a); return; }
     int ngrn = 0, nsrn = 0, xi = 0, fi = 0;  // next general / SIMD register, next x / f slot
     uint64_t sp = c->sp;                     // next stacked argument
     for (const char *t = sig; *t; t++) {

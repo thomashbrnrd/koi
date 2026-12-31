@@ -26,6 +26,9 @@ R_AARCH64_ABS64, R_AARCH64_GLOB_DAT, R_AARCH64_JUMP_SLOT, R_AARCH64_RELATIVE = (
 )
 
 
+ARM32 = 0x3436332A  # (a 32-bit game's module made ARM64: a32/a32.c)
+
+
 class Nso:
     def __init__(self, path):
         raw = Path(path).read_bytes()
@@ -57,7 +60,10 @@ class Nso:
         for off, d in segs:
             img[off : off + len(d)] = d
         self.image = img
-        self._parse_mod0()
+        if self.u32(8) == ARM32:
+            self._parse_arm32()
+        else:
+            self._parse_mod0()
 
     def _load_nro(self, raw):
         # header at 0x10: magic, version, size, flags, text / ro / data (offset, size), bss size, build ID at 0x40
@@ -148,6 +154,30 @@ class Nso:
                             o = nxt + (b - 1) * 8
                             self.relocs.append((o, R_AARCH64_RELATIVE, 0, self.u64(o)))
                     nxt += 63 * 8
+
+    def _parse_arm32(self):
+        """Its dynamic section is a 32-bit one, in the 32-bit image at K; a function is where its ARM64 code is."""
+        _, mod0, _, K, table, words = struct.unpack_from("<6I", self.image)
+        self.dynamic, self.bss_start, self.bss_end = (
+            mod0 + struct.unpack_from("<i", self.image, mod0 + 4 + i * 4)[0]
+            for i in range(3)
+        )
+        self.eh_start = self.eh_end = self.module_obj = 0
+        self.dyn, self.needed, self.syms, self.relocs = {}, [], [], []
+        off = self.dynamic
+        while (tag := self.u32(off)) != DT_NULL:
+            self.dyn.setdefault(tag, self.u32(off + 4))
+            off += 8
+        self.strtab = K + self.dyn[DT_STRTAB]
+        for i in range(self.u32(K + self.dyn[DT_HASH] + 4)):
+            name, value, size, info, _other, shndx = struct.unpack_from(
+                "<IIIBBH", self.image, K + self.dyn[DT_SYMTAB] + 16 * i
+            )
+            if shndx and info & 0xF == 2 and value // 4 < words:
+                value = self.u32(table + value // 4 * 4)
+            elif shndx:
+                value += K
+            self.syms.append((self.cstr(self.strtab + name), info, shndx, value, size))
 
     def cstr(self, off):
         end = self.image.index(b"\0", off)

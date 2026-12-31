@@ -122,7 +122,7 @@ _nce_gate:
     bl _nce_gate_c
     RESUME_GUEST
 
-// Host function i: reached by the guest's bl / blr through a GOT entry, x9 = i (x9: free at a call).
+// Host function i: reached by the guest's bl / blr through a GOT entry, x17 = i (IP1: free at a call).
     .globl _nce_hle_entry
     .p2align 2
 _nce_hle_entry:
@@ -139,7 +139,7 @@ _nce_hle_entry:
 _nce_hle_stubs:
     .set k, 0
     .rept 4096
-    movz x9, #k
+    movz x17, #k
     b _nce_hle_entry
     brk #0
     brk #0

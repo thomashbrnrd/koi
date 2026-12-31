@@ -177,6 +177,11 @@ HLE_FUNC("_ZN2nn2pl13GetSharedFontEPiPNS0_14SharedFontDataEiNS_8settings12Langua
     uint8_t *out = c->x[1] ? (uint8_t *)G2H(c->x[1]) : NULL;
     for (int t = 0; t < NFONT && t < max && out; t++) {
         const Font *f = font_for((uint64_t)t);
+        if (g_arm32) {  // {u32 type, const void *address, size_t size}
+            uint32_t *d = (uint32_t *)out + 3 * t;
+            d[0] = (uint32_t)t, d[1] = (uint32_t)f->addr, d[2] = (uint32_t)f->size;
+            continue;
+        }
         *(uint32_t *)(out + t * 0x18) = (uint32_t)t;
         *(uint64_t *)(out + t * 0x18 + 8) = f->addr;
         *(int64_t *)(out + t * 0x18 + 0x10) = f->size;

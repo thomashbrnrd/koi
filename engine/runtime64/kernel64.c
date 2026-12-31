@@ -132,7 +132,7 @@ static bool fold_cores(void) {
 }
 #define SCHED_MASK(m) (fold_cores() ? (((m) | (m) >> 4) & 0xFull) : (m) & 0xFFull)
 int g_default_core;                             // (the process's default core: ideal core -2)
-static uint64_t tls_next = TLS_BASE;
+static uint64_t tls_next;
 uint64_t kernel_heap_size(void) { return heap_size; }
 
 // Application memory: 3.2 GB as on a Switch 1. NX_APP_MEMORY (game.toml [env]) for a Switch 2 game, which sizes its heap
@@ -619,6 +619,7 @@ static KThread *thread_new(uint64_t entry, uint64_t arg, uint64_t stack_top, int
     t->run_core = -1;
     t->cpu.x[0] = arg;
     t->cpu.sp = stack_top & ~15ull;
+    if (g_arm32) arm32_thread(&t->cpu);
     t->cpu.excl_addr = ~0ull;
     {   // NX_FPCR_INIT=<hex>: the FPCR every new guest thread starts with (default 0). FZ is bit 24 (0x1000000): the console's
         // threads may start with flush-to-zero on; a thread that never sets FPCR itself then runs with it
@@ -1007,7 +1008,7 @@ static void svc_impl(Cpu *c, uint32_t imm, uint64_t pc);
 
 static void svc_traced(Cpu *c, uint32_t imm, uint64_t pc);
 
-void rt_svc(Cpu *c, uint32_t imm, uint64_t pc) {
+static void svc_run(Cpu *c, uint32_t imm, uint64_t pc) {
     KThread *t = t_cur;
     if (t) __atomic_add_fetch(&t->in_runtime, 1, __ATOMIC_SEQ_CST);  // (not preempted in the runtime)
     if (t && (t->run_core >= 0 || t->core_lost) && core_sched()) {
@@ -1031,6 +1032,15 @@ void rt_svc(Cpu *c, uint32_t imm, uint64_t pc) {
     }
     svc_traced(c, imm, pc);
     if (t) __atomic_sub_fetch(&t->in_runtime, 1, __ATOMIC_SEQ_CST);
+}
+
+void rt_svc(Cpu *c, uint32_t imm, uint64_t pc) {
+    if (!g_arm32) { svc_run(c, imm, pc); return; }
+    uint64_t in[6];
+    memcpy(in, c->x, sizeof in);
+    arm32_svc_in(imm, c);
+    svc_run(c, imm, pc);
+    arm32_svc_out(imm, c, in);
 }
 
 // (debug, feedback.c find_f32) calls fn(address, size) for every writable guest region
@@ -1567,6 +1577,7 @@ void kernel_remove_module_regions(const Module *m) {
 
 void kernel_init(void) {
     if (core_sched()) os_block_hook = core_block_hook;
+    tls_next = TLS_BASE;
     region_add(TLS_BASE, TLS_SIZE, 0xC, 3);
     // (nn::os maps shared memory at random where QueryMemory says free: now and then over the host's own, a crash at start)
     region_record(HLE_HEAP, HLE_HEAP_SIZE, 0x10, 0);

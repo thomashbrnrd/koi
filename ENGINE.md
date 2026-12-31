@@ -32,7 +32,7 @@ On the same Mac, with the new engine. Sound and controller: see [below](#sound-a
 | [Zelda: Breath of the Wild 1.9.0](engine/games/botw/NOTES.md) | In French, from the opening to the Great Plateau, outdoors: 60 fps at 1080p on a walk (18 to 23 ms at worst, two frames near 50), at the right speed | a slight crackle; no motion control |
 | GRID Autosport | Intro movies and menus at about 60 fps, right colours; 18 two-minute sessions without a crash | Stuck on the name screen, so no race yet |
 | Pokémon Sword 1.3.2 | In French, from the opening to the first talk at home: nearly 4 minutes without a crash, right colours, mostly 30 fps (the game's own rate); the first scenes stop for 1 and 3 s as they load | Saving not seen yet: the game had not tried to; walking and battles not tried; effects met for the first time are missing for a moment |
-| New Super Mario Bros. U Deluxe | Does not start: 32-bit game | Needs 32-bit support |
+| [New Super Mario Bros. U Deluxe 1.0.2](engine/games/nsmbu/NOTES.md) | On a Mac: title screen and menus, in French, 60 fps | No level played yet; not on PCs |
 | Fire Emblem Engage | Cannot be tried: our file holds only the update, not the game | The base game |
 
 All three games that start were run again on 2026-12-28 with the engine as it is now. The Mac was on battery in low power mode for these runs, which makes both the processor and the graphics about 1.7 times slower: compare frame rates only between runs made in the same conditions.
@@ -109,6 +109,18 @@ Longest frame in Mario Kart this way: 9.0 s before, 0.53 s in a real race right 
 
 **Inside the app.** `engine/build.sh` puts in `Koi.app/Contents/Resources/engine` all a player's Mac needs, 135 MB: `koi_engine`, the shader translator, Python with its modules, SPIRV-Cross and the libraries, from the versions of `engine/environment.yml`. Paths are relative, Python is compiled beforehand and nothing is written there, so the signature stays valid. Built for macOS 15; played on macOS 27 only.
 
+## 32-bit games
+
+Some games hold 32-bit code, which no Mac can run. `tools/a32/a32.c` (from seedds/nxnative) turns each of their modules into an ordinary ARM64 one at the end of the unpacking. Everything after that is the same as for other games: the same pack, shaders, graphics and sound.
+
+What is left of the difference, in `runtime64/arm32.c`:
+
+- **Addresses**: 4 bytes long, they are offsets in a 4 GB window at `0x7100000000`. `G2H` (`rt64.h`) adds it; the buffers of a service request get it once, in `ipc64.c`.
+- **Jumps**: a table gives the ARM64 address of each 32-bit one, for calls through a pointer.
+- **Calls into the engine**: registers are rearranged for system calls and for the graphics (`nvn_abi.c`). Only functions whose arguments mean the same in both are taken over; the game's own SDK runs for the rest.
+
+Tried with one game, on a Mac only.
+
 ## Sound and controller
 
 Tested on 2026-12-28 in real play: a Mario Kart race from the title screen, alone and with four players (60 fps on the split screen), Zelda's first room, GRID's menus. The controller was simulated inside the engine (buttons, sticks, unplugging), as none was connected. The sound was recorded and analysed, not listened to.
@@ -137,7 +149,7 @@ Defects found:
 ## Open problems
 
 1. **GRID, name screen**: the name is filled in, but no button works afterwards. Keeping the keyboard open longer, or closing it more slowly, changes nothing. It may be waiting for the focus to leave and come back, as Mario Kart's multiplayer menus were.
-2. **32-bit games**: seedds/nxnative translates them ahead of time. Its approach is the one to study; older versions of stonejing/nxnative also had some support.
+2. **32-bit games on PCs**: `tools/gen.py` has to read the modules `tools/a32` makes ([32-bit games](#32-bit-games)).
 3. **Not tested**: a physical controller, sound by ear, sessions longer than a few minutes.
 
 ## Windows
@@ -172,5 +184,5 @@ Not tried: a real controller, sound by ear, an AMD or Intel graphics card, any o
 ## Next steps
 
 1. Fix the sound and controller defects, then compare again with seedds/nxnative on mains power.
-2. More games: GRID's name screen, 32-bit games.
+2. More games: GRID's name screen, 32-bit games on PCs.
 3. Linux: the same translated code, and Koï's window there.

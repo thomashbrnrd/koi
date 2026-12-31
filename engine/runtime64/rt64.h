@@ -16,8 +16,30 @@
 // Environment lookups: once per call site. ENV("NX_X") -> const char * or NULL.
 #define ENV(name) ({ static const char *env_v_; static int env_i_; if (!env_i_) { env_v_ = getenv(name); env_i_ = 1; } env_v_; })
 
-// Guest <-> host pointers (identity here; runtime32 adds a base). LD/ST come from cpu.h.
-#define G2H(a) ((void *)(uintptr_t)(a))
+// Guest <-> host pointers: the same, but for a 32-bit game (arm32.c), whose addresses are offsets in a 4 GB window.
+#define ARM32_WINDOW 0x7100000000ull
+extern bool g_arm32;
+static inline uint64_t g2h(uint64_t a) { return g_arm32 && a - 1 < 0xFFFFFFFFull ? a | ARM32_WINDOW : a; }
+#define G2H(a) ((void *)(uintptr_t)g2h((uint64_t)(uintptr_t)(a)))
+#undef LD8
+#undef LD16
+#undef LD32
+#undef LD64
+#undef ST8
+#undef ST16
+#undef ST32
+#undef ST64
+#define LD8(a)  (*(const u8a *)G2H(a))
+#define LD16(a) (*(const u16u *)G2H(a))
+#define LD32(a) (*(const u32u *)G2H(a))
+#define LD64(a) (*(const u64u *)G2H(a))
+#define ST8(a, v)  (*(u8a *)G2H(a) = (uint8_t)(v))
+#define ST16(a, v) (*(u16u *)G2H(a) = (uint16_t)(v))
+#define ST32(a, v) (*(u32u *)G2H(a) = (uint32_t)(v))
+#define ST64(a, v) (*(u64u *)G2H(a) = (uint64_t)(v))
+// A pointer of the game's: 4 bytes in a 32-bit one
+#define STPTR(a, v) do { if (g_arm32) ST32(a, v); else ST64(a, v); } while (0)
+#define LDPTR(a, i) (g_arm32 ? LD32((a) + 4 * (uint64_t)(i)) : LD64((a) + 8 * (uint64_t)(i)))
 #define H2G(p) ((uint64_t)(uintptr_t)(p))
 
 // ---- guest address space (AddressSpaceType 3: 39-bit; the layout of LAS's runtime/rt.h)
@@ -36,22 +58,23 @@
 // (the modules' bases are the game's: build64.py writes them into the generated modules.c)
 #define HLE_BASE     0x7080000000ull   // fake addresses of host-implemented functions (16 bytes apart)
 #define HLE_SIZE     0x0000100000ull
-#define TLS_BASE     0x7090000000ull   // thread local regions, 0x200 bytes each
+#define TLS_BASE     (g_arm32 ? 0x7108200000ull : 0x7090000000ull)   // thread local regions, 0x200 bytes each
+#define ARM32_HLE    0x7108000000ull   // (the same for a 32-bit game, 4 bytes apart)
 #define TLS_SIZE     0x0000100000ull
-#define HLE_HEAP     0x7092000000ull   // guest-visible memory owned by host code
-#define HLE_HEAP_SIZE 0x000E000000ull
+#define HLE_HEAP     (g_arm32 ? 0x7109000000ull : 0x7092000000ull)   // guest-visible memory owned by host code
+#define HLE_HEAP_SIZE (g_arm32 ? 0x0007000000ull : 0x000E000000ull)
 // The alias region: svcMapMemory targets, and nn::os's virtual address memory manager reserves its address regions
 // here (Smash takes 62 GB of address space for its page allocator) - 64 GB, as in a 39-bit Horizon process.
 #if defined(__APPLE__) && defined(__aarch64__)
-#define ALIAS_BASE   0x7320000000ull
-#define ALIAS_SIZE   0x0040000000ull
+#define ALIAS_BASE   (g_arm32 ? 0x7120000000ull : 0x7320000000ull)
+#define ALIAS_SIZE   (g_arm32 ? 0x0010000000ull : 0x0040000000ull)
 #else
-#define ALIAS_BASE   0x6000000000ull
-#define ALIAS_SIZE   0x1000000000ull
+#define ALIAS_BASE   (g_arm32 ? 0x7120000000ull : 0x6000000000ull)
+#define ALIAS_SIZE   (g_arm32 ? 0x0010000000ull : 0x1000000000ull)
 #endif
-#define STACK_BASE   0x7200000000ull   // main thread stack region
-#define STACK_SIZE   0x0040000000ull   // (up to the heap: GRID Autosport maps dozens of 8 MB stacks)
-#define HEAP_BASE    0x7240000000ull   // svcSetHeapSize
+#define STACK_BASE   (g_arm32 ? 0x7110000000ull : 0x7200000000ull)   // main thread stack region
+#define STACK_SIZE   (g_arm32 ? 0x0010000000ull : 0x0040000000ull)   // (up to the heap: GRID Autosport maps dozens of 8 MB stacks)
+#define HEAP_BASE    (g_arm32 ? 0x7130000000ull : 0x7240000000ull)   // svcSetHeapSize
 #define HEAP_MAX     0x00D0000000ull   // 11 GB: what the heap region can hold (Switch 2 Mario Kart World's heap is 8 GB)
 #define HEAP_MAX_NX1 0x00D0000000ull   // 3.25 GB: what a Switch 1 game is told (without NX_APP_MEMORY)
 
@@ -66,6 +89,19 @@ typedef struct Module {
 } Module;
 extern Module g_modules[256];  // (the static modules, then NROs as nn::ro maps them)
 extern int g_nmodules;
+
+// ---- arm32.c: 32-bit games, whose code tools/a32 made ARM64 when they were installed
+void arm32_init(void);                       // g_arm32, before anything uses an address
+bool arm32_module(Module *m);                // a module just loaded: its 32-bit image, its code's addresses
+uint64_t arm32_code(uint64_t addr);          // the ARM64 code of a 32-bit address
+uint64_t arm32_hle(int i, uint64_t code);    // host function i's 32-bit address
+void arm32_enter(Cpu *c);                    // before the game's code is called
+void arm32_thread(Cpu *c);                   // a new thread's registers
+void arm32_hle_in(Cpu *c);
+void arm32_hle_out(Cpu *c);
+void arm32_svc_in(uint32_t imm, Cpu *c);     // the registers of a system call, as a 64-bit game has them
+void arm32_svc_out(uint32_t imm, Cpu *c, const uint64_t *in);
+const char *arm32_hle_name(const char *name);  // the 64-bit name of a function the host implements for 32-bit games too
 
 // The game's modules in load order (main, subsdk*, sdk), from build64.py's generated modules.c: name, base and
 // the recompiled code's lookup table (tools/gen.py's <name>_fn_addrs / _fn_ptrs / _fn_count).

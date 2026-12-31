@@ -156,18 +156,18 @@ int ipc_handle_request(Cpu *c, uint32_t handle, uint64_t msg_addr) {
     }
     for (int i = 0; i < nx; i++, p += 2) {
         // X: counter, address bits 36-38 (6-8) and 32-35 (12-15), size; then address low
-        req.x[i].addr = p[1] | ((uint64_t)((p[0] >> 12) & 0xF) << 32) | ((uint64_t)((p[0] >> 6) & 7) << 36);
+        req.x[i].addr = g2h(p[1] | ((uint64_t)((p[0] >> 12) & 0xF) << 32) | ((uint64_t)((p[0] >> 6) & 7) << 36));
         req.x[i].size = p[0] >> 16;
     }
     req.nx = nx;
     for (int i = 0; i < na; i++, p += 3) {
         req.a[i].size = buf_size(p);
-        req.a[i].addr = buf_addr(p);
+        req.a[i].addr = g2h(buf_addr(p));
     }
     req.na = na;
     for (int i = 0; i < nb; i++, p += 3) {
         req.b[i].size = buf_size(p);
-        req.b[i].addr = buf_addr(p);
+        req.b[i].addr = g2h(buf_addr(p));
     }
     req.nb = nb;
     uint32_t *raw = p;
@@ -177,7 +177,7 @@ int ipc_handle_request(Cpu *c, uint32_t handle, uint64_t msg_addr) {
         uint32_t *cdesc = raw + raw_words;
         int ncd = cflags == 2 ? 1 : (int)cflags - 2;
         for (int i = 0; i < ncd; i++) {
-            req.c[i].addr = cdesc[2 * i] | ((uint64_t)(cdesc[2 * i + 1] & 0xFFFF) << 32);
+            req.c[i].addr = g2h(cdesc[2 * i] | ((uint64_t)(cdesc[2 * i + 1] & 0xFFFF) << 32));
             req.c[i].size = cdesc[2 * i + 1] >> 16;
         }
         req.nc = ncd;

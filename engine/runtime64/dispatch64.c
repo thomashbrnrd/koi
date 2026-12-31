@@ -33,6 +33,7 @@ static uint64_t name_hash(const char *s) {
     return h;
 }
 HostFn hle_lookup_impl(const char *name) {
+    if (g_arm32 && !(name = arm32_hle_name(name))) return NULL;
     static const HleImplEntry **tab;
     static uint32_t mask;
     static OsMutex mx = OS_MUTEX_INIT;
@@ -65,11 +66,11 @@ HostFn hle_lookup_impl(const char *name) {
 uint64_t hle_register(const char *name, HostFn fn) {
     os_mutex_lock(&hle_lock);
     for (int i = 0; i < hle_count; i++)
-        if (!strcmp(hle_slots[i].name, name)) { os_mutex_unlock(&hle_lock); return HLE_ADDR(i); }
+        if (!strcmp(hle_slots[i].name, name)) { os_mutex_unlock(&hle_lock); return g_arm32 ? arm32_hle(i, HLE_ADDR(i)) : HLE_ADDR(i); }
     if (hle_count == MAX_HLE) FATAL("too many HLE functions\n");
     hle_slots[hle_count].name = strdup(name);
     hle_slots[hle_count].fn = fn;
-    uint64_t a = HLE_ADDR(hle_count);
+    uint64_t a = g_arm32 ? arm32_hle(hle_count, HLE_ADDR(hle_count)) : HLE_ADDR(hle_count);
     hle_count++;
     os_mutex_unlock(&hle_lock);
     return a;
@@ -84,12 +85,14 @@ static void hle_call(Cpu *c) {
     HostFn f = hle_target;
     kernel_runtime_enter();
     kernel_sched_safepoint();
+    if (g_arm32) arm32_hle_in(c);
     f(c);
+    if (g_arm32) arm32_hle_out(c);
     kernel_sched_safepoint();
     kernel_runtime_leave();
 }
 
-bool hle_is_host_addr(uint64_t a) { return a >= HLE_ADDR(0) && a < HLE_ADDR(MAX_HLE); }
+bool hle_is_host_addr(uint64_t a) { return g_arm32 ? a >= ARM32_HLE && a < ARM32_HLE + 4 * MAX_HLE : a >= HLE_ADDR(0) && a < HLE_ADDR(MAX_HLE); }
 
 static __thread uint64_t unimpl_pc;
 // The recompiled guest function a guest address is in ("f_<start>+<off>", with the nearest symbol when there is
@@ -174,12 +177,13 @@ uint64_t guest_sym(const char *name) {
     return a;
 }
 
-static uint64_t hle_next = HLE_HEAP;
+static uint64_t hle_next;
 static struct { void *caller; uint64_t bytes, n; } hle_users[32];  // (who used the HLE heap: reported when it runs out)
 void *hle_alloc(uint64_t size) {
     static OsMutex m = OS_MUTEX_INIT;
     void *caller = __builtin_return_address(0);
     os_mutex_lock(&m);
+    if (!hle_next) hle_next = HLE_HEAP;
     uint64_t a = hle_next;
     hle_next += (size + 63) & ~63ull;
     for (int i = 0; i < 32; i++)
@@ -439,10 +443,13 @@ void rt_dispatch(Cpu *c) {
 
 void guest_call(Cpu *c, uint64_t addr) {
     uint64_t lr = c->x[30];
+    uint64_t lr32 = c->x[14];
     c->x[30] = 0;
+    if (g_arm32) { arm32_enter(c); addr = arm32_code(addr); }
     c->pc = addr;
     rt_dispatch(c);
     c->x[30] = lr;
+    if (g_arm32) c->x[14] = lr32;
 }
 #endif  // (NCE: rt_dispatch and guest_call in cpu_nce/nce.c)
 

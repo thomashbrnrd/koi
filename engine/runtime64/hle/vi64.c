@@ -28,11 +28,11 @@ HLE_FUNC("_ZN2nn2vi10InitializeEv", vi_initialize) { (void)c; }
 HLE_FUNC("_ZN2nn2vi8FinalizeEv", vi_finalize) { (void)c; }
 
 HLE_FUNC("_ZN2nn2vi18OpenDefaultDisplayEPPNS0_7DisplayE", vi_open_default_display) {
-    ST64(c->x[0], H2G(hle_alloc(0x100)));
+    STPTR(c->x[0], H2G(hle_alloc(0x100)));
     c->x[0] = 0;
 }
 HLE_FUNC("_ZN2nn2vi11OpenDisplayEPPNS0_7DisplayEPKc", vi_open_display) {
-    ST64(c->x[0], H2G(hle_alloc(0x100)));
+    STPTR(c->x[0], H2G(hle_alloc(0x100)));
     c->x[0] = 0;
 }
 // DisplayInfo: name (0x40), has a layer limit, that limit, width, height. One display, "Default" (GRID Autosport opens it by name)
@@ -50,7 +50,7 @@ HLE_FUNC("_ZN2nn2vi12ListDisplaysEPNS0_11DisplayInfoEi", vi_list_displays) {
 HLE_FUNC("_ZN2nn2vi12CloseDisplayEPNS0_7DisplayE", vi_close_display) { (void)c; }
 
 HLE_FUNC("_ZN2nn2vi11CreateLayerEPPNS0_5LayerEPNS0_7DisplayE", vi_create_layer) {
-    ST64(c->x[0], H2G(hle_alloc(0x100)));
+    STPTR(c->x[0], H2G(hle_alloc(0x100)));
     c->x[0] = 0;
 }
 HLE_FUNC("_ZN2nn2vi12DestroyLayerEPNS0_5LayerE", vi_destroy_layer) { (void)c; }
@@ -116,7 +116,7 @@ HLE_FUNC("_ZN2nn2vi20GetLatestFrameNumberEPmPKNS0_5LayerE", vi_get_latest_frame_
 
 HLE_FUNC("_ZN2nn2vi15GetNativeWindowEPPvPNS0_5LayerE", vi_get_native_window) {
     if (!g_native_window) g_native_window = H2G(hle_alloc(0x100));
-    ST64(c->x[0], g_native_window);
+    STPTR(c->x[0], g_native_window);
     c->x[0] = 0;
 }
 

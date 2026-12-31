@@ -109,12 +109,14 @@ static inline void slots_to(Cpu *c) {
 // Host -> guest: as the IR backend's (dispatch64.c), x30 the caller's again afterwards
 void guest_call(Cpu *c, uint64_t addr) {
     Cpu *outer = pthread_getspecific(g_nce_kcpu);
-    uint64_t lr = c->x[30];
+    uint64_t lr = c->x[30], lr32 = c->x[14];
+    if (g_arm32) { arm32_enter(c); addr = arm32_code(addr); }
     c->pc = addr;
     slots_from(c);
     nce_call(c, addr);
     slots_to(c);
     c->x[30] = lr;
+    if (g_arm32) c->x[14] = lr32;
     pthread_setspecific(g_nce_kcpu, outer);  // (an outer gate puts the rest of its slots back on its way out)
 }
 void rt_dispatch(Cpu *c) { guest_call(c, c->pc); }
@@ -170,9 +172,10 @@ void nce_gate_c(Cpu *c, uint64_t ret) {
     slots_from(c);
 }
 
-// Guest -> host function (nce.S _nce_hle_entry, from stub x9)
+// Guest -> host function (nce.S _nce_hle_entry, from stub x17)
 void nce_hle_c(Cpu *c) {
     slots_to(c);
-    nce_hle_invoke(c, (int)c->x[9]);
+    nce_hle_invoke(c, (int)c->x[17]);
+    if (g_arm32) c->x[30] = arm32_code(c->x[14]);  // (reached by a jump: x30 is an older call's)
     slots_from(c);
 }

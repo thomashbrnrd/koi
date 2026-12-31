@@ -81,6 +81,7 @@ static uint64_t call_audio(AudrenSdk *a, uint64_t fn, const uint64_t *args, int 
 }
 
 AudrenSdk *audren_sdk_open(const uint8_t *ip) {
+    if (g_arm32) return NULL;  // (its functions take addresses of the host's here)
     AudrenSdk *a = calloc(1, sizeof *a);
     for (int i = 0; i < F_N; i++) {
         a->fn[i] = loader_find_symbol(fn_names[i]);
