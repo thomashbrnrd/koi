@@ -6,11 +6,11 @@ What is known about this game. What serves every game is in [ENGINE.md](../../..
 
 ## State
 
-A 32-bit game (SDK 4.4.0): the first one Koï runs. On a Mac (M4), installed as a player does: title screen, menus, world map and level 1-1, in French, 60 fps, a save file written. Played by hand for 7 minutes without a crash.
+A 32-bit game (SDK 4.4.0): the first one Koï runs. On a Mac (M4), installed as a player does: title screen, menus, world map, level 1-1, the start of 1-2 and of the Boost Rush mode, in French, 60 fps, a save file written. Played by hand for 7 minutes without a crash.
 
 Still open:
 
-- Only level 1-1 played.
+- Nothing past the start of level 1-2 seen.
 - Sound not confirmed by ear.
 - PCs: not tried. `tools/gen.py` has to read the converted modules first.
 
@@ -18,13 +18,14 @@ Still open:
 
 - Installing: 11 minutes, with another game running part of the time. 7,002 shader stages, none failed; 2.7 GB on the disk.
 - Longest frame of a first start: 0.57 s, between the opening and the title screen.
+- In play, 17 to 23 ms at most a frame; 74 and 269 ms behind the black screens as 1-2 loads (2026-12-31).
 
 ## Good to know
 
 - It reads the console's Mii models (`0100000000000802`) for its demo, and stops without them. A normal installation provides them (`tools/unpack/mii.py`).
 - `NVNmappingRequest` is 0x28 bytes, as in 64-bit games, with a 4-byte pool pointer.
 - The bone index (vertex attribute 4) is an unsigned integer. Without `shader_manifest.tsv` the installation prepared these stages for a float, and 28 were translated again in the middle of a level: models and scenery came late. 14 of the 28 are enough for the scan to find the other 14.
-- `mtl_pipelines.bin`: 451 pipelines, from play by hand and scripted runs of level 1-1.
+- `mtl_pipelines.bin`: 472 pipelines, from play by hand and scripted runs of levels 1-1 and 1-2 and of the Boost Rush mode.
 
 ## Fixed
 
