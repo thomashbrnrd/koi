@@ -1568,6 +1568,8 @@ void kernel_remove_module_regions(const Module *m) {
 void kernel_init(void) {
     if (core_sched()) os_block_hook = core_block_hook;
     region_add(TLS_BASE, TLS_SIZE, 0xC, 3);
+    // (nn::os maps shared memory at random where QueryMemory says free: now and then over the host's own, a crash at start)
+    region_record(HLE_HEAP, HLE_HEAP_SIZE, 0x10, 0);
     for (int i = 0; i < g_nmodules; i++) kernel_add_module_regions(&g_modules[i]);
 }
 
