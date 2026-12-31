@@ -35,6 +35,8 @@ typedef struct NvnPool {
     uint32_t flags;
     uint64_t obj;  // the guest NVNmemoryPool (nvnTextureGetMemoryPool hands it back)
 } NvnPool;
+// CPU_NO_ACCESS, neither COMPRESSIBLE nor VIRTUAL: the CPU filled this storage before giving it to the pool, the GPU reads it
+static inline bool nvn_pool_prefilled(const NvnPool *p) { return p && (p->flags & 0x281) == 1; }
 
 typedef struct NvnTexture {
     TexLayout layout;

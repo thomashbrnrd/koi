@@ -6,21 +6,33 @@ What is known about this game. What serves every game is in [ENGINE.md](../../..
 
 ## State
 
-A 32-bit game (SDK 4.4.0): the first one Koï runs. On a Mac (M4), installed as a player does: title screen, main menu and the choice of players, in French, 60 fps, a save file written. 57 seconds at most without a crash.
+A 32-bit game (SDK 4.4.0): the first one Koï runs. On a Mac (M4), installed as a player does: title screen, menus, world map and level 1-1, in French, 60 fps, a save file written. Played by hand for 7 minutes without a crash.
 
 Still open:
 
-- No level played yet. With scripted buttons, the choice of one player is as far as it went.
-- Sound never listened to: every run had `NX_NO_AUDIO=1`.
+- Only level 1-1 played.
+- Sound not confirmed by ear.
 - PCs: not tried. `tools/gen.py` has to read the converted modules first.
 
 ## Figures
 
 - Installing: 11 minutes, with another game running part of the time. 7,002 shader stages, none failed; 2.7 GB on the disk.
-- Two vertex stages are still missing from the pack at frame 328, and translated while the game runs.
 - Longest frame of a first start: 0.57 s, between the opening and the title screen.
 
 ## Good to know
 
 - It reads the console's Mii models (`0100000000000802`) for its demo, and stops without them. A normal installation provides them (`tools/unpack/mii.py`).
 - `NVNmappingRequest` is 0x28 bytes, as in 64-bit games, with a 4-byte pool pointer.
+- The bone index (vertex attribute 4) is an unsigned integer. Without `shader_manifest.tsv` the installation prepared these stages for a float, and 28 were translated again in the middle of a level: models and scenery came late. 14 of the 28 are enough for the scan to find the other 14.
+- `mtl_pipelines.bin`: 451 pipelines, from play by hand and scripted runs of level 1-1.
+
+## Fixed
+
+| What was seen | Why |
+|---|---|
+| Mario and Goombas walk on air between the pillars of 1-1 | The sloping bridges were there, but see-through. The game draws its animated tiles over an atlas read from the disc (2048x512); used first as a target, it started empty and lost the still tiles |
+| Nothing seen: found by comparing 365,000 instructions with Unicorn | `VRECPS` and `VRSQRTS` round twice, their ARM64 versions once |
+
+## False trails
+
+- The bridges are not a skipped draw, nor a matter of rounding or denormals: `NX_SYNC_SHADERS=1` and `NX_FPCR_INIT=1000000` change nothing.

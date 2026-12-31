@@ -1,0 +1,33 @@
+# Shader stages this game was seen drawing with (pipeline/shader_aot.py; rows added by misses, kept sorted).
+# code hash <TAB> vs|fs <TAB> kinds (JSON: vertex 32 attributes / fragment 8 targets, 0 float 1 sint 2 uint, only
+# what the stage uses) <TAB> texture types it was drawn with, other than 2D (JSON; Ryujinx asks only for texture
+# queries, buffers and bindless handles) <TAB> where: <file>[/<inner>...]@<blob
+# offset>+<constants offset>+<constants size> (hex), "-" not found in the game files
+0002f1e725b5e66a	vs	[0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]	{}	romfs:Demo/Opening.szs/magic_hand.sarc/Wii_UBER.Nin_NX_NVN.bfsha@d000+a00+0
+14be7ed513b43233	vs	[0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]	{}	romfs:Demo/Ending.szs/DV_Henchmen.sarc/Wii_UBER.Nin_NX_NVN.bfsha@38000+600+0
+18f9cca92bcda72f	vs	[0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]	{}	romfs:Demo/Opening.szs/TreeDonguri.sarc/Wii_UBER.Nin_NX_NVN.bfsha@12000+d00+0
+24f1026110109ab0	vs	[0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]	{}	romfs:Model/EF_POW.Nin_NX_NVN.szs/Wii_UBER.Nin_NX_NVN.bfsha@8000+800+0
+25950b046deb6e50	vs	[0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]	{}	romfs:Model/goal_set.Nin_NX_NVN.szs/Wii_UBER.Nin_NX_NVN.bfsha@18000+b00+0
+3a916517a60bd9d4	vs	[0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]	{}	romfs:Demo/Ending.szs/CastleOutside.sarc/Wii_UBER.Nin_NX_NVN.bfsha@f900+600+0
+3d825ca93f519735	vs	[0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]	{}	romfs:Demo/Opening.szs/CastleInsideSet.sarc/Wii_UBER.Nin_NX_NVN.bfsha@3b000+e00+0
+4815681631ba873e	vs	[0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]	{}	romfs:Model/middle_flag.Nin_NX_NVN.szs/Wii_UBER.Nin_NX_NVN.bfsha@7000+700+0
+488ecf62688fecd6	vs	[0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]	{}	romfs:Demo/Opening.szs/magic_hand.sarc/Wii_UBER.Nin_NX_NVN.bfsha@8000+900+0
+52b688d65883b4aa	vs	[0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]	{}	romfs:Pack/cobPack.pack/Model/bunbun.Nin_NX_NVN.szs/Wii_UBER.Nin_NX_NVN.bfsha@7200+b00+0
+575220c43a93bc0b	vs	[0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]	{}	romfs:Demo/Ending.szs/peach.sarc/Wii_UBER.Nin_NX_NVN.bfsha@a000+a00+0
+60a148ae0270a7ff	vs	[0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]	{}	romfs:Model/goal_set.Nin_NX_NVN.szs/Wii_UBER.Nin_NX_NVN.bfsha@f000+a00+0
+77810f5b72630d60	vs	[0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]	{}	romfs:Demo/Opening.szs/TreeDonguri.sarc/Wii_UBER.Nin_NX_NVN.bfsha@2b000+e00+0
+7a26701003e71c2c	vs	[0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]	{}	romfs:Demo/Opening.szs/yoshichibi_blue.sarc/Wii_UBER.Nin_NX_NVN.bfsha@5000+e00+0
+88c92ab3241dbb97	vs	[0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]	{}	romfs:Model/goal_set.Nin_NX_NVN.szs/Wii_UBER.Nin_NX_NVN.bfsha@21000+500+0
+89bce13d0ea9f89d	vs	[0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]	{}	romfs:Model/boss_koopa_ashiba.Nin_NX_NVN.szs/Wii_UBER.Nin_NX_NVN.bfsha@f000+600+0
+8dd3c9713ea074b0	vs	[0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]	{}	romfs:Demo/Opening.szs/DV_cobShip.sarc/Wii_UBER.Nin_NX_NVN.bfsha@ac00+600+0
+a1008a39133874d8	vs	[0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]	{}	romfs:Demo/Opening.szs/Balloon_set.sarc/Wii_UBER.Nin_NX_NVN.bfsha@4000+500+0
+a310914e66180333	vs	[0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]	{}	romfs:Model/EF_POW.Nin_NX_NVN.szs/Wii_UBER.Nin_NX_NVN.bfsha@17000+700+0
+a6457308b75c6f83	vs	[0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]	{}	romfs:Demo/Ending.szs/DV_koopaJr_clown.sarc/Wii_UBER.Nin_NX_NVN.bfsha@5000+700+0
+a8c69624201c86f8	vs	[0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]	{}	romfs:Demo/Ending.szs/DV_Henchmen.sarc/Wii_UBER.Nin_NX_NVN.bfsha@15000+800+0
+ae9bdc516e7dd20c	vs	[0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]	{}	romfs:Model/KK.Nin_NX_NVN.szs/Wii_UBER.Nin_NX_NVN.bfsha@5000+d00+0
+b7168cb53e18e4a5	vs	[0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]	{}	romfs:Pack/cobPack.pack/Model/cobShipMorton.Nin_NX_NVN.szs/Wii_UBER.Nin_NX_NVN.bfsha@6d00+600+0
+bde5da97adf8dabe	vs	[0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]	{}	romfs:Demo/Opening.szs/TreeDonguri.sarc/Wii_UBER.Nin_NX_NVN.bfsha@17000+a00+0
+c0acb2406161a349	vs	[0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]	{}	romfs:Demo/Opening.szs/DV_cobShip.sarc/Wii_UBER.Nin_NX_NVN.bfsha@a200+700+0
+dd6a75efbf4e50b7	vs	[0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]	{}	romfs:Pack/cobPack.pack/Model/cobFlagKoopa.Nin_NX_NVN.szs/Wii_UBER.Nin_NX_NVN.bfsha@6000+800+0
+fb6503b94d8ae586	vs	[0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]	{}	romfs:Model/PeachMdl.Nin_NX_NVN.szs/Wii_UBER.Nin_NX_NVN.bfsha@a200+c00+0
+fcd1ddf2e1453431	vs	[0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]	{}	romfs:Demo/Ending.szs/DV_cobShipKoopaJrBoro.sarc/Wii_UBER.Nin_NX_NVN.bfsha@5000+900+0

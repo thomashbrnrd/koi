@@ -610,7 +610,13 @@ static void upload_texture(NvnTexture *t, TexBackend *b) {
 // A pitch-linear target the CPU can access starts from its storage (exec.m linear_rt_writeback keeps it up to date): BotW
 // makes its terrain tiles again and redraws only a strip of them, the rest came back zero (no grass around the player).
 static void linear_target_from_storage(NvnTexture *t, TexBackend *b) {
-    if (b->gpu_owned || b->uploaded || !(t->flags & 0x40) || !t->pool || (t->pool->flags & 1) || !(t->pool->flags & 6)) return;
+    if (b->gpu_owned || b->uploaded || !t->pool) return;
+    // (New Super Mario Bros. U draws its animated tiles over an atlas read from the disc: its bridges were see-through)
+    if (nvn_pool_prefilled(t->pool) && t->addr && !b->is_depth && b->samples <= 1 && !b->scalable && !(scaling_on() && tex_screen_shaped(t))) {
+        upload_texture(t, b);
+        return;
+    }
+    if (!(t->flags & 0x40) || (t->pool->flags & 1) || !(t->pool->flags & 6)) return;
     b->wt_off = true;  // (its pages stay writable: the GPU's copies into write-protected ones were lost)
     upload_texture(t, b);
 }

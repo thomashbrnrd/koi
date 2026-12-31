@@ -1185,7 +1185,17 @@ static int translate_uncond_simd(emit_t *e, uint32_t w) {
                 }
                 if (U == 0 && opc == 15 && bit4 == 1) { // VRECPS.F32 (sz_hi=0) / VRSQRTS.F32 (sz_hi=1)
                     NEON_PREP_NM(a, b);
+                    // Unfused, as VMLA: v25 = 2 - a * b, or (3 - a * b) / 2. FRECPS / FRSQRTS only for 0 * infinity and NaN
+                    emit(e, 0x6E20DC00u | ((uint32_t)b << 16) | ((uint32_t)a << 5) | 24u);
+                    emit(e, (sz_hi ? 0x4F00F500u : 0x4F00F400u) | 25u);
+                    emit(e, 0x4EA0D400u | (24u << 16) | (25u << 5) | 25u);
+                    if (sz_hi) {
+                        emit(e, 0x4F03F400u | 26u);
+                        emit(e, 0x6E20DC00u | (26u << 16) | (25u << 5) | 25u);
+                    }
+                    emit(e, 0x4E20E400u | (25u << 16) | (25u << 5) | 24u);
                     emit(e, (sz_hi ? 0x0EA0FC00u : 0x0E20FC00u) | qbit | ((uint32_t)b << 16) | ((uint32_t)a << 5) | (uint32_t)d);
+                    emit(e, 0x6EA01C00u | (24u << 16) | (25u << 5) | (uint32_t)d);
                     NEON_FINISH(d); return 1;
                 }
             }
