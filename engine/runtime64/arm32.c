@@ -38,7 +38,7 @@ bool arm32_module(Module *m) {
     const uint32_t *table = G2H(m->base + head[4]);
     uint32_t words = head[5], first = (uint32_t)base / 4;
     if ((uint64_t)first + words > (ARM32_HLE & 0xFFFFFFFF) / 4) FATAL("%s: too large\n", m->name);
-    for (uint32_t i = 0; i < words; i++) code_map[first + i] = m->base + table[i];
+    for (uint32_t i = 0; i < words; i++) code_map[first + i] = m->base + (table[i] & ~3u);  // (its low bits: a32.c START, CODE)
     m->size = m->data_off + m->data_size - head[3];
     m->text_off = 0;
     m->text_size = words * 4ull;

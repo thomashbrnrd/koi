@@ -359,10 +359,30 @@ class Module:
         self.words = array.array("I", bytes(n.image[n.text[0] : n.text[0] + n.text[1]]))
         if sys.byteorder != "little":
             self.words.byteswap()
+        if n.arm32:
+            self.read_arm32()
         self.lifter = Lifter(base, simd)
         self.cache = {}
         self.stats = Counter()
         self.mu = None
+
+    def read_arm32(self):
+        """A 32-bit game's module: where its functions start and its jump tables lead is written in it (a32/a32.c)."""
+        n, b = self.nso, self.base
+        _, _, _, _, at, words, size = struct.unpack_from("<7I", n.image)
+        table = struct.unpack_from(f"<{words}I", n.image, at)
+        self.arm32_starts = [b + (t & ~3) for t in table if t & 1]
+        places = [t & ~3 for t in table] + [n.text[1]]
+        for i, t in enumerate(table):
+            if not t & 2:  # (a constant: never run)
+                for k in range(places[i] // 4, places[i + 1] // 4):
+                    self.words[k] = 0xD4200000
+        jumps = struct.unpack_from(f"<{size}I", n.image, at + 4 * words)
+        self.arm32_jumps, i = {}, 0
+        while i < size:
+            end = i + 2 + jumps[i + 1]
+            self.arm32_jumps[b + jumps[i]] = [b + t for t in jumps[i + 2 : end]]
+            i = end
 
     def in_text(self, a):
         return self.lo <= a < self.hi and a % 4 == 0
@@ -445,6 +465,8 @@ class Module:
 
     def boundaries(self):
         n, b = self.nso, self.base
+        if n.arm32:
+            return self.arm32_starts
         starts = set(self.fde_starts())
         for name, info, shndx, value, size in n.syms:
             # (type 0: hand-written assembly names its functions without a type; at 0 is the module's header)
@@ -706,6 +728,8 @@ class Module:
 
     def jump_table(self, br_pc, entry, end):
         """Resolve `br xN` targets from a bounds-checked jump table, or None."""
+        if self.nso.arm32:
+            return self.arm32_jumps.get(br_pc)
         r = self._jump_table_static(br_pc, entry, end)
         if r is None:
             r = self._jump_table_fallthrough(br_pc, entry, end)

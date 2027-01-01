@@ -60,7 +60,8 @@ class Nso:
         for off, d in segs:
             img[off : off + len(d)] = d
         self.image = img
-        if self.u32(8) == ARM32:
+        self.arm32 = self.u32(8) == ARM32
+        if self.arm32:
             self._parse_arm32()
         else:
             self._parse_mod0()
@@ -76,6 +77,7 @@ class Nso:
         img = bytearray(self.size)
         img[:size] = raw[:size]
         self.image = img
+        self.arm32 = False
         self._parse_mod0()
 
     def u32(self, off):
@@ -174,7 +176,7 @@ class Nso:
                 "<IIIBBH", self.image, K + self.dyn[DT_SYMTAB] + 16 * i
             )
             if shndx and info & 0xF == 2 and value // 4 < words:
-                value = self.u32(table + value // 4 * 4)
+                value = self.u32(table + value // 4 * 4) & ~3
             elif shndx:
                 value += K
             self.syms.append((self.cstr(self.strtab + name), info, shndx, value, size))

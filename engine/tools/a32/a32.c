@@ -9,9 +9,10 @@
 //   the instruction at that address (runtime64/arm32.c fills it, and sets both registers)
 // A call is a bl / blr, a return a ret, with x30 looked up from the 32-bit return address.
 //
-// Out: an uncompressed NSO. Text: { nop, MOD0 offset, magic, K, table offset, words }, then the code. Read-only: the table
-// (for each word of the 32-bit code, its place in the ARM64 one), then at K the whole 32-bit image: its code still holds
-// the constants it reads.
+// Out: an uncompressed NSO. Text: { nop, MOD0 offset, magic, K, table offset, words, words of jump tables }, then the code. Read-only: the table
+// (for each word of the 32-bit code, its place in the ARM64 one, | START where a function starts, | CODE if it is code and
+// not a constant), the jump tables (each: the address of its br, a count, the targets), then at K the whole 32-bit image: its
+// code still holds the constants it reads. A Mac runs all the code as it is; a PC's translator needs to know what is what.
 #include <errno.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -2146,6 +2147,108 @@ static void translate_text(emit_t *e, const uint8_t *text, uint32_t size, uint32
     }
 }
 
+// ---- What is code, where its functions start and where its jump tables lead: followed from every address something holds
+enum { START = 1, CODE = 2 };
+typedef struct {
+    const uint8_t *img;
+    uint32_t size, words;   // the image's, the code's
+    uint8_t *is;            // START | CODE, by word
+    uint32_t *todo, ntodo;
+    uint32_t *jumps, njumps, capjumps;  // { word of the jump, count, words it leads to }
+} Scan;
+
+static void found(Scan *s, uint32_t addr, int start) {
+    uint32_t i = addr / 4;
+    if (addr & 3 || i >= s->words) return;
+    if (start) s->is[i] |= START;
+    if (s->is[i] & CODE) return;
+    s->is[i] |= CODE;
+    s->todo[s->ntodo++] = i;
+}
+
+static void jump_word(Scan *s, uint32_t v) {
+    if (s->njumps == s->capjumps) s->jumps = realloc(s->jumps, (s->capjumps = s->capjumps * 2 + 1024) * 4);
+    if (!s->jumps) { fprintf(stderr, "a32: out of memory\n"); exit(1); }
+    s->jumps[s->njumps++] = v;
+}
+
+static uint32_t imm12(uint32_t w) {
+    uint32_t rot = (w >> 8 & 15) * 2, v = w & 0xFF;
+    return rot ? v >> rot | v << (32 - rot) : v;
+}
+
+// add rB, pc, #table ; ldr rI, [rI, rB] ; add pc, rI, rB: offsets from the table, which ends before the first place it leads to
+static void jump_table(Scan *s, uint32_t i, uint32_t w) {
+    uint32_t a = w >> 16 & 15, b = w & 15, table = 0;
+    for (uint32_t k = 1; k <= 32 && k <= i && !table; k++) {
+        uint32_t v = rd32(s->img + (i - k) * 4);
+        if ((v & 0x0FFF0000) == 0x028F0000 && ((v >> 12 & 15) == a || (v >> 12 & 15) == b)) table = (i - k) * 4 + 8 + imm12(v);
+    }
+    if (!table) return;
+    uint32_t end = s->words * 4, at = s->njumps;
+    jump_word(s, i);
+    jump_word(s, 0);
+    for (uint32_t t = table; t < end; t += 4) {
+        uint32_t to = table + rd32(s->img + t);
+        if (to & 3 || to >= s->words * 4) break;
+        if (to > table && to < end) end = to;
+        found(s, to, 0);
+        jump_word(s, to / 4);
+        s->jumps[at + 1]++;
+    }
+}
+
+static void follow(Scan *s, uint32_t i) {
+    for (;; i++) {
+        uint32_t w = rd32(s->img + i * 4), pc = i * 4 + 8;
+        int always = w >> 28 == 14, leaves = 0;
+        if (w >> 28 != 15) {
+            if ((w & 0x0E000000) == 0x0A000000) {  // b, bl
+                found(s, pc + (uint32_t)((int32_t)(w << 8) >> 6), w >> 24 & 1);
+                leaves = !(w >> 24 & 1);
+            } else if ((w & 0x0FFFFFF0) == 0x012FFF10) leaves = 1;              // bx
+            else if ((w & 0x0E108000) == 0x08108000) leaves = 1;                // ldm { pc }
+            else if ((w & 0x0C10F000) == 0x0410F000 && (w & 0x02000010) != 0x02000010) leaves = 1;  // ldr pc
+            else if ((w & 0x0FF0FFF0) == 0x0080F000) { jump_table(s, i, w); leaves = 1; }
+            else if ((w & 0x0FE0F000) == 0x01A0F000 && (w & 0x90) != 0x90) leaves = 1;  // mov pc
+            else if ((w & 0x0FF00FF0) == 0x00800000 && ((w & 15) == 15 || (w >> 16 & 15) == 15)) {
+                // add r, pc, r: an address of the module, whose offset a ldr r, [pc, #n] before it reads
+                uint32_t r = (w & 15) == 15 ? w >> 16 & 15 : w & 15;
+                for (uint32_t k = 1; k <= 256 && k <= i; k++) {
+                    uint32_t v = rd32(s->img + (i - k) * 4), at = (i - k) * 4 + 8;
+                    if ((v & 0x0F7F0000) != 0x051F0000 || (v >> 12 & 15) != r) continue;
+                    at += v >> 23 & 1 ? v & 0xFFF : 0u - (v & 0xFFF);
+                    if (at < s->words * 4) found(s, pc + rd32(s->img + at), 1);
+                    break;
+                }
+            }
+        }
+        if ((leaves && always) || i + 1 >= s->words || s->is[i + 1] & CODE) return;
+        s->is[i + 1] |= CODE;
+    }
+}
+
+static void scan(Scan *s) {
+    uint32_t dyn[40] = {0}, mod0 = rd32(s->img + 4), word = mod0 + rd32(s->img + mod0 + 4);
+    for (; word + 8 <= s->size && rd32(s->img + word); word += 8)
+        if (rd32(s->img + word) < 40) dyn[rd32(s->img + word)] = rd32(s->img + word + 4);
+    found(s, dyn[12], 1);  // DT_INIT, DT_FINI
+    found(s, dyn[13], 1);
+    uint32_t nsyms = dyn[4] ? rd32(s->img + dyn[4] + 4) : 0;  // DT_HASH
+    for (uint32_t i = 0; i < nsyms; i++) {  // (type 2, or 0: hand-written assembly names its functions without a type)
+        const uint8_t *sym = s->img + dyn[6] + 16 * i;
+        if (!(sym[12] & 13) && (sym[14] || sym[15])) found(s, rd32(sym + 4), 1);
+    }
+    for (int k = 0; k < 2; k++) {  // DT_REL, DT_JMPREL: every address the module holds
+        uint32_t at = dyn[k ? 23 : 17], n = dyn[k ? 2 : 18] / 8;
+        for (uint32_t i = 0; i < n; i++) {
+            uint32_t where = rd32(s->img + at + 8 * i);
+            if (s->img[at + 8 * i + 4] == 23 && where + 4 <= s->size) found(s, rd32(s->img + where), 1);
+        }
+    }
+    while (s->ntodo) follow(s, s->todo[--s->ntodo]);
+}
+
 static uint32_t up(uint32_t v, uint32_t to) { return (v + to - 1) & ~(to - 1); }
 
 int main(int argc, char **argv) {
@@ -2179,16 +2282,31 @@ int main(int argc, char **argv) {
     uint32_t *table = malloc((size_t)words * 4 + 4);
     emit_t e = {0};
     translate_text(&e, img + at[0], size[0], 0, table);  // (for its size, which says where the 32-bit image goes)
-    uint32_t text = (uint32_t)(e.len * 4), ro = up(text, 0x4000), K = up(ro + words * 4, 0x10000);
+    Scan s = {.img = img, .size = end, .words = words, .is = calloc(words + 1, 1), .todo = malloc((size_t)words * 4 + 4)};
+    scan(&s);
+    uint32_t text = (uint32_t)(e.len * 4), ro = up(text, 0x4000), K = up(ro + (words + s.njumps) * 4, 0x10000);
     translate_text(&e, img + at[0], size[0], base + K + at[0], table);
     e.code[1] = K + rd32(img + 4);  // MOD0
     e.code[2] = MAGIC;
     e.code[3] = K;
     e.code[4] = ro;
     e.code[5] = words;
+    e.code[6] = s.njumps;
+    for (uint32_t i = 0; i < s.njumps;) {
+        s.jumps[i] = table[s.jumps[i] + 1] - 4;
+        uint32_t n = s.jumps[i + 1];
+        for (i += 2; n; n--, i++) s.jumps[i] = table[s.jumps[i]];
+    }
     uint32_t ro_size = K + at[1] + size[1] - ro, head[3][3] = {{0x100, 0, text}, {0x100 + text, ro, ro_size}, {0x100 + text + ro_size, K + at[2], size[2]}};
     uint8_t *rodata = calloc(1, ro_size);
+    uint32_t code = 0, starts = 0;
+    for (uint32_t i = 0; i < words; i++) {
+        table[i] |= s.is[i];
+        code += s.is[i] >> 1;
+        starts += s.is[i] & START;
+    }
     memcpy(rodata, table, (size_t)words * 4);
+    memcpy(rodata + words * 4, s.jumps, (size_t)s.njumps * 4);
     memcpy(rodata + K - ro, img, at[1] + size[1]);
     memset(nso + 0xC, 0, 4);
     for (int i = 0; i < 3; i++) {
@@ -2198,7 +2316,7 @@ int main(int argc, char **argv) {
     f = fopen(argv[2], "wb");
     if (!f || fwrite(nso, 1, 0x100, f) != 0x100 || fwrite(e.code, 1, text, f) != text || fwrite(rodata, 1, ro_size, f) != ro_size ||
         fwrite(img + at[2], 1, size[2], f) != size[2] || fclose(f)) { perror(argv[2]); return 1; }
-    printf("%s: %u instructions, %u not known (constants among the code), %#x -> %#x bytes, image at %#x\n", argv[2], words, e.n_fallback,
-           size[0], text, base + K);
+    printf("%s: %u words, %u of code, %u functions, %u not known (constants), %#x -> %#x bytes, image at %#x\n", argv[2], words, code,
+           starts, e.n_fallback, size[0], text, base + K);
     return 0;
 }

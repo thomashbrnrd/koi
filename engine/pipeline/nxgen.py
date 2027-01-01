@@ -679,7 +679,7 @@ def main():
         else:
             ir_fns.append(a)
     fast = None
-    if not args.no_abi:
+    if not args.no_abi and not m.nso.arm32:  # (32-bit code keeps other registers)
         t1 = time.time()
         gen_only = set()
         if args.abi_generic and os.path.exists(args.abi_generic):
