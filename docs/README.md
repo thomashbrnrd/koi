@@ -27,7 +27,8 @@ Few games work today:
 
 - **One is fully playable:** a racing game, alone or with up to four players on a split screen.
 - **One is on its way:** a large adventure game runs from its opening to the outdoors, close to 60 frames per second on an M4 or on a PC with a GeForce RTX 4060. The rest has not been tried.
-- **The others** mostly stop before you can play, and 32-bit games do not start.
+- **Another has just started:** a platform game runs at 60 frames per second in its first levels. The rest has not been tried.
+- **The others** mostly stop before you can play.
 
 [The table of the games tried](https://thomashbrnrd.github.io/koi/performance.html#the-games) says how far each one plays, and how fast.
 

@@ -16,7 +16,7 @@ How far each game plays, how fast, and the computer you need. [How it is measure
 | [The Legend of Zelda: Breath of the Wild](#the-legend-of-zelda-breath-of-the-wild) | <span class="state">In game</span> | 60 fps, up to 4K | 60 fps, up to 4K | The opening and the first outdoor area. No motion controls |
 | Pokémon Sword | <span class="state">In game</span> | mostly 30 fps, the game's own rate | – | The first minutes, up to the first talk at home. No battle yet |
 | GRID Autosport | <span class="state">Menus</span> | about 60 fps | – | The opening movies and the menus. It stops when it asks for your name |
-| New Super Mario Bros. U Deluxe | <span class="state">Does not start</span> | – | – | A 32-bit game, which Koï cannot run yet |
+| New Super Mario Bros. U Deluxe | <span class="state">In game</span> | 60 fps | 60 fps | The first level, the start of the second and of the Boost Rush mode |
 
 *Mac: Apple M4. PC: GeForce RTX 4060. fps: frames per second. A dash: not measured. Any other game can be installed too, without a promise that it runs.*
 

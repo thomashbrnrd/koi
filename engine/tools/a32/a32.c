@@ -33,6 +33,7 @@
 #define REG_BASE 28
 #define MAGIC 0x3436332Au
 #define HEADER 8  // words
+#define MOV_LR_PC 0xE1A0E00Fu
 
 // ---- Dynamic code buffer and branch fixups ----
 typedef struct {
@@ -49,6 +50,7 @@ typedef struct {
     uint32_t text_size;
     uint32_t cur_off;      // current guest .text byte offset
     uint32_t base;         // the 32-bit image's address in the window
+    int calls;             // mov lr, pc came just before: this jump is a call
     uint32_t n_lowered, n_fallback;
 } emit_t;
 
@@ -1477,6 +1479,7 @@ static void translate_insn(emit_t *e, uint32_t w) {
         if (imm24 & 0x800000) imm24 |= (int32_t)0xFF000000u;
         int64_t target = (int64_t)e->cur_off + 8 + ((int64_t)imm24 * 4);
         if (link) emit_load_guest_pc(e, 14, e->cur_off + 4);
+        link |= e->calls;
         if (target >= 0 && target < (int64_t)e->text_size && (target & 3) == 0) {
             add_fixup(e, (uint32_t)e->len, (uint32_t)target, (uint32_t)link);
             emit(e, 0);
@@ -1953,7 +1956,7 @@ static void translate_insn(emit_t *e, uint32_t w) {
             int rd = (int)((w >> 12) & 0xF), rm = (int)(w & 0xF);
             if (op == 1 && op2 == 1) { // BX Rm
                 int r = read_reg(e, rm, REG_X17, 8);
-                emit_indirect_branch(e, r, rm == 14 ? RETURN : JUMP);
+                emit_indirect_branch(e, r, e->calls ? CALL : rm == 14 ? RETURN : JUMP);
                 ok = 1;
             } else if (op == 1 && op2 == 3) { // BLX Rm
                 int r = read_reg(e, rm, REG_X17, 8);
@@ -2135,6 +2138,7 @@ static void translate_text(emit_t *e, const uint8_t *text, uint32_t size, uint32
     for (int i = 0; i < HEADER; i++) emit(e, a64_nop());
     for (uint32_t i = 0; i < size / 4; i++) {
         e->cur_off = i * 4;
+        e->calls = i && rd32(text + i * 4 - 4) == MOV_LR_PC;
         table[i] = (uint32_t)(e->len * 4);
         translate_insn(e, rd32(text + i * 4));
     }
@@ -2198,15 +2202,37 @@ static void jump_table(Scan *s, uint32_t i, uint32_t w) {
     }
 }
 
+// The SDK's divisions jump into an unrolled loop: add r, pc, #end ; sub r, r, n, lsl #2 (or not) ; sub r, r, n, lsl #3 ; bx r
+static void division(Scan *s, uint32_t i, uint32_t r) {
+    uint32_t step = 0, at = s->njumps;
+    for (uint32_t k = 1; k <= 6 && k <= i; k++) {
+        uint32_t v = rd32(s->img + (i - k) * 4);
+        if ((v & 0xFFFFFE70) == (0xE0400000 | r << 16 | r << 12)) step += 1u << (v >> 7 & 31);
+        else if ((v & 0xFFFFF000) == (0xE28F0000 | r << 12) && step) {
+            jump_word(s, i);
+            jump_word(s, 0);
+            for (uint32_t n = 0, to = (i - k) * 4 + 8 + imm12(v); n < 32 && to > i * 4; n++, to -= step) {
+                found(s, to, 0);
+                jump_word(s, to / 4);
+                s->jumps[at + 1]++;
+            }
+            return;
+        }
+    }
+}
+
 static void follow(Scan *s, uint32_t i) {
     for (;; i++) {
         uint32_t w = rd32(s->img + i * 4), pc = i * 4 + 8;
-        int always = w >> 28 == 14, leaves = 0;
+        int always = w >> 28 == 14, leaves = 0, calls = i && rd32(s->img + i * 4 - 4) == MOV_LR_PC;
         if (w >> 28 != 15) {
             if ((w & 0x0E000000) == 0x0A000000) {  // b, bl
-                found(s, pc + (uint32_t)((int32_t)(w << 8) >> 6), w >> 24 & 1);
-                leaves = !(w >> 24 & 1);
-            } else if ((w & 0x0FFFFFF0) == 0x012FFF10) leaves = 1;              // bx
+                found(s, pc + (uint32_t)((int32_t)(w << 8) >> 6), w >> 24 & 1 || calls);
+                leaves = !(w >> 24 & 1 || calls);
+            } else if ((w & 0x0FFFFFF0) == 0x012FFF10) {  // bx
+                if (always) division(s, i, w & 15);
+                leaves = !calls;
+            }
             else if ((w & 0x0E108000) == 0x08108000) leaves = 1;                // ldm { pc }
             else if ((w & 0x0C10F000) == 0x0410F000 && (w & 0x02000010) != 0x02000010) leaves = 1;  // ldr pc
             else if ((w & 0x0FF0FFF0) == 0x0080F000) { jump_table(s, i, w); leaves = 1; }

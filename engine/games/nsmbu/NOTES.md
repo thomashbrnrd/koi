@@ -2,21 +2,23 @@
 
 What is known about this game. What serves every game is in [ENGINE.md](../../../ENGINE.md). **Update it in the same commit as the change; date the figures and name the version.**
 
-*Last updated: 2026-12-31, branch `feat/32-bit-games`, game version 1.0.2.*
+*Last updated: 2027-01-02, Koï 0.15.0, game version 1.0.2.*
 
 ## State
 
 A 32-bit game (SDK 4.4.0): the first one Koï runs. On a Mac (M4), installed as a player does: title screen, menus, world map, level 1-1, the start of 1-2 and of the Boost Rush mode, in French, 60 fps, a save file written. Played by hand for 7 minutes without a crash.
 
+On a PC (RTX 4060, Windows), the same scenes by script, without a window: 60 fps, longest frame 90 ms, no draw skipped, no shader missing. The pictures are the same as the Mac's.
+
 Still open:
 
 - Nothing past the start of level 1-2 seen.
 - Sound not confirmed by ear.
-- PCs: not tried. `tools/gen.py` has to read the converted modules first.
+- On a PC: never played by hand.
 
 ## Figures
 
-- Installing: 11 minutes, with another game running part of the time. 7,002 shader stages, none failed; 2.7 GB on the disk.
+- Installing: 11 minutes on the Mac, with another game running part of the time; 5 minutes on the PC (Ryzen 5 5600, 2027-01-02). 7,002 shader stages, none failed; 2.7 GB on the disk.
 - Longest frame of a first start: 0.57 s, between the opening and the title screen.
 - In play, 17 to 23 ms at most a frame; 74 and 269 ms behind the black screens as 1-2 loads (2026-12-31).
 

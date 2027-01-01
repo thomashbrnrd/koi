@@ -16,7 +16,7 @@ Two different projects are called nxnative:
 | --- | --- | --- |
 | Runs on | Apple only (graphics written for Metal) | macOS, Windows, Linux (Metal and Vulkan) |
 | Game code | run directly on ARM64 | run directly on ARM64 (`nce`), or translated through LLVM (`ir`) for PCs |
-| 32-bit games | yes | no |
+| 32-bit games | yes | no (Koï's engine: yes, [since](#32-bit-games)) |
 | Licence | MIT | MIT, with a GPL-3.0 shader part taken from Eden |
 | Role | what Koï 0.2.0 used | the base of Koï's engine |
 
@@ -111,7 +111,9 @@ Longest frame in Mario Kart this way: 9.0 s before, 0.53 s in a real race right 
 
 ## 32-bit games
 
-Some games hold 32-bit code, which no Mac can run. `tools/a32/a32.c` (from seedds/nxnative) turns each of their modules into an ordinary ARM64 one at the end of the unpacking. Everything after that is the same as for other games: the same pack, shaders, graphics and sound.
+Some games hold 32-bit code, which neither a Mac nor a PC can run. `tools/a32/a32.c` (from seedds/nxnative) turns each of their modules into an ordinary ARM64 one at the end of the unpacking. Everything after that is the same as for other games: the same pack, or the same translation for a PC, shaders, graphics and sound.
+
+**On a PC**, the translator must know where functions start and where computed jumps lead. `a32.c` follows the code from every address the module holds, and writes both next to its table; `tools/gen.py` reads them. Jumps it knows: the compiler's jump tables, the SDK's integer divisions (into an unrolled loop), and `mov lr, pc` before a jump, which is a call. The functions keep their registers in `Cpu`: the faster way of calling (`pipeline/abi.py`) relies on the 64-bit convention. One missed would stop the game with `no function at`: `a32.c` is where to add it.
 
 What is left of the difference, in `runtime64/arm32.c`:
 
@@ -119,7 +121,7 @@ What is left of the difference, in `runtime64/arm32.c`:
 - **Jumps**: a table gives the ARM64 address of each 32-bit one, for calls through a pointer.
 - **Calls into the engine**: registers are rearranged for system calls and for the graphics (`nvn_abi.c`). Only functions whose arguments mean the same in both are taken over; the game's own SDK runs for the rest.
 
-Tried with one game, on a Mac only.
+Tried with one game, on a Mac and on a PC with Windows. The PC prepares it in 5 minutes once unpacked (Ryzen 5 5600).
 
 ## Sound and controller
 
@@ -156,8 +158,7 @@ Koï 0.14.1 on the PC (RTX 4060), 2027-01-01, one minute each: Mario Kart from t
 ## Open problems
 
 1. **GRID, name screen**: the name is filled in, but no button works afterwards. Keeping the keyboard open longer, or closing it more slowly, changes nothing. It may be waiting for the focus to leave and come back, as Mario Kart's multiplayer menus were.
-2. **32-bit games on PCs**: `tools/gen.py` has to read the modules `tools/a32` makes ([32-bit games](#32-bit-games)).
-3. **Not tested**: a physical controller, sound by ear, sessions longer than a few minutes.
+2. **Not tested**: a physical controller, sound by ear, sessions longer than a few minutes.
 
 ## Windows
 
@@ -191,5 +192,5 @@ Not tried: a real controller, sound by ear, an AMD or Intel graphics card, any o
 ## Next steps
 
 1. Fix the sound and controller defects, then compare again with seedds/nxnative on mains power.
-2. More games: GRID's name screen, 32-bit games on PCs.
+2. More games: GRID's name screen, a second 32-bit game.
 3. Linux: the same translated code, and Koï's window there.
