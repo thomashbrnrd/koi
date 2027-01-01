@@ -135,6 +135,12 @@ Defects found:
 4. **One audio effect missing** in Mario Kart (type 3, the delay).
 5. **Unplugging during a race does not pause it**, and nothing tells the player.
 
+## Automated tests
+
+`tools/play.py` plays an installed game without a window or sound, with buttons pressed at chosen frames. It saves pictures and ends with the frame rate, the longest frame, and the draws and shaders missed. The player's saves are copied, never written. With `--pc` the same runs on a Windows PC over SSH.
+
+Koï 0.14.1 on the PC (RTX 4060), 2027-01-01, one minute each: Mario Kart from the title to the first course's introduction, longest frame 124 ms; Zelda from the title to walking in its first room, 120 ms. Both at 60 fps (median).
+
 ## What we fixed
 
 - **GPU faults**: a texture was freed while the GPU was still reading it. It is now released once the GPU is done. None seen since.
